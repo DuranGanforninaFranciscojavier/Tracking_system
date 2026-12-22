@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#121212" />
+  <title>P-016 · Registro Personal</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand-title">
+          <span>P-016 · Registro</span>
+          <span id="bloqueBadge" class="pill accent">bloque: --</span>
+        </div>
+        <div class="day-nav-group">
+          <span id="syncPill" class="pill">Local</span>
+          <button id="btnSettings" class="btn-sm" title="Conector Drive">Drive</button>
+        </div>
+      </div>
+
+      <div class="day-nav">
+        <div class="day-nav-group">
+          <button id="btnPrevDay" class="btn-sm">◀</button>
+          <span id="diaLogicoLabel" class="day-label">----</span>
+          <button id="btnToday" class="btn-sm">Hoy</button>
+          <button id="btnNextDay" class="btn-sm">▶</button>
+        </div>
+        <div class="day-nav-group">
+          <button id="btnTipoDia" class="btn-sm">Laborable</button>
+          <button id="btnAtipico" class="btn-sm">Atípico</button>
+          <button id="btnResetDay" class="btn-sm btn-danger" title="Limpiar día">Reset</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Panel Ajustes Conector Drive (Vía A) -->
+    <section id="settingsCard" class="card hidden">
+      <div class="card-head">
+        <h2 class="card-title">Conector Google Drive (Vía A · Apps Script)</h2>
+        <button id="btnCloseSettings" class="btn-sm btn-ghost">Cerrar</button>
+      </div>
+      <p class="subtext" style="margin-bottom:10px;">
+        Se guarda únicamente en este navegador (localStorage). Nunca en GitHub.
+      </p>
+      <div class="field">
+        <label class="field-label" for="cfgUrl">URL Web App de Apps Script</label>
+        <input id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="cfgToken">Token secreto</label>
+        <input id="cfgToken" type="password" placeholder="Tu token configurado en Propiedades del Script" />
+      </div>
+      <div class="day-nav-group" style="flex-wrap:wrap;">
+        <button id="btnSaveCfg" class="btn-primary btn-sm">Guardar ajustes</button>
+        <button id="btnTestCfg" class="btn-sm">Probar conexión</button>
+        <button id="btnPullRemote" class="btn-sm">Cargar día desde Drive</button>
+      </div>
+    </section>
+
+    <!-- 1. Check-ins en vivo -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Check-ins en vivo</h2>
+        <span class="subtext">Un toque · pre-rellena tramos</span>
+      </div>
+      <div class="checkin-grid">
+        <button class="checkin-btn" data-event="llegada">
+          <span>He llegado</span>
+          <span class="ck-time" id="ckLlegadaTime">--:--</span>
+        </button>
+        <button class="checkin-btn" data-event="comer">
+          <span>Comer</span>
+          <span class="ck-time" id="ckComerTime">--:--</span>
+        </button>
+        <button class="checkin-btn" data-event="ducha">
+          <span>Ducha</span>
+          <span class="ck-time" id="ckDuchaTime">--:--</span>
+        </button>
+      </div>
+      <div class="checkin-modes">
+        <button class="checkin-btn" data-mode="sofa">
+          <span>Sofá</span>
+          <span class="ck-time" data-mode-status="sofa">Iniciar</span>
+        </button>
+        <button class="checkin-btn" data-mode="escritorio">
+          <span>Escritorio ★</span>
+          <span class="ck-time" data-mode-status="escritorio">Iniciar</span>
+        </button>
+        <button class="checkin-btn" data-mode="social">
+          <span>Social</span>
+          <span class="ck-time" data-mode-status="social">Iniciar</span>
+        </button>
+        <button class="checkin-btn" data-mode="recados">
+          <span>Recados / Ayuda</span>
+          <span class="ck-time" data-mode-status="recados">Iniciar</span>
+        </button>
+      </div>
+      <div id="activeSessionBar" class="active-session-bar hidden">
+        <span id="activeSessionText">En curso...</span>
+        <button id="btnStopMode" class="btn-sm btn-primary">Terminar tramo</button>
+      </div>
+    </section>
+
+    <!-- 2. Cierre Laboral -->
+    <section id="laboralCard" class="card">
+      <div class="card-head">
+        <h2 class="card-title">Cierre Laboral</h2>
+        <span id="laboralHint" class="subtext">08:00–16:00 · corte emocional</span>
+      </div>
+
+      <div class="field" id="slider-lab-balance"></div>
+      <div class="field" id="slider-lab-desgaste"></div>
+
+      <div class="field">
+        <div class="field-head">
+          <span class="field-label">Factores objetivos (máx. 4)</span>
+          <span id="labTagCount" class="subtext">0 / 4</span>
+        </div>
+        <div id="labSelectedTags" class="chip-list" style="margin-bottom:8px;"></div>
+        <input id="labTagSearch" type="text" placeholder="Buscar o añadir factor atómico (ej. falta-material)..." />
+        <div id="labTagDropdown" class="tag-dropdown hidden"></div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="labPositivo">Positivo verificable (1 línea · opcional)</label>
+        <input id="labPositivo" type="text" placeholder="Algo concreto que salió bien hoy para cortar arrastre..." />
+      </div>
+    </section>
+
+    <!-- 3. Sobremesa, Tarde y Noche -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Sobremesa, Tarde y Cierre</h2>
+        <span id="victoriasBadge" class="pill">0 micro-victorias</span>
+      </div>
+
+      <div class="field" id="slider-hogar"></div>
+
+      <div class="field">
+        <div class="field-head">
+          <span class="field-label">Ducha</span>
+          <span class="subtext">Antes de comer = micro-victoria</span>
+        </div>
+        <div class="segmented" id="duchaGroup">
+          <button data-ducha="antes_comer">Antes de comer ★</button>
+          <button data-ducha="tarde_noche">Tarde / noche</button>
+          <button data-ducha="sin_ducha">Sin ducha</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <span class="field-label">Tramos de tarde (doble punto · 14:00–04:00)</span>
+          <span class="subtext">Permite tramos partidos</span>
+        </div>
+        <div id="tramosList"></div>
+        <div class="add-tramo-bar">
+          <button class="btn-sm" data-add-tramo="sofa">+ Sofá</button>
+          <button class="btn-sm" data-add-tramo="escritorio">+ Escritorio ★</button>
+          <button class="btn-sm" data-add-tramo="social">+ Social</button>
+          <button class="btn-sm" data-add-tramo="recados">+ Recados</button>
+        </div>
+      </div>
+
+      <div class="field" id="slider-trabajo-movil"></div>
+
+      <div class="field">
+        <div class="field-head">
+          <span class="field-label">Hora de acostarse</span>
+          <div class="slider-controls">
+            <span id="suenoVal" class="val-badge is-null">—</span>
+            <button id="btnSuenoZoom" class="btn-sm">Ver 24h</button>
+            <button id="btnSuenoNull" class="btn-sm btn-ghost">×</button>
+          </div>
+        </div>
+        <div class="slider-wrap">
+          <div class="slider-track">
+            <div id="suenoFill" class="slider-fill" style="opacity:0;"></div>
+          </div>
+          <input id="suenoRange" class="float-range is-null" type="range" step="5" />
+        </div>
+        <div class="slider-anchors">
+          <span id="suenoMinLbl">21:30</span>
+          <span id="suenoModeLbl">Zoom laborable</span>
+          <span id="suenoMaxLbl">01:00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Expresión Libre -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Expresión Libre</h2>
+        <span class="subtext">Acumulable · bloque automático</span>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label class="field-label" for="exprTexto">Nota en crudo</label>
+          <select id="exprBloque" style="width:auto;padding:4px 8px;font-size:0.76rem;">
+            <option value="manana">Mañana</option>
+            <option value="trabajo">Trabajo</option>
+            <option value="sobremesa">Sobremesa</option>
+            <option value="tarde">Tarde</option>
+            <option value="noche">Noche</option>
+          </select>
+        </div>
+        <textarea id="exprTexto" placeholder="Pensamiento, fricción, idea o descarga rápida sin filtro..."></textarea>
+      </div>
+
+      <div class="field" id="slider-expr-valencia"></div>
+
+      <div class="field">
+        <div class="field-head">
+          <span class="field-label">Emociones (Russell / GEW · máx. 3)</span>
+          <span id="emoCount" class="subtext">0 / 3</span>
+        </div>
+        <div id="emoGrid" class="emo-grid"></div>
+        <div class="create-tag-box" style="margin-top:8px;">
+          <input id="customEmoInput" type="text" placeholder="Añadir emoción personal..." style="flex:1;min-width:140px;padding:7px 9px;font-size:0.8rem;" />
+          <select id="customEmoQuad" style="width:auto;padding:7px;font-size:0.78rem;">
+            <option value="pos_alta">Pos + Alta</option>
+            <option value="pos_baja">Pos + Baja</option>
+            <option value="neg_alta">Neg + Alta</option>
+            <option value="neg_baja">Neg + Baja</option>
+          </select>
+          <button id="btnAddCustomEmo" class="btn-sm">+</button>
+        </div>
+      </div>
+
+      <div class="day-nav-group">
+        <button id="btnSaveExpr" class="btn-primary btn-sm">Añadir entrada</button>
+        <button id="btnCancelExprEdit" class="btn-sm btn-ghost hidden">Cancelar edición</button>
+      </div>
+
+      <div id="exprList"></div>
+    </section>
+
+    <!-- 5. Panel Técnico Dual -->
+    <details class="panel-collapse">
+      <summary>
+        <span>Panel Técnico Dual (JSON Atómico / CSV Diario)</span>
+        <span class="subtext">ver salida</span>
+      </summary>
+      <div class="day-nav-group" style="margin:10px 0;">
+        <button id="tabJson" class="btn-sm active">Eventos JSON</button>
+        <button id="tabCsv" class="btn-sm">Fila CSV</button>
+        <button id="btnCopyOutput" class="btn-sm">Copiar</button>
+        <button id="btnExportBackup" class="btn-sm">Respaldo JSON</button>
+      </div>
+      <div id="techOutput" class="code-box"></div>
+    </details>
+  </div>
+
+  <!-- Barra inferior fija -->
+  <div class="bottom-bar">
+    <div class="bottom-bar-inner">
+      <span id="saveStatus" class="subtext">Guardado local automático</span>
+      <button id="btnSyncNow" class="btn-primary">Guardar / Sync</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

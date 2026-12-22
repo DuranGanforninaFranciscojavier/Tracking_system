@@ -1,0 +1,19 @@
+{
+  "name": "P-016 · Registro Personal",
+  "short_name": "Registro P16",
+  "description": "Sistema de captura directa de baja fricción desacoplado en Drive (Bitutoría P-016).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121212",
+  "theme_color": "#121212",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
