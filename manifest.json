@@ -1,7 +1,7 @@
 {
-  "name": "P-016 · Registro Personal",
-  "short_name": "Registro P16",
-  "description": "Sistema de captura directa de baja fricción desacoplado en Drive (Bitutoría P-016).",
+  "name": "Pulso · Registro Personal",
+  "short_name": "Pulso",
+  "description": "Registro personal diario de baja fricción sincronizado con Drive.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

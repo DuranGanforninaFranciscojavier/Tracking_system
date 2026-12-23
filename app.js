@@ -1216,7 +1216,7 @@
       const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `p016-backup-${currentDiaLogico}.json`;
+      a.download = `pulso-backup-${currentDiaLogico}.json`;
       a.click();
     });
 
