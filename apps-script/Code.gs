@@ -1,5 +1,5 @@
 /**
- * Pulso (P-016) · Conector Google Apps Script v2.1 (Vía A)
+ * Pulso (P-016) · Conector Google Apps Script v2.3 (Vía A)
  * API JSON desacoplada para Google Sheets (sin HTML, sin secretos en GitHub).
  *
  * CONFIGURACIÓN EN GOOGLE APPS SCRIPT:
@@ -19,6 +19,7 @@
 const SHEET_DAILY = 'Fichas_Diarias';
 const SHEET_EVENTS = 'Eventos_Atomicos';
 const SHEET_HABITS_CFG = 'Config_Habitos';
+const SHEET_TEMPLATES_CFG = 'Config_Plantillas';
 const SHEET_PENDIENTES = 'Pendientes';
 const SHEET_HECHAS = 'Hechas';
 const SHEET_PENDIENTES_LOG = 'Log_Pendientes';
@@ -33,7 +34,11 @@ const DAILY_HEADERS = [
   // Columnas v2 (se añaden al final sin desplazar datos previos)
   'foco_min', 'gestion_min', 'descanso_limpio_min', 'cuidado_min', 'deriva_min',
   'sin_dato_tarde_min', 'ducha_fria_pct', 'comer_sin_movil',
-  'habitos_cumplidos_n', 'coactividades_resumen', 'tareas_vinculadas'
+  'habitos_cumplidos_n', 'coactividades_resumen', 'tareas_vinculadas',
+  // Columnas v2.3 (no destructivas)
+  'hora_despertar', 'sueno_calculado_min',
+  'cierre_nocturno_dia', 'cierre_nocturno_ahora',
+  'registros_emocionales_n', 'coact_min_resumen', 'coact_deriva_min_resumen'
 ];
 
 const EVENT_HEADERS = [
@@ -44,6 +49,10 @@ const EVENT_HEADERS = [
 const HABITS_CFG_HEADERS = [
   'id', 'nombre', 'tipo', 'estado_vida', 'cadencia', 'semanal_n',
   'franja', 'categoria_default', 'micro_victoria', 'meta_schema_json', 'updated_at'
+];
+
+const TEMPLATES_CFG_HEADERS = [
+  'id', 'nombre', 'rol', 'estado_vida', 'updated_at'
 ];
 
 // Columnas calientes A:I (lectura corta económica) + J:P extendidas
@@ -198,6 +207,46 @@ function writeHabitsCfg_(habitsArr) {
   }
   res.sheet.clearContents();
   res.sheet.getRange(1, 1, rows.length, HABITS_CFG_HEADERS.length).setValues(rows);
+  return rows.length - 1;
+}
+
+function readTemplatesCfg_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const res = getOrCreateSheet_(ss, SHEET_TEMPLATES_CFG, TEMPLATES_CFG_HEADERS);
+  const values = res.sheet.getDataRange().getValues();
+  const items = [];
+  for (let i = 1; i < values.length; i++) {
+    const obj = rowToObject_(res.headers, values[i]);
+    if (!obj.id) continue;
+    items.push({
+      id: String(obj.id),
+      nombre: String(obj.nombre || obj.id),
+      rol: String(obj.rol || 'libre'),
+      estado_vida: String(obj.estado_vida || 'activo')
+    });
+  }
+  return items;
+}
+
+function writeTemplatesCfg_(templatesArr) {
+  if (!Array.isArray(templatesArr)) return 0;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const res = getOrCreateSheet_(ss, SHEET_TEMPLATES_CFG, TEMPLATES_CFG_HEADERS);
+  const nowIso = new Date().toISOString();
+  const rows = [TEMPLATES_CFG_HEADERS];
+  for (let i = 0; i < templatesArr.length; i++) {
+    const t = templatesArr[i];
+    if (!t || !t.id) continue;
+    rows.push([
+      String(t.id),
+      String(t.nombre || t.id),
+      String(t.rol || 'libre'),
+      String(t.estado_vida || 'activo'),
+      nowIso
+    ]);
+  }
+  res.sheet.clearContents();
+  res.sheet.getRange(1, 1, rows.length, TEMPLATES_CFG_HEADERS.length).setValues(rows);
   return rows.length - 1;
 }
 
@@ -416,7 +465,7 @@ function doGet(e) {
   const action = params.action || 'ping';
   try {
     if (action === 'ping') {
-      return jsonResponse_({ ok: true, status: 'Pulso conector v2.1 activo' });
+      return jsonResponse_({ ok: true, status: 'Pulso conector v2.3 activo' });
     }
 
     if (action === 'getDay') {
@@ -438,6 +487,7 @@ function doGet(e) {
         found: dayRes.found,
         raw_state: dayRes.raw_state,
         habits_cfg: readHabitsCfg_(),
+        templates_cfg: readTemplatesCfg_(),
         pendientes: readPendientes_()
       });
     }
@@ -466,6 +516,11 @@ function doPost(e) {
     if (payload.action === 'saveHabitsCfg') {
       const count = writeHabitsCfg_(payload.habits_cfg);
       return jsonResponse_({ ok: true, habits_saved: count });
+    }
+
+    if (payload.action === 'saveTemplatesCfg') {
+      const count = writeTemplatesCfg_(payload.templates_cfg);
+      return jsonResponse_({ ok: true, templates_saved: count });
     }
 
     if (payload.action === 'mutatePendientes') {
@@ -532,6 +587,11 @@ function doPost(e) {
         habitsSaved = writeHabitsCfg_(payload.habits_cfg);
       }
 
+      let templatesSaved = 0;
+      if (Array.isArray(payload.templates_cfg)) {
+        templatesSaved = writeTemplatesCfg_(payload.templates_cfg);
+      }
+
       let tasksUpdated = 0;
       try {
         tasksUpdated = recalculateTaskMinutes_();
@@ -544,6 +604,7 @@ function doPost(e) {
         dia_logico: dia,
         events_saved: incoming.length,
         habits_saved: habitsSaved,
+        templates_saved: templatesSaved,
         tasks_minutes_updated: tasksUpdated
       });
     }

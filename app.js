@@ -10,6 +10,7 @@
   const TASKS_CACHE_KEY = 'p016_tasks_cache_v2';
   const TASKS_QUEUE_KEY = 'p016_tasks_queue_v2';
   const APPEARANCE_KEY = 'p016_appearance_v2';
+  const TEMPLATES_CFG_KEY = 'p016_templates_cfg_v23';
 
   const FONT_FAMILIES = {
     system: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
@@ -147,6 +148,225 @@
     'Operación mental': [
       'bloqueo', 'dispersion', 'tedio', 'sobrecarga', 'foco-alto', 'flujo'
     ]
+  };
+
+  const DEFAULT_FACTOR_CATALOGS = {
+    laboral: DEFAULT_LAB_TAGS,
+    friccion: {
+      'Ámbito y origen': ['familia', 'pareja-entorno', 'amigos', 'trabajo-externo', 'hogar-convivencia', 'imprevisto'],
+      'Detonante y estado': ['malentendido', 'cansancio-previo', 'hambre-sueno', 'interrupcion', 'exigencia-externa', 'prisa'],
+      'Respuesta': ['reaccion-impulsiva', 'rumiacion', 'puse-limite', 'escucha-calma', 'resuelto', 'arrastre']
+    },
+    satisfaccion: {
+      'Fuente': ['avance-proyecto', 'conexion-personal', 'autocuidado', 'tarea-cerrada', 'claridad-mental', 'tiempo-calidad', 'aprendizaje']
+    },
+    bloqueo: {
+      'Causa': ['tarea-ambigua', 'cansancio', 'distraccion-movil', 'perfeccionismo', 'sobrecarga', 'falta-energia']
+    }
+  };
+
+  const DEFAULT_TEMPLATES_CATALOG = [
+    // Carril propuesto (1 al día)
+    {
+      id: 'cierre_laboral',
+      icono: '💼',
+      nombre: 'Cierre Laboral',
+      nombre_largo: 'Cierre Laboral',
+      rol: 'propuesto',
+      cardinalidad: 'unica_dia',
+      alcance: 'sintesis',
+      ventana_tipo: 'jornada_laboral',
+      cadencia: 'laborables',
+      estado_vida: 'activo',
+      pin_cls: 'pin-amber',
+      sliders: [
+        { key: 'balance', label: '⚖️ Balance emocional de jornada', min: -10, max: 10, bipolar: true, leftLabel: '-10 · Muy negativo', midLabel: '0 · Neutro', rightLabel: '+10 · Muy positivo' },
+        { key: 'desgaste', label: '🔻 Desgaste físico / mental', min: 0, max: 10, bipolar: false, color: 'var(--red)', leftLabel: '0 · Ligero', rightLabel: '10 · Agotador' }
+      ],
+      factores_catalogo: 'laboral',
+      factores_label: '🏷️ Factores objetivos (máx. 4)',
+      positivo: true,
+      positivo_label: '✨ Positivo verificable (1 línea · opcional)',
+      positivo_placeholder: 'Algo concreto que salió bien hoy para cortar arrastre...',
+      texto_modo: 'off',
+      emociones: false
+    },
+    {
+      id: 'recepcion_hogar',
+      icono: '❤️',
+      nombre: 'Recepción del hogar',
+      nombre_largo: 'Recepción del hogar',
+      rol: 'propuesto',
+      cardinalidad: 'unica_dia',
+      alcance: 'instante',
+      ventana_tipo: 'ninguna',
+      cadencia: 'diario',
+      estado_vida: 'activo',
+      pin_cls: 'pin-green',
+      sliders: [
+        { key: 'clima', label: '❤️ Recepción del hogar', min: -10, max: 10, bipolar: true, leftLabel: '-10 · Sobrecargada', midLabel: '0 · Neutra/ausente', rightLabel: '+10 · Cálida' }
+      ],
+      factores_catalogo: null,
+      positivo: false,
+      texto_modo: '1_linea',
+      texto_label: '📝 Matiz al llegar (opcional)',
+      texto_placeholder: 'Sensación o contexto breve al cruzar la puerta...',
+      emociones: true
+    },
+    {
+      id: 'cierre_nocturno',
+      icono: '🌙',
+      nombre: 'Cierre nocturno',
+      nombre_largo: 'Cierre nocturno',
+      rol: 'propuesto',
+      cardinalidad: 'unica_dia',
+      alcance: 'mixto',
+      ventana_tipo: 'dia_completo',
+      cadencia: 'diario',
+      estado_vida: 'activo',
+      pin_cls: 'pin-blue',
+      sliders: [
+        { key: 'percepcion_dia', label: '🌙 Percepción global del día (síntesis)', min: -10, max: 10, bipolar: true, leftLabel: '-10 · Difícil', midLabel: '0 · Neutro', rightLabel: '+10 · Gran día' },
+        { key: 'sensacion_acostarse', label: '🛏️ Sensación ahora al acostarme', min: -10, max: 10, bipolar: true, leftLabel: '-10 · Cargado', midLabel: '0 · Neutro', rightLabel: '+10 · En paz' }
+      ],
+      factores_catalogo: null,
+      positivo: false,
+      texto_modo: 'libre',
+      texto_label: '📝 Reflexión de cierre (opcional)',
+      texto_placeholder: 'Con qué lectura o sensación cierras el día...',
+      emociones: true
+    },
+    // Carril libre (barra superior de ✍️ + Nota)
+    {
+      id: 'nota_libre',
+      icono: '✍️',
+      nombre: 'Libre',
+      nombre_largo: 'Nota libre',
+      rol: 'libre',
+      cardinalidad: 'multiple',
+      alcance: 'instante',
+      ventana_tipo: 'ninguna',
+      estado_vida: 'activo',
+      fija: true,
+      pin_cls: 'pin-purple',
+      sliders: [
+        { key: 'valencia', label: '⚖️ Valencia emocional (opcional)', min: -10, max: 10, bipolar: true, leftLabel: '😞 -10', midLabel: '😐 0', rightLabel: '😊 +10' }
+      ],
+      factores_catalogo: null,
+      positivo: false,
+      texto_modo: 'libre',
+      texto_label: '📝 Nota en crudo',
+      texto_placeholder: 'Pensamiento, sensación, idea o descarga rápida sin filtro...',
+      emociones: true
+    },
+    {
+      id: 'friccion',
+      icono: '⚡',
+      nombre: 'Fricción',
+      nombre_largo: 'Fricción / Discusión',
+      rol: 'libre',
+      cardinalidad: 'multiple',
+      alcance: 'instante',
+      ventana_tipo: 'ninguna',
+      estado_vida: 'activo',
+      pin_cls: 'pin-red',
+      sliders: [
+        { key: 'intensidad', label: '🔥 Intensidad del roce / carga', min: 0, max: 10, bipolar: false, color: 'var(--red)', leftLabel: '0 · Leve', rightLabel: '10 · Muy intensa' },
+        { key: 'valencia', label: '⚖️ Valencia emocional', min: -10, max: 10, bipolar: true, leftLabel: '😞 -10', midLabel: '😐 0', rightLabel: '😊 +10' }
+      ],
+      factores_catalogo: 'friccion',
+      factores_label: '🏷️ Ámbito, detonante y respuesta (máx. 4)',
+      positivo: false,
+      texto_modo: 'libre',
+      texto_label: '📝 Qué ocurrió / detonante',
+      texto_placeholder: 'Qué pasó, qué lo detonó y cómo respondiste...',
+      emociones: true
+    },
+    {
+      id: 'satisfaccion',
+      icono: '✨',
+      nombre: 'Satisfacción',
+      nombre_largo: 'Satisfacción / Logro',
+      rol: 'libre',
+      cardinalidad: 'multiple',
+      alcance: 'instante',
+      ventana_tipo: 'ninguna',
+      estado_vida: 'activo',
+      pin_cls: 'pin-accent',
+      sliders: [
+        { key: 'valencia', label: '✨ Nivel de satisfacción / plenitud', min: 0, max: 10, bipolar: false, color: 'var(--accent)', leftLabel: '0 · Suave', rightLabel: '10 · Plena' }
+      ],
+      factores_catalogo: 'satisfaccion',
+      factores_label: '🏷️ Fuente de satisfacción (máx. 4)',
+      positivo: false,
+      texto_modo: 'libre',
+      texto_label: '📝 Qué salió bien',
+      texto_placeholder: 'Momento, avance o sensación positiva que quieres fijar...',
+      emociones: true
+    },
+    {
+      id: 'bloqueo',
+      icono: '🧱',
+      nombre: 'Bloqueo',
+      nombre_largo: 'Bloqueo / Resistencia',
+      rol: 'libre',
+      cardinalidad: 'multiple',
+      alcance: 'instante',
+      ventana_tipo: 'ninguna',
+      estado_vida: 'sugerencia',
+      pin_cls: 'pin-amber',
+      sliders: [
+        { key: 'intensidad', label: '🧱 Fricción para arrancar', min: 0, max: 10, bipolar: false, color: 'var(--amber)', leftLabel: '0 · Ligera', rightLabel: '10 · Bloqueo total' }
+      ],
+      factores_catalogo: 'bloqueo',
+      factores_label: '🏷️ Posible causa (máx. 4)',
+      positivo: false,
+      texto_modo: 'libre',
+      texto_label: '📝 Atasco y micro-paso',
+      texto_placeholder: '¿Dónde está el bloqueo y cuál sería un paso de 2 minutos?...',
+      emociones: true
+    },
+    {
+      id: 'idea_captura',
+      icono: '💡',
+      nombre: 'Idea',
+      nombre_largo: 'Idea / Reflexión',
+      rol: 'libre',
+      cardinalidad: 'multiple',
+      alcance: 'instante',
+      ventana_tipo: 'ninguna',
+      estado_vida: 'sugerencia',
+      pin_cls: 'pin-blue',
+      sliders: [],
+      factores_catalogo: null,
+      positivo: false,
+      texto_modo: 'libre',
+      texto_label: '💡 Idea o reflexión',
+      texto_placeholder: 'Idea, diseño o nota rápida sin valoración emocional...',
+      emociones: false
+    }
+  ];
+
+  const BLOCK_SYNTHESIS_TEMPLATE = {
+    id: 'sintesis_bloque',
+    icono: '📊',
+    nombre: 'Síntesis de bloque',
+    nombre_largo: 'Síntesis de bloque',
+    rol: 'sintesis_bloque',
+    cardinalidad: 'unica_bloque',
+    alcance: 'sintesis',
+    ventana_tipo: 'bloque_tiempo',
+    pin_cls: 'pin-accent',
+    sliders: [
+      { key: 'balance', label: '⚖️ Balance del bloque', min: -10, max: 10, bipolar: true, leftLabel: '-10 · Frustrante', midLabel: '0 · Neutro', rightLabel: '+10 · Muy valioso' },
+      { key: 'presencia', label: '⚡ Presencia / aprovechamiento', min: 0, max: 10, bipolar: false, color: 'var(--accent)', leftLabel: '0 · Disperso', rightLabel: '10 · Pleno' }
+    ],
+    factores_catalogo: null,
+    positivo: false,
+    texto_modo: '1_linea',
+    texto_label: '📝 Síntesis rápida del tramo (opcional)',
+    texto_placeholder: 'Qué tal fue este tramo en retrospectiva...',
+    emociones: true
   };
 
   const DEFAULT_EMOTIONS = {
@@ -436,6 +656,7 @@
   let currentTab = 'vivo';
   let state = null;
   let habitsCfg = loadHabitsCfg();
+  let templatesCfg = loadTemplatesCfg();
   let tasksCache = loadTasksCache();
   let customCatalog = loadCustomCatalog();
   let syncCfg = loadSyncCfg();
@@ -445,7 +666,19 @@
   let activeCheckinPanel = null;
   let expandAllCheckins = false;
   let showAllCompatibleHabits = false;
-  let exprDraft = { id: null, texto: '', bloque: inferBloque(new Date()), valencia: null, emociones: [] };
+  let regDraft = {
+    id: null,
+    plantilla_id: 'nota_libre',
+    rol: 'libre',
+    bloque_tiempo_id: null,
+    bloque: inferBloque(new Date()),
+    timestamp_iso: null,
+    metricas: {},
+    emociones: [],
+    factores: [],
+    texto: '',
+    positivo: ''
+  };
   let autoSyncTimer = null;
   let liveTimer = null;
   const expandedHabitMeta = new Set();
@@ -554,15 +787,83 @@
     return days;
   }
 
-  // ---------- Storage & v1 -> v2 Migration ----------
+  // ---------- Template & Record Helpers ----------
+  function getTemplateById(tplId) {
+    if (tplId === 'sintesis_bloque') return BLOCK_SYNTHESIS_TEMPLATE;
+    return templatesCfg.find((t) => t.id === tplId)
+      || DEFAULT_TEMPLATES_CATALOG.find((t) => t.id === tplId)
+      || DEFAULT_TEMPLATES_CATALOG.find((t) => t.id === 'nota_libre');
+  }
+
+  function isTplActive(tplId) {
+    const t = getTemplateById(tplId);
+    return Boolean(t && t.estado_vida === 'activo');
+  }
+
+  function getProposedRecord(day, plantillaId) {
+    if (!day || !Array.isArray(day.registros_emocionales)) return null;
+    return day.registros_emocionales.find((r) => r.plantilla_id === plantillaId) || null;
+  }
+
+  function isRecordComplete(rec) {
+    if (!rec) return false;
+    const m = rec.metricas || {};
+    const hasNum = (k) => m[k] !== null && m[k] !== undefined && !Number.isNaN(Number(m[k]));
+    if (rec.plantilla_id === 'cierre_laboral') return hasNum('balance') && hasNum('desgaste');
+    if (rec.plantilla_id === 'recepcion_hogar') return hasNum('clima');
+    if (rec.plantilla_id === 'cierre_nocturno') return hasNum('percepcion_dia') || hasNum('sensacion_acostarse');
+    return Object.values(m).some((v) => v !== null && v !== undefined && v !== '')
+      || (Array.isArray(rec.emociones) && rec.emociones.length > 0)
+      || (Array.isArray(rec.factores) && rec.factores.length > 0)
+      || Boolean(String(rec.texto || '').trim())
+      || Boolean(String(rec.positivo || '').trim());
+  }
+
+  function formatHoursMins(mins) {
+    const total = Math.max(0, Math.round(Number(mins || 0)));
+    const h = Math.floor(total / 60);
+    const m = total % 60;
+    return `${h}h ${pad2(m)}m`;
+  }
+
+  function computeSleepDurationMins(day) {
+    if (!day?.checkins?.despertar) return null;
+    const prevDia = shiftDiaLogico(day.dia_logico, -1);
+    let prevBed = null;
+    try {
+      const rawPrev = localStorage.getItem(STORAGE_PREFIX + prevDia);
+      if (rawPrev) {
+        const parsedPrev = JSON.parse(rawPrev);
+        if (parsedPrev?.sobremesa_tarde?.hora_acostarse_min !== null && parsedPrev?.sobremesa_tarde?.hora_acostarse_min !== undefined) {
+          prevBed = Number(parsedPrev.sobremesa_tarde.hora_acostarse_min);
+        }
+      }
+    } catch {}
+    if (prevBed === null || Number.isNaN(prevBed)) return null;
+
+    const parts = String(day.checkins.despertar).split(':').map(Number);
+    if (parts.length < 2 || Number.isNaN(parts[0]) || Number.isNaN(parts[1])) return null;
+    let wakeM = parts[0] * 60 + parts[1];
+    if (wakeM < 300) wakeM += 1440;
+    const diff = (wakeM + 1440) - prevBed;
+    if (diff < 60 || diff > 960) return null;
+    return {
+      mins: Math.round(diff),
+      prevBedHHMM: minsToHHMM(prevBed),
+      wakeHHMM: day.checkins.despertar
+    };
+  }
+
+  // ---------- Storage & v1/v2.2 -> v2.3 Migration ----------
   function createEmptyDay(diaStr) {
     return {
-      schema_version: 2,
+      schema_version: 2.3,
       dia_logico: diaStr,
       tipo_dia: isWeekendDia(diaStr) ? 'finde_festivo' : 'laborable',
       dia_atipico: false,
       updated_at: new Date().toISOString(),
       checkins: {
+        despertar: null,
         llegada: null,
         comer: null,
         ducha: null,
@@ -583,7 +884,35 @@
       },
       bloques_tiempo: [],
       registros_habito: {},
+      registros_emocionales: [],
+      coactividades_globales: {},
       expresiones: []
+    };
+  }
+
+  function normalizeRegistroEmocional(rawReg) {
+    const tpl = getTemplateById(rawReg?.plantilla_id || 'nota_libre');
+    const metricas = {};
+    if (rawReg?.metricas && typeof rawReg.metricas === 'object') {
+      for (const [k, v] of Object.entries(rawReg.metricas)) {
+        if (v === null || v === undefined || v === '') metricas[k] = null;
+        else if (!Number.isNaN(Number(v))) metricas[k] = Number(v);
+      }
+    }
+    return {
+      id: rawReg?.id || uid(),
+      plantilla_id: tpl.id,
+      rol: rawReg?.rol || tpl.rol,
+      alcance: rawReg?.alcance || tpl.alcance,
+      ventana_tipo: rawReg?.ventana_tipo || tpl.ventana_tipo || 'ninguna',
+      bloque_tiempo_id: rawReg?.bloque_tiempo_id || null,
+      timestamp_iso: rawReg?.timestamp_iso || new Date().toISOString(),
+      bloque: rawReg?.bloque || 'tarde',
+      metricas,
+      emociones: Array.isArray(rawReg?.emociones) ? [...new Set(rawReg.emociones)].slice(0, 3) : [],
+      factores: Array.isArray(rawReg?.factores) ? [...new Set(rawReg.factores)].slice(0, 4) : [],
+      texto: String(rawReg?.texto || ''),
+      positivo: String(rawReg?.positivo || '')
     };
   }
 
@@ -632,6 +961,7 @@
     if (!Array.isArray(base.sobremesa_tarde.tramos)) base.sobremesa_tarde.tramos = [];
 
     base.checkins = Object.assign(base.checkins, raw.checkins || {});
+    if (base.checkins.despertar === undefined) base.checkins.despertar = null;
     if (base.checkins.active_mode) {
       const am = base.checkins.active_mode;
       const cat = LEGACY_MODE_MAP[am.categoria || am.mode] || am.categoria || am.mode || 'foco';
@@ -645,6 +975,16 @@
         coactividades: Array.isArray(am.coactividades) ? [...new Set(am.coactividades)] : [],
         vinculos: Array.isArray(am.vinculos) ? am.vinculos : []
       };
+    }
+
+    base.coactividades_globales = {};
+    if (raw.coactividades_globales && typeof raw.coactividades_globales === 'object') {
+      COACTIVITIES.forEach((c) => {
+        const v = raw.coactividades_globales[c.id];
+        if (v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v))) {
+          base.coactividades_globales[c.id] = Math.max(0, Math.round(Number(v)));
+        }
+      });
     }
 
     if (Array.isArray(raw.bloques_tiempo) && raw.bloques_tiempo.length) {
@@ -684,14 +1024,51 @@
       };
     }
 
-    base.expresiones = Array.isArray(raw.expresiones) ? raw.expresiones.map((ex) => ({
-      id: ex.id || uid(),
-      timestamp_iso: ex.timestamp_iso || new Date().toISOString(),
-      bloque: ex.bloque || 'tarde',
-      texto: String(ex.texto || ''),
-      valencia: ex.valencia !== undefined && ex.valencia !== null ? Number(ex.valencia) : null,
-      emociones: Array.isArray(ex.emociones) ? ex.emociones : []
-    })) : [];
+    if (Array.isArray(raw.registros_emocionales)) {
+      base.registros_emocionales = raw.registros_emocionales.map(normalizeRegistroEmocional);
+    } else {
+      base.registros_emocionales = [];
+      if (base.laboral.balance !== null || base.laboral.desgaste !== null || base.laboral.factores.length > 0 || base.laboral.positivo.trim()) {
+        base.registros_emocionales.push(normalizeRegistroEmocional({
+          plantilla_id: 'cierre_laboral',
+          rol: 'propuesto',
+          alcance: 'sintesis',
+          ventana_tipo: 'jornada_laboral',
+          bloque: 'trabajo',
+          timestamp_iso: base.updated_at,
+          metricas: { balance: base.laboral.balance, desgaste: base.laboral.desgaste },
+          factores: [...base.laboral.factores],
+          positivo: base.laboral.positivo
+        }));
+      }
+      if (base.sobremesa_tarde.recepcion_hogar !== null && base.sobremesa_tarde.recepcion_hogar !== undefined) {
+        base.registros_emocionales.push(normalizeRegistroEmocional({
+          plantilla_id: 'recepcion_hogar',
+          rol: 'propuesto',
+          alcance: 'instante',
+          ventana_tipo: 'ninguna',
+          bloque: 'sobremesa',
+          timestamp_iso: base.updated_at,
+          metricas: { clima: Number(base.sobremesa_tarde.recepcion_hogar) }
+        }));
+      }
+      if (Array.isArray(raw.expresiones)) {
+        raw.expresiones.forEach((ex) => {
+          base.registros_emocionales.push(normalizeRegistroEmocional({
+            id: ex.id || uid(),
+            plantilla_id: 'nota_libre',
+            rol: 'libre',
+            alcance: 'instante',
+            ventana_tipo: 'ninguna',
+            bloque: ex.bloque || 'tarde',
+            timestamp_iso: ex.timestamp_iso || base.updated_at,
+            metricas: { valencia: ex.valencia !== undefined && ex.valencia !== null ? Number(ex.valencia) : null },
+            emociones: Array.isArray(ex.emociones) ? ex.emociones : [],
+            texto: String(ex.texto || '')
+          }));
+        });
+      }
+    }
 
     syncLegacyMirror(base);
     return base;
@@ -712,6 +1089,37 @@
     } else if (!dReg || dReg.estado === null) {
       day.sobremesa_tarde.ducha = null;
     }
+
+    // Espejos bidireccionales hacia campos v1/v2 desde registros_emocionales
+    const labRec = getProposedRecord(day, 'cierre_laboral');
+    if (labRec) {
+      day.laboral = {
+        balance: labRec.metricas?.balance !== undefined ? labRec.metricas.balance : null,
+        desgaste: labRec.metricas?.desgaste !== undefined ? labRec.metricas.desgaste : null,
+        factores: Array.isArray(labRec.factores) ? [...labRec.factores] : [],
+        positivo: String(labRec.positivo || '')
+      };
+    } else {
+      day.laboral = { balance: null, desgaste: null, factores: [], positivo: '' };
+    }
+
+    const hogarRec = getProposedRecord(day, 'recepcion_hogar');
+    day.sobremesa_tarde.recepcion_hogar = hogarRec?.metricas?.clima !== undefined && hogarRec?.metricas?.clima !== null
+      ? hogarRec.metricas.clima
+      : null;
+
+    day.expresiones = (day.registros_emocionales || [])
+      .filter((r) => r.rol === 'libre')
+      .map((r) => ({
+        id: r.id,
+        timestamp_iso: r.timestamp_iso,
+        bloque: r.bloque,
+        texto: r.texto,
+        valencia: r.metricas?.valencia !== undefined && r.metricas?.valencia !== null
+          ? r.metricas.valencia
+          : (r.metricas?.intensidad !== undefined ? r.metricas.intensidad : null),
+        emociones: Array.isArray(r.emociones) ? [...r.emociones] : []
+      }));
   }
 
   function loadDay(diaStr) {
@@ -757,6 +1165,36 @@
     }
   }
 
+  function loadTemplatesCfg() {
+    const savedStates = {};
+    try {
+      const raw = localStorage.getItem(TEMPLATES_CFG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((p) => {
+            if (p && p.id && p.estado_vida) savedStates[p.id] = p.estado_vida;
+          });
+        }
+      }
+    } catch {}
+    return DEFAULT_TEMPLATES_CATALOG.map((t) => {
+      const copy = JSON.parse(JSON.stringify(t));
+      if (!copy.fija && savedStates[copy.id] && ['activo', 'sugerencia', 'pausado'].includes(savedStates[copy.id])) {
+        copy.estado_vida = savedStates[copy.id];
+      }
+      return copy;
+    });
+  }
+
+  function saveTemplatesCfg(markSync = true) {
+    const minimal = templatesCfg.map((t) => ({ id: t.id, nombre: t.nombre_largo || t.nombre, rol: t.rol, estado_vida: t.estado_vida }));
+    localStorage.setItem(TEMPLATES_CFG_KEY, JSON.stringify(minimal));
+    if (markSync && syncCfg.url && syncCfg.token && navigator.onLine) {
+      pushTemplatesCfgToDrive();
+    }
+  }
+
   function loadTasksCache() {
     try {
       const raw = localStorage.getItem(TASKS_CACHE_KEY);
@@ -786,9 +1224,15 @@
   function loadCustomCatalog() {
     try {
       const raw = localStorage.getItem(CATALOG_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        parsed.labTags = parsed.labTags || {};
+        parsed.emotions = parsed.emotions || { pos_alta: [], pos_baja: [], neg_alta: [], neg_baja: [] };
+        parsed.templateTags = parsed.templateTags || {};
+        return parsed;
+      }
     } catch {}
-    return { labTags: {}, emotions: { pos_alta: [], pos_baja: [], neg_alta: [], neg_baja: [] } };
+    return { labTags: {}, templateTags: {}, emotions: { pos_alta: [], pos_baja: [], neg_alta: [], neg_baja: [] } };
   }
 
   function saveCustomCatalog() {
@@ -859,6 +1303,11 @@
 
   // ---------- Metrics & Poka-Yoke Calculations ----------
   function computeDayMetrics(day) {
+    const coact_stats = {};
+    COACTIVITIES.forEach((c) => {
+      coact_stats[c.id] = { auto_min: 0, limpio_min: 0, deriva_min: 0, override_min: null, efectivo_min: 0 };
+    });
+
     const sums = {
       foco_min: 0,
       gestion_min: 0,
@@ -868,9 +1317,11 @@
       deriva_min: 0,
       contaminated_count: 0,
       coact_counts: {},
+      coact_stats,
       task_mins: {},
       total_registered_min: 0,
-      sin_dato_tarde_min: 0
+      sin_dato_tarde_min: 0,
+      sueno_calculado_min: null
     };
 
     const intervals = [];
@@ -881,13 +1332,34 @@
       intervals.push([b.inicio_min, b.fin_min]);
 
       if (b.calidad?.pureza === 'con_deriva') sums.contaminated_count++;
-      (b.coactividades || []).forEach((c) => {
-        sums.coact_counts[c] = (sums.coact_counts[c] || 0) + 1;
-      });
       (b.vinculos || []).forEach((v) => {
         if (v.tipo === 'tarea' && v.ref_id) {
           sums.task_mins[v.ref_id] = (sums.task_mins[v.ref_id] || 0) + dur;
         }
+      });
+
+      let cleanPart = dur;
+      let driftPart = 0;
+      if (b.calidad?.pureza === 'deriva_total') {
+        cleanPart = 0;
+        driftPart = dur;
+      } else if (b.calidad?.pureza === 'con_deriva') {
+        cleanPart = 0;
+        driftPart = dur;
+      } else if (b.categoria === 'descanso' && b.limite && b.limite.tope_min !== null && b.fin_min > b.limite.tope_min) {
+        const exceso = Math.max(0, b.fin_min - Math.max(b.inicio_min, b.limite.tope_min));
+        cleanPart = Math.max(0, dur - exceso);
+        driftPart = exceso;
+      }
+
+      (b.coactividades || []).forEach((c) => {
+        sums.coact_counts[c] = (sums.coact_counts[c] || 0) + 1;
+        if (!sums.coact_stats[c]) {
+          sums.coact_stats[c] = { auto_min: 0, limpio_min: 0, deriva_min: 0, override_min: null, efectivo_min: 0 };
+        }
+        sums.coact_stats[c].auto_min += dur;
+        sums.coact_stats[c].limpio_min += cleanPart;
+        sums.coact_stats[c].deriva_min += driftPart;
       });
 
       if (b.calidad?.pureza === 'deriva_total') {
@@ -908,6 +1380,15 @@
       else if (b.categoria === 'social') sums.social_min += dur;
       else if (b.categoria === 'descanso') sums.descanso_limpio_min += dur;
       else if (b.categoria === 'cuidado') sums.cuidado_min += dur;
+    });
+
+    // Overrides manuales opcionales (minutos) para las 6 coactividades
+    COACTIVITIES.forEach((c) => {
+      const st = sums.coact_stats[c.id];
+      const ov = day.coactividades_globales?.[c.id];
+      const hasOv = ov !== null && ov !== undefined && ov !== '' && !Number.isNaN(Number(ov));
+      st.override_min = hasOv ? Math.max(0, Math.round(Number(ov))) : null;
+      st.efectivo_min = st.override_min !== null ? st.override_min : st.auto_min;
     });
 
     // Huecos sin_dato en la franja vespertina estándar 16:00–21:30 (960..1290)
@@ -950,11 +1431,12 @@
     sums.habitos_cumplidos = habitosCumplidos;
     sums.habitos_total = todayHabits.length;
     sums.micro_victorias = microVictorias;
+    sums.sueno_calculado_min = computeSleepDurationMins(day)?.mins ?? null;
     return sums;
   }
 
   function isLaboralDone(day) {
-    return day.laboral.balance !== null && day.laboral.desgaste !== null;
+    return isRecordComplete(getProposedRecord(day, 'cierre_laboral'));
   }
 
   function getHabitsForDay(day) {
@@ -1001,8 +1483,8 @@
   }
 
   // ---------- Float Slider Component (null vs 0.00) ----------
-  function mountFloatSlider(containerId, opts) {
-    const container = document.getElementById(containerId);
+  function mountFloatSlider(target, opts) {
+    const container = typeof target === 'string' ? document.getElementById(target) : target;
     if (!container) return { set: () => {} };
     container.innerHTML = `
       <div class="field-head">
@@ -1085,42 +1567,7 @@
     return { set: paint };
   }
 
-  const sliders = {};
-  function initSliders() {
-    sliders.labBalance = mountFloatSlider('slider-lab-balance', {
-      label: '⚖️ Balance emocional de jornada',
-      min: -10, max: 10, bipolar: true,
-      leftLabel: '-10 · Muy negativo', midLabel: '0 · Neutro', rightLabel: '+10 · Muy positivo',
-      onChange: (v) => { state.laboral.balance = v; saveDayLocal(); }
-    });
-    sliders.labDesgaste = mountFloatSlider('slider-lab-desgaste', {
-      label: '🔻 Desgaste físico / mental',
-      min: 0, max: 10, bipolar: false, color: 'var(--red)',
-      leftLabel: '0 · Ligero', rightLabel: '10 · Agotador',
-      onChange: (v) => { state.laboral.desgaste = v; saveDayLocal(); }
-    });
-    sliders.hogar = mountFloatSlider('slider-hogar', {
-      label: '❤️ Recepción del hogar',
-      min: -10, max: 10, bipolar: true,
-      leftLabel: '-10 · Sobrecargada', midLabel: '0 · Neutra/ausente', rightLabel: '+10 · Cálida',
-      onChange: (v) => { state.sobremesa_tarde.recepcion_hogar = v; saveDayLocal(); }
-    });
-    sliders.trabajoMovil = mountFloatSlider('slider-trabajo-movil', {
-      label: '📱 Trabajo móvil global (agentes IA)',
-      badge: 'Respaldo',
-      min: 0, max: 10, bipolar: false, color: 'var(--purple)',
-      leftLabel: '0 · Nada', midLabel: 'Sensación fuera de bloques', rightLabel: '10 · Muy presente',
-      onChange: (v) => { state.sobremesa_tarde.trabajo_movil = v; saveDayLocal(); }
-    });
-    sliders.exprValencia = mountFloatSlider('slider-expr-valencia', {
-      label: '⚖️ Valencia emocional (opcional)',
-      min: -10, max: 10, bipolar: true,
-      leftLabel: '😞 -10', midLabel: '😐 0', rightLabel: '😊 +10',
-      onChange: (v) => { exprDraft.valencia = v; }
-    });
-  }
-
-  // ---------- Tab Navigation & Modals ----------
+  // ---------- Tab Navigation & Unified RegistroEmocional Modal ----------
   function switchTab(tabName, accordionId = null) {
     currentTab = tabName;
     document.getElementById('tab-vivo').classList.toggle('hidden', tabName !== 'vivo');
@@ -1139,32 +1586,284 @@
     }
   }
 
-  function openNoteModal(editExpr = null) {
-    if (editExpr) {
-      exprDraft = {
-        id: editExpr.id,
-        texto: editExpr.texto,
-        bloque: editExpr.bloque,
-        valencia: editExpr.valencia,
-        emociones: [...editExpr.emociones]
-      };
-      document.getElementById('exprTexto').value = editExpr.texto;
-      document.getElementById('exprBloque').value = editExpr.bloque;
-      sliders.exprValencia.set(editExpr.valencia);
-      document.getElementById('btnSaveExpr').textContent = '💾 Guardar cambios';
-      document.getElementById('btnCancelExprEdit').classList.remove('hidden');
-      document.getElementById('noteModalTitle').textContent = '✏️ Editar nota';
-    } else {
-      resetExprDraft();
-      document.getElementById('noteModalTitle').textContent = '✍️ Expresión Libre';
+  function resetRegDraft(plantillaId = 'nota_libre', bloqueTiempoId = null) {
+    const tpl = getTemplateById(plantillaId);
+    const defaultBloque = tpl.id === 'cierre_laboral'
+      ? 'trabajo'
+      : (tpl.id === 'cierre_nocturno' ? 'noche' : (tpl.id === 'recepcion_hogar' ? 'sobremesa' : inferBloque(new Date())));
+    regDraft = {
+      id: null,
+      plantilla_id: tpl.id,
+      rol: tpl.rol,
+      bloque_tiempo_id: bloqueTiempoId,
+      bloque: defaultBloque,
+      timestamp_iso: null,
+      metricas: {},
+      emociones: [],
+      factores: [],
+      texto: '',
+      positivo: ''
+    };
+  }
+
+  function syncDraftInputsFromDom() {
+    const txtEl = document.getElementById('exprTexto');
+    const bEl = document.getElementById('exprBloque');
+    const posEl = document.getElementById('regPositivoInput');
+    if (txtEl) regDraft.texto = txtEl.value;
+    if (bEl) regDraft.bloque = bEl.value;
+    if (posEl) regDraft.positivo = posEl.value;
+  }
+
+  function switchDraftTemplate(newTplId) {
+    if (regDraft.plantilla_id === newTplId) return;
+    syncDraftInputsFromDom();
+    const prevTpl = getTemplateById(regDraft.plantilla_id);
+    const nextTpl = getTemplateById(newTplId);
+    const prevMetricas = regDraft.metricas || {};
+    const nextMetricas = {};
+    (nextTpl.sliders || []).forEach((s) => {
+      if (prevMetricas[s.key] !== undefined && prevMetricas[s.key] !== null) {
+        const clamped = Math.max(s.min, Math.min(s.max, Number(prevMetricas[s.key])));
+        nextMetricas[s.key] = Number(clamped.toFixed(2));
+      } else {
+        nextMetricas[s.key] = null;
+      }
+    });
+    if (prevTpl.factores_catalogo !== nextTpl.factores_catalogo) {
+      regDraft.factores = [];
     }
-    renderEmotionGrid();
+    regDraft.plantilla_id = nextTpl.id;
+    regDraft.rol = nextTpl.rol;
+    regDraft.metricas = nextMetricas;
+    renderRegistroModal();
+  }
+
+  function openRegistroModal(opts = {}) {
+    if (opts.editId) {
+      const existing = state.registros_emocionales.find((r) => r.id === opts.editId);
+      if (!existing) return;
+      regDraft = {
+        id: existing.id,
+        plantilla_id: existing.plantilla_id,
+        rol: existing.rol,
+        bloque_tiempo_id: existing.bloque_tiempo_id || null,
+        bloque: existing.bloque || inferBloque(new Date()),
+        timestamp_iso: existing.timestamp_iso,
+        metricas: Object.assign({}, existing.metricas || {}),
+        emociones: [...(existing.emociones || [])],
+        factores: [...(existing.factores || [])],
+        texto: existing.texto || '',
+        positivo: existing.positivo || ''
+      };
+    } else if (opts.bloqueTiempoId) {
+      const existingSynth = state.registros_emocionales.find(
+        (r) => r.plantilla_id === 'sintesis_bloque' && r.bloque_tiempo_id === opts.bloqueTiempoId
+      );
+      if (existingSynth) {
+        openRegistroModal({ editId: existingSynth.id });
+        return;
+      }
+      resetRegDraft('sintesis_bloque', opts.bloqueTiempoId);
+    } else if (opts.plantillaId) {
+      const tpl = getTemplateById(opts.plantillaId);
+      if (tpl.cardinalidad === 'unica_dia') {
+        const existingProp = getProposedRecord(state, tpl.id);
+        if (existingProp) {
+          openRegistroModal({ editId: existingProp.id });
+          return;
+        }
+      }
+      resetRegDraft(tpl.id, null);
+    } else {
+      resetRegDraft('nota_libre', null);
+    }
+
+    renderRegistroModal();
     document.getElementById('noteSheetModal').classList.remove('hidden');
-    setTimeout(() => document.getElementById('exprTexto').focus(), 80);
+    const tpl = getTemplateById(regDraft.plantilla_id);
+    if (tpl.texto_modo !== 'off' && !tpl.sliders.length) {
+      setTimeout(() => document.getElementById('exprTexto').focus(), 80);
+    }
+  }
+
+  function renderRegistroModal() {
+    const tpl = getTemplateById(regDraft.plantilla_id);
+    const isEditing = Boolean(regDraft.id);
+    document.getElementById('noteModalTitle').textContent = isEditing
+      ? `✏️ ${tpl.nombre_largo || tpl.nombre}`
+      : `${tpl.icono} ${tpl.nombre_largo || tpl.nombre}`;
+
+    // Barra superior de plantillas libres (solo en carril libre)
+    const bar = document.getElementById('regTemplateBar');
+    if (tpl.rol === 'libre' && !isEditing) {
+      bar.classList.remove('hidden');
+      bar.innerHTML = '';
+      templatesCfg
+        .filter((t) => t.rol === 'libre' && t.estado_vida === 'activo')
+        .forEach((t) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'reg-tpl-chip' + (t.id === tpl.id ? ' active' : '');
+          btn.textContent = `${t.icono} ${t.nombre}`;
+          btn.addEventListener('click', () => switchDraftTemplate(t.id));
+          bar.appendChild(btn);
+        });
+    } else {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+    }
+
+    // Banner contextual para propuestos / síntesis de bloque
+    const banner = document.getElementById('regContextBanner');
+    if (tpl.rol === 'propuesto') {
+      banner.classList.remove('hidden');
+      const scopeTxt = tpl.alcance === 'sintesis'
+        ? 'Síntesis retrospectiva (08:00–16:00)'
+        : (tpl.alcance === 'mixto' ? 'Síntesis del día + estado actual' : 'Registro puntual de llegada');
+      banner.innerHTML = `<span>📌 Registro propuesto (1 al día)</span><span class="pill">${escapeHtml(scopeTxt)}</span>`;
+    } else if (tpl.rol === 'sintesis_bloque') {
+      const bl = state.bloques_tiempo.find((b) => b.id === regDraft.bloque_tiempo_id);
+      const blInfo = bl ? `${CAT_LABELS[bl.categoria] || bl.categoria} ${minsToHHMM(bl.inicio_min)}–${minsToHHMM(bl.fin_min)}` : 'Bloque vinculado';
+      banner.classList.remove('hidden');
+      banner.innerHTML = `<span>🔗 Síntesis vinculada al tramo</span><span class="pill accent">${escapeHtml(blInfo)}</span>`;
+    } else {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+    }
+
+    // Sliders dinámicos (0, 1 o 2)
+    const slidersWrap = document.getElementById('regSlidersContainer');
+    slidersWrap.innerHTML = '';
+    (tpl.sliders || []).forEach((s) => {
+      const f = document.createElement('div');
+      f.className = 'field';
+      slidersWrap.appendChild(f);
+      const ctrl = mountFloatSlider(f, {
+        label: s.label,
+        min: s.min,
+        max: s.max,
+        bipolar: Boolean(s.bipolar),
+        color: s.color,
+        leftLabel: s.leftLabel,
+        midLabel: s.midLabel || '',
+        rightLabel: s.rightLabel,
+        onChange: (v) => { regDraft.metricas[s.key] = v; }
+      });
+      const initVal = regDraft.metricas[s.key] !== undefined ? regDraft.metricas[s.key] : null;
+      ctrl.set(initVal);
+    });
+
+    // Factores atómicos por catálogo
+    const facSec = document.getElementById('regFactorsSection');
+    if (tpl.factores_catalogo) {
+      facSec.classList.remove('hidden');
+      document.getElementById('regFactorsLabel').textContent = tpl.factores_label || '🏷️ Factores (máx. 4)';
+      document.getElementById('regFactorSearch').value = '';
+      document.getElementById('regFactorDropdown').classList.add('hidden');
+      renderRegFactors();
+    } else {
+      facSec.classList.add('hidden');
+    }
+
+    // Campo positivo verificable
+    const posSec = document.getElementById('regPositivoSection');
+    if (tpl.positivo) {
+      posSec.classList.remove('hidden');
+      document.getElementById('regPositivoLabel').textContent = tpl.positivo_label || '✨ Positivo verificable (1 línea · opcional)';
+      const posIn = document.getElementById('regPositivoInput');
+      posIn.placeholder = tpl.positivo_placeholder || 'Algo concreto que salió bien hoy...';
+      posIn.value = regDraft.positivo || '';
+    } else {
+      posSec.classList.add('hidden');
+    }
+
+    // Texto (off / 1_linea / libre)
+    const txtSec = document.getElementById('regTextoSection');
+    if (tpl.texto_modo === 'off') {
+      txtSec.classList.add('hidden');
+    } else {
+      txtSec.classList.remove('hidden');
+      document.getElementById('regTextoLabel').textContent = tpl.texto_label || '📝 Nota en crudo';
+      document.getElementById('exprBloque').value = regDraft.bloque || inferBloque(new Date());
+      const ta = document.getElementById('exprTexto');
+      ta.placeholder = tpl.texto_placeholder || 'Pensamiento, sensación o descarga rápida...';
+      ta.style.minHeight = tpl.texto_modo === '1_linea' ? '50px' : '86px';
+      ta.value = regDraft.texto || '';
+    }
+
+    // Emociones Russell/GEW
+    const emoSec = document.getElementById('regEmotionsSection');
+    if (tpl.emociones) {
+      emoSec.classList.remove('hidden');
+      renderEmotionGrid();
+    } else {
+      emoSec.classList.add('hidden');
+    }
+
+    document.getElementById('btnSaveExpr').textContent = isEditing ? '💾 Guardar cambios' : '💾 Guardar registro';
+    document.getElementById('btnCancelExprEdit').classList.toggle('hidden', !isEditing);
   }
 
   function closeNoteModal() {
     document.getElementById('noteSheetModal').classList.add('hidden');
+    document.getElementById('regFactorDropdown').classList.add('hidden');
+  }
+
+  function saveRegistroModal() {
+    syncDraftInputsFromDom();
+    const tpl = getTemplateById(regDraft.plantilla_id);
+    const txt = tpl.texto_modo === 'off' ? '' : String(regDraft.texto || '').trim();
+    const pos = tpl.positivo ? String(regDraft.positivo || '').trim() : '';
+    const metricas = {};
+    (tpl.sliders || []).forEach((s) => {
+      const v = regDraft.metricas[s.key];
+      metricas[s.key] = (v !== undefined && v !== null && !Number.isNaN(Number(v))) ? Number(v) : null;
+    });
+    const hasMetric = Object.values(metricas).some((v) => v !== null);
+    const emociones = tpl.emociones ? [...regDraft.emociones] : [];
+    const factores = tpl.factores_catalogo ? [...regDraft.factores] : [];
+
+    if (!hasMetric && !emociones.length && !factores.length && !txt && !pos) {
+      showToast('Añade un valor, etiqueta, emoción o nota');
+      return;
+    }
+
+    const record = normalizeRegistroEmocional({
+      id: regDraft.id || uid(),
+      plantilla_id: tpl.id,
+      rol: tpl.rol,
+      alcance: tpl.alcance,
+      ventana_tipo: tpl.ventana_tipo || 'ninguna',
+      bloque_tiempo_id: tpl.rol === 'sintesis_bloque' ? regDraft.bloque_tiempo_id : null,
+      timestamp_iso: regDraft.timestamp_iso || new Date().toISOString(),
+      bloque: regDraft.bloque || inferBloque(new Date()),
+      metricas,
+      emociones,
+      factores,
+      texto: txt,
+      positivo: pos
+    });
+
+    if (regDraft.id) {
+      const idx = state.registros_emocionales.findIndex((r) => r.id === regDraft.id);
+      if (idx >= 0) state.registros_emocionales[idx] = record;
+      else state.registros_emocionales.push(record);
+      showToast(`${tpl.icono} ${tpl.nombre_largo || tpl.nombre} actualizado`);
+    } else if (tpl.cardinalidad === 'unica_dia') {
+      const idx = state.registros_emocionales.findIndex((r) => r.plantilla_id === tpl.id);
+      if (idx >= 0) state.registros_emocionales[idx] = record;
+      else state.registros_emocionales.push(record);
+      showToast(`${tpl.icono} ${tpl.nombre_largo || tpl.nombre} guardado`);
+    } else {
+      state.registros_emocionales.push(record);
+      showToast(`${tpl.icono} ${tpl.nombre_largo || tpl.nombre} guardado`);
+    }
+
+    saveDayLocal();
+    resetRegDraft('nota_libre', null);
+    closeNoteModal();
+    renderAll();
   }
 
   function openSettingsModal(subTab = 'habitos') {
@@ -1183,13 +1882,26 @@
       b.classList.toggle('active', b.dataset.cfgTab === subTab);
     });
     document.getElementById('cfgPaneHabitos').classList.toggle('hidden', subTab !== 'habitos');
+    document.getElementById('cfgPanePlantillas').classList.toggle('hidden', subTab !== 'plantillas');
     document.getElementById('cfgPaneApariencia').classList.toggle('hidden', subTab !== 'apariencia');
     document.getElementById('cfgPaneDrive').classList.toggle('hidden', subTab !== 'drive');
     document.getElementById('cfgPaneTecnico').classList.toggle('hidden', subTab !== 'tecnico');
     if (subTab === 'habitos') renderHabitsConfig();
+    if (subTab === 'plantillas') renderTemplatesConfig();
     if (subTab === 'apariencia') applyAppearance();
     if (subTab === 'tecnico') renderTechPanel();
     if (subTab === 'drive') updateCfgStatusText();
+  }
+
+  // ---------- Wake-up Check-in (☀️ Buenos días) ----------
+  function stampWakeUp() {
+    const now = new Date();
+    const hhmm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    state.checkins.despertar = hhmm;
+    saveDayLocal();
+    renderAll();
+    const sleepInfo = computeSleepDurationMins(state);
+    showToast(`☀️ Buenos días (${hhmm}${sleepInfo ? ` · ${formatHoursMins(sleepInfo.mins)} sueño` : ''})`);
   }
 
   // ---------- Context Slot (Dynamic single card in En vivo) ----------
@@ -1197,13 +1909,41 @@
     const slot = document.getElementById('contextSlot');
     const bloque = inferBloque(new Date());
     const isLab = state.tipo_dia === 'laborable';
+    const wakeDone = Boolean(state.checkins.despertar);
+    const labActive = isTplActive('cierre_laboral');
     const labDone = isLaboralDone(state);
+    const nocturnoActive = isTplActive('cierre_nocturno');
+    const nocturnoDone = isRecordComplete(getProposedRecord(state, 'cierre_nocturno'));
     const suenoDone = state.sobremesa_tarde.hora_acostarse_min !== null;
 
     slot.innerHTML = '';
     slot.classList.add('hidden');
 
-    if (isLab && !labDone && (bloque === 'trabajo' || bloque === 'sobremesa' || bloque === 'tarde')) {
+    // 1. ☀️ Buenos días (mañana laborable 05:00-08:00 o finde/atípico antes de comer)
+    const showWakePrompt = !wakeDone && (
+      bloque === 'manana'
+      || ((!isLab || state.dia_atipico) && bloque === 'trabajo' && !state.checkins.comer)
+    );
+    if (showWakePrompt) {
+      slot.classList.remove('hidden');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'context-card morning';
+      btn.innerHTML = `
+        <div>
+          <div class="context-kicker">☀️ Inicio del día</div>
+          <div class="context-title">☀️ Buenos días</div>
+          <div class="context-sub">Registra tu hora de despertar en 1 toque${!isLab ? ' (cálculo real de sueño)' : ''}</div>
+        </div>
+        <span class="pill warn">Despertar →</span>
+      `;
+      btn.addEventListener('click', stampWakeUp);
+      slot.appendChild(btn);
+      return;
+    }
+
+    // 2. 💼 Cierre Laboral (abre el modal unificado directamente)
+    if (isLab && labActive && !labDone && (bloque === 'trabajo' || bloque === 'sobremesa' || bloque === 'tarde')) {
       slot.classList.remove('hidden');
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1212,34 +1952,52 @@
         <div>
           <div class="context-kicker">⚡ Siguiente hito</div>
           <div class="context-title">💼 Cierre Laboral</div>
-          <div class="context-sub">Balance, desgaste y corte emocional (08:00–16:00)</div>
+          <div class="context-sub">Síntesis de jornada (08:00–16:00) · balance y desgaste</div>
         </div>
         <span class="pill accent">Abrir →</span>
       `;
-      btn.addEventListener('click', () => switchTab('ficha', 'accLaboral'));
+      btn.addEventListener('click', () => openRegistroModal({ plantillaId: 'cierre_laboral' }));
       slot.appendChild(btn);
       return;
     }
 
-    if (bloque === 'noche' && !suenoDone) {
+    // 3. 🌙 Cierre nocturno / Hora de sueño
+    if (bloque === 'noche' && (!suenoDone || (nocturnoActive && !nocturnoDone))) {
       slot.classList.remove('hidden');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'context-card night';
-      btn.innerHTML = `
+      const card = document.createElement('div');
+      card.className = 'context-card night';
+      card.style.cursor = 'pointer';
+      const subTxt = nocturnoActive && !nocturnoDone
+        ? 'Percepción del día + sensación al acostarme'
+        : 'Revisa el resumen y registra tu hora de sueño';
+      card.innerHTML = `
         <div>
           <div class="context-kicker">🌙 Cierre de jornada</div>
-          <div class="context-title">🛏️ Auditoría y hora de sueño</div>
-          <div class="context-sub">Revisa el resumen del día y registra tu hora de acostarse</div>
+          <div class="context-title">${nocturnoActive && !nocturnoDone ? '🌙 Cierre nocturno' : '🛏️ Auditoría y hora de sueño'}</div>
+          <div class="context-sub">${subTxt}</div>
         </div>
-        <span class="pill blue">Cerrar →</span>
+        <div class="context-card-actions">
+          ${nocturnoActive && !nocturnoDone ? '<button type="button" class="btn-xs btn-primary" data-ctx-nocturno>🌙 Valorar día</button>' : ''}
+          ${!suenoDone ? '<button type="button" class="btn-xs" data-ctx-sueno>🛏️ Hora sueño</button>' : ''}
+        </div>
       `;
-      btn.addEventListener('click', () => switchTab('ficha', 'accCierre'));
-      slot.appendChild(btn);
+      card.querySelector('[data-ctx-nocturno]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openRegistroModal({ plantillaId: 'cierre_nocturno' });
+      });
+      card.querySelector('[data-ctx-sueno]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        switchTab('ficha', 'accCierre');
+      });
+      card.addEventListener('click', () => {
+        if (nocturnoActive && !nocturnoDone) openRegistroModal({ plantillaId: 'cierre_nocturno' });
+        else switchTab('ficha', 'accCierre');
+      });
+      slot.appendChild(card);
       return;
     }
 
-    if (bloque === 'noche' && suenoDone && isLab && !labDone) {
+    if (bloque === 'noche' && suenoDone && isLab && labActive && !labDone) {
       slot.classList.remove('hidden');
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1252,7 +2010,7 @@
         </div>
         <span class="pill accent">Abrir →</span>
       `;
-      btn.addEventListener('click', () => switchTab('ficha', 'accLaboral'));
+      btn.addEventListener('click', () => openRegistroModal({ plantillaId: 'cierre_laboral' }));
       slot.appendChild(btn);
       return;
     }
@@ -1270,7 +2028,7 @@
         </div>
         <span class="subtext">Editar</span>
       `;
-      btn.addEventListener('click', () => switchTab('ficha', 'accLaboral'));
+      btn.addEventListener('click', () => openRegistroModal({ plantillaId: 'cierre_laboral' }));
       slot.appendChild(btn);
     }
   }
@@ -1755,15 +2513,34 @@
     body.className = 'adaptive-panel-body';
 
     if (evName === 'llegada') {
-      const rec = state.sobremesa_tarde.recepcion_hogar;
-      const valTxt = rec !== null && rec !== undefined ? formatSigned(rec) : 'Sin valorar';
-      body.innerHTML = `<span class="micro-label">❤️ Recepción del hogar: <strong class="mono" style="color:var(--text);">${escapeHtml(valTxt)}</strong></span>`;
-      const goBtn = document.createElement('button');
-      goBtn.type = 'button';
-      goBtn.className = 'btn-xs btn-primary';
-      goBtn.textContent = '❤️ Valorar en Ficha →';
-      goBtn.addEventListener('click', () => switchTab('ficha', 'accHogarHabitos'));
-      body.appendChild(goBtn);
+      const hogarRec = getProposedRecord(state, 'recepcion_hogar');
+      const curClima = hogarRec?.metricas?.clima !== undefined ? hogarRec.metricas.clima : null;
+      const sliderWrap = document.createElement('div');
+      sliderWrap.className = 'inline-hogar-slider';
+      const sliderCtrl = mountFloatSlider(sliderWrap, {
+        label: '❤️ Recepción del hogar',
+        min: -10,
+        max: 10,
+        bipolar: true,
+        leftLabel: '-10 · Sobrecargada',
+        midLabel: '0 · Neutra',
+        rightLabel: '+10 · Cálida',
+        onChange: (v) => upsertRecepcionHogarClima(v)
+      });
+      sliderCtrl.set(curClima);
+      body.appendChild(sliderWrap);
+
+      const extraRow = document.createElement('div');
+      extraRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;flex-wrap:wrap;';
+      const hasExtra = Boolean((hogarRec?.emociones || []).length || (hogarRec?.texto || '').trim());
+      extraRow.innerHTML = `<span class="subtext">${hasExtra ? '✅ Con emociones / matiz' : 'Opcional: añadir emociones o contexto'}</span>`;
+      const detailBtn = document.createElement('button');
+      detailBtn.type = 'button';
+      detailBtn.className = 'btn-xs' + (hasExtra ? '' : ' btn-primary');
+      detailBtn.textContent = hasExtra ? '✏️ Ver / editar' : '✍️ Emociones / matiz →';
+      detailBtn.addEventListener('click', () => openRegistroModal({ plantillaId: 'recepcion_hogar' }));
+      extraRow.appendChild(detailBtn);
+      body.appendChild(extraRow);
     } else if (evName === 'comer') {
       const csmHabitActive = habitsCfg.some((h) => h.id === 'comer_sin_movil' && h.estado_vida === 'activo');
       if (!csmHabitActive) {
@@ -1829,6 +2606,65 @@
     return panel;
   }
 
+  function upsertRecepcionHogarClima(val) {
+    const idx = state.registros_emocionales.findIndex((r) => r.plantilla_id === 'recepcion_hogar');
+    if (idx >= 0) {
+      const rec = state.registros_emocionales[idx];
+      rec.metricas = Object.assign({}, rec.metricas, { clima: val });
+      const hasOther = (rec.emociones || []).length > 0 || Boolean((rec.texto || '').trim());
+      if (val === null && !hasOther) {
+        state.registros_emocionales.splice(idx, 1);
+      }
+    } else if (val !== null) {
+      state.registros_emocionales.push(normalizeRegistroEmocional({
+        plantilla_id: 'recepcion_hogar',
+        rol: 'propuesto',
+        alcance: 'instante',
+        ventana_tipo: 'ninguna',
+        bloque: 'sobremesa',
+        timestamp_iso: new Date().toISOString(),
+        metricas: { clima: val }
+      }));
+    }
+    saveDayLocal();
+    renderRegistros();
+    renderTimelineBar();
+  }
+
+  function renderMorningWakeStrip() {
+    const strip = document.getElementById('morningWakeStrip');
+    if (!strip) return;
+    const isNonWork = state.tipo_dia !== 'laborable' || state.dia_atipico;
+    const wake = state.checkins.despertar;
+    if (!isNonWork && !wake) {
+      strip.classList.add('hidden');
+      strip.innerHTML = '';
+      return;
+    }
+    strip.classList.remove('hidden');
+    strip.innerHTML = '';
+    if (!wake) {
+      strip.innerHTML = '<span class="micro-label" style="color:var(--text);font-weight:700;">☀️ ¿Ya en pie?</span>';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-xs btn-primary';
+      btn.textContent = '☀️ Buenos días';
+      btn.addEventListener('click', stampWakeUp);
+      strip.appendChild(btn);
+    } else {
+      const sleepInfo = computeSleepDurationMins(state);
+      const sleepPill = sleepInfo ? ` <span class="pill blue">🛏️ ${formatHoursMins(sleepInfo.mins)}</span>` : '';
+      strip.innerHTML = `<span class="micro-label" style="color:var(--text);font-weight:700;">☀️ Despertar · <span class="mono">${escapeHtml(wake)}</span>${sleepPill}</span>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-xs btn-ghost';
+      btn.title = 'Actualizar hora de despertar a ahora';
+      btn.textContent = '↻ Ahora';
+      btn.addEventListener('click', stampWakeUp);
+      strip.appendChild(btn);
+    }
+  }
+
   function renderAdaptiveCheckinArea() {
     const area = document.getElementById('adaptiveCheckinArea');
     if (!area) return;
@@ -1853,6 +2689,7 @@
   }
 
   function renderCheckins() {
+    renderMorningWakeStrip();
     document.getElementById('ckLlegadaTime').textContent = state.checkins.llegada || '--:--';
     document.getElementById('ckComerTime').textContent = state.checkins.comer || '--:--';
     document.getElementById('ckDuchaTime').textContent = state.checkins.ducha || '--:--';
@@ -2363,38 +3200,101 @@
     showToast(`Hábito "${nombre}" guardado`);
   }
 
-  // ---------- Selectbox Laboral ----------
-  function getMergedLabCatalog() {
+  // ---------- Plantillas Config Modal ----------
+  function renderTemplatesConfig() {
+    const proposed = templatesCfg.filter((t) => t.rol === 'propuesto');
+    const free = templatesCfg.filter((t) => t.rol === 'libre');
+
+    const mountList = (containerId, list) => {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      list.forEach((t) => {
+        const row = document.createElement('div');
+        row.className = 'habit-cfg-row';
+        const scopeLbl = t.alcance === 'sintesis' ? 'Síntesis' : (t.alcance === 'mixto' ? 'Mixto' : 'Instante');
+        const stLbl = t.estado_vida === 'activo' ? '🟢 Activa' : (t.estado_vida === 'sugerencia' ? '💡 Sugerencia' : '⏸️ Pausada');
+        const info = `${scopeLbl} · ${stLbl}${t.factores_catalogo ? ` · Catálogo: ${t.factores_catalogo}` : ''}`;
+        row.innerHTML = `
+          <span class="habit-icon">${escapeHtml(t.icono)}</span>
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:0.86rem;font-weight:600;">${escapeHtml(t.nombre_largo || t.nombre)}</div>
+            <div class="subtext">${escapeHtml(info)}</div>
+          </div>
+          <div class="day-nav-group" data-btns></div>
+        `;
+        const btnWrap = row.querySelector('[data-btns]');
+        if (t.fija) {
+          btnWrap.innerHTML = '<span class="pill">🔒 Fija</span>';
+        } else {
+          const isAct = t.estado_vida === 'activo';
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn-xs' + (isAct ? '' : ' btn-primary');
+          b.textContent = isAct ? '⏸️ Pausar' : '➕ Activar';
+          b.addEventListener('click', () => {
+            t.estado_vida = isAct ? 'pausado' : 'activo';
+            saveTemplatesCfg(true);
+            renderTemplatesConfig();
+            renderAll();
+            showToast(`${t.icono} "${t.nombre_largo || t.nombre}" → ${t.estado_vida === 'activo' ? 'Activa' : 'Pausada'}`);
+          });
+          btnWrap.appendChild(b);
+        }
+        wrap.appendChild(row);
+      });
+    };
+
+    mountList('templatesProposedCfgList', proposed);
+    mountList('templatesFreeCfgList', free);
+  }
+
+  // ---------- Generalized Factor Catalog Selector ----------
+  function getMergedFactorCatalog(catalogKey) {
+    const base = DEFAULT_FACTOR_CATALOGS[catalogKey] || {};
+    const store = catalogKey === 'laboral'
+      ? (customCatalog.labTags || {})
+      : (customCatalog.templateTags?.[catalogKey] || {});
     const merged = {};
-    for (const fam of Object.keys(DEFAULT_LAB_TAGS)) {
-      const extra = customCatalog.labTags[fam] || [];
-      merged[fam] = [...new Set([...DEFAULT_LAB_TAGS[fam], ...extra])];
+    for (const fam of Object.keys(base)) {
+      const extra = store[fam] || [];
+      merged[fam] = [...new Set([...base[fam], ...extra])];
     }
     return merged;
   }
 
-  function renderLabTags() {
-    const selectedWrap = document.getElementById('labSelectedTags');
-    document.getElementById('labTagCount').textContent = `${state.laboral.factores.length} / 4`;
+  function renderRegFactors() {
+    const selectedWrap = document.getElementById('regSelectedFactors');
+    const countEl = document.getElementById('regFactorCount');
+    if (!selectedWrap || !countEl) return;
+    countEl.textContent = `${regDraft.factores.length} / 4`;
     selectedWrap.innerHTML = '';
 
-    state.laboral.factores.forEach((tag) => {
+    regDraft.factores.forEach((tag) => {
       const chip = document.createElement('span');
       chip.className = 'chip selected';
       chip.innerHTML = `${escapeHtml(tag)} <span class="x-btn">×</span>`;
       chip.addEventListener('click', () => {
-        state.laboral.factores = state.laboral.factores.filter((t) => t !== tag);
-        saveDayLocal();
-        renderLabTags();
+        regDraft.factores = regDraft.factores.filter((t) => t !== tag);
+        renderRegFactors();
+        const q = document.getElementById('regFactorSearch')?.value || '';
+        if (!document.getElementById('regFactorDropdown').classList.contains('hidden')) {
+          renderRegFactorDropdown(q);
+        }
       });
       selectedWrap.appendChild(chip);
     });
   }
 
-  function renderLabDropdown(queryText) {
-    const dd = document.getElementById('labTagDropdown');
+  function renderRegFactorDropdown(queryText) {
+    const dd = document.getElementById('regFactorDropdown');
+    const tpl = getTemplateById(regDraft.plantilla_id);
+    if (!dd || !tpl.factores_catalogo) return;
+
+    const catalogKey = tpl.factores_catalogo;
+    const base = DEFAULT_FACTOR_CATALOGS[catalogKey] || {};
+    const catalog = getMergedFactorCatalog(catalogKey);
     const qNorm = normalizeSlug(queryText || '');
-    const catalog = getMergedLabCatalog();
     dd.innerHTML = '';
     let exactMatch = false;
     let totalMatches = 0;
@@ -2413,23 +3313,22 @@
       const list = document.createElement('div');
       list.className = 'chip-list';
       matches.forEach((t) => {
-        const isSel = state.laboral.factores.includes(t);
+        const isSel = regDraft.factores.includes(t);
         const chip = document.createElement('span');
         chip.className = 'chip' + (isSel ? ' selected' : '');
         chip.textContent = t;
         chip.addEventListener('click', () => {
           if (isSel) {
-            state.laboral.factores = state.laboral.factores.filter((x) => x !== t);
+            regDraft.factores = regDraft.factores.filter((x) => x !== t);
           } else {
-            if (state.laboral.factores.length >= 4) {
-              showToast('Máximo 4 factores objetivos');
+            if (regDraft.factores.length >= 4) {
+              showToast('Máximo 4 factores por registro');
               return;
             }
-            state.laboral.factores.push(t);
+            regDraft.factores.push(t);
           }
-          saveDayLocal();
-          renderLabTags();
-          renderLabDropdown(document.getElementById('labTagSearch').value);
+          renderRegFactors();
+          renderRegFactorDropdown(document.getElementById('regFactorSearch').value);
         });
         list.appendChild(chip);
       });
@@ -2445,7 +3344,7 @@
       } else {
         const sel = document.createElement('select');
         sel.style.cssText = 'width:auto;padding:6px;font-size:0.76rem;';
-        Object.keys(DEFAULT_LAB_TAGS).forEach((f) => {
+        Object.keys(base).forEach((f) => {
           const opt = document.createElement('option');
           opt.value = f;
           opt.textContent = f;
@@ -2457,18 +3356,24 @@
         btn.textContent = `+ Crear "${qNorm}"`;
         btn.addEventListener('click', () => {
           const fam = sel.value;
-          customCatalog.labTags[fam] = customCatalog.labTags[fam] || [];
-          if (!customCatalog.labTags[fam].includes(qNorm)) {
-            customCatalog.labTags[fam].push(qNorm);
-            saveCustomCatalog();
+          if (catalogKey === 'laboral') {
+            customCatalog.labTags[fam] = customCatalog.labTags[fam] || [];
+            if (!customCatalog.labTags[fam].includes(qNorm)) customCatalog.labTags[fam].push(qNorm);
+          } else {
+            customCatalog.templateTags = customCatalog.templateTags || {};
+            customCatalog.templateTags[catalogKey] = customCatalog.templateTags[catalogKey] || {};
+            customCatalog.templateTags[catalogKey][fam] = customCatalog.templateTags[catalogKey][fam] || [];
+            if (!customCatalog.templateTags[catalogKey][fam].includes(qNorm)) {
+              customCatalog.templateTags[catalogKey][fam].push(qNorm);
+            }
           }
-          if (state.laboral.factores.length < 4 && !state.laboral.factores.includes(qNorm)) {
-            state.laboral.factores.push(qNorm);
-            saveDayLocal();
+          saveCustomCatalog();
+          if (regDraft.factores.length < 4 && !regDraft.factores.includes(qNorm)) {
+            regDraft.factores.push(qNorm);
           }
-          document.getElementById('labTagSearch').value = '';
-          renderLabTags();
-          renderLabDropdown('');
+          document.getElementById('regFactorSearch').value = '';
+          renderRegFactors();
+          renderRegFactorDropdown('');
           showToast(`Etiqueta "${qNorm}" añadida`);
         });
         box.appendChild(sel);
@@ -2593,14 +3498,16 @@
       }
     });
 
-    const exprPinsHtml = (state.expresiones || [])
-      .map((ex) => {
-        const exM = isoToLogicalMins(ex.timestamp_iso);
+    const exprPinsHtml = (state.registros_emocionales || [])
+      .map((rec) => {
+        const exM = isoToLogicalMins(rec.timestamp_iso);
         if (exM === null || exM < axisMin || exM > axisMax) return '';
+        const tpl = getTemplateById(rec.plantilla_id);
         const pct = ((exM - axisMin) / span) * 100;
         const hhmm = minsToHHMM(exM);
-        const preview = (ex.texto || ex.emociones.join(', ') || 'Nota').slice(0, 36);
-        return `<div class="timeline-expr-pin" style="left:${pct}%;" title="✍️ ${hhmm} · ${escapeHtml(preview)}"></div>`;
+        const preview = (rec.texto || rec.positivo || rec.emociones.join(', ') || tpl.nombre_largo || tpl.nombre).slice(0, 36);
+        const pinCls = tpl.pin_cls || 'pin-purple';
+        return `<div class="timeline-expr-pin ${pinCls}" style="left:${pct}%;" title="${escapeHtml(tpl.icono)} ${hhmm} · ${escapeHtml(tpl.nombre_largo || tpl.nombre)}: ${escapeHtml(preview)}"></div>`;
       })
       .join('');
 
@@ -2614,7 +3521,7 @@
         <span><span class="legend-dot seg-descanso"></span>Descanso</span>
         <span><span class="legend-dot seg-cuidado"></span>Cuidado</span>
         <span><span class="legend-dot seg-deriva"></span>Deriva</span>
-        <span><span class="legend-diamond"></span>Nota libre</span>
+        <span><span class="legend-diamond"></span>Registro</span>
       </div>
     `;
   }
@@ -2626,6 +3533,7 @@
 
     if (!state.bloques_tiempo.length) {
       wrap.innerHTML = '<p class="subtext" style="margin-bottom:6px;">Sin bloques registrados aún. Inicia una sesión en En vivo o añade uno abajo.</p>';
+      renderGlobalCoactivities();
       return;
     }
 
@@ -2651,12 +3559,23 @@
         .map((o) => `<option value="${o.value}" ${(tr.calidad?.intencion || '') === o.value ? 'selected' : ''}>${o.label}</option>`)
         .join('');
 
-      const matchingExprs = (state.expresiones || []).filter((ex) => {
-        const em = isoToLogicalMins(ex.timestamp_iso);
+      const synthRec = (state.registros_emocionales || []).find(
+        (r) => r.plantilla_id === 'sintesis_bloque' && r.bloque_tiempo_id === tr.id
+      );
+      const synthPillHtml = synthRec
+        ? `<span class="synth-pin-pill" title="Síntesis vinculada a este bloque">📊 ${synthRec.metricas?.balance !== null && synthRec.metricas?.balance !== undefined ? `Bal ${formatSigned(synthRec.metricas.balance)}` : 'Síntesis'}</span>`
+        : '';
+
+      const matchingInstant = (state.registros_emocionales || []).filter((r) => {
+        if (r.rol !== 'libre') return false;
+        const em = isoToLogicalMins(r.timestamp_iso);
         return em !== null && em >= tr.inicio_min && em <= tr.fin_min;
       });
-      const exprPillsHtml = matchingExprs
-        .map((ex) => `<span class="expr-pin-pill" title="Expresión libre en este bloque">✍️ ${minsToHHMM(isoToLogicalMins(ex.timestamp_iso))}</span>`)
+      const exprPillsHtml = matchingInstant
+        .map((r) => {
+          const tpl = getTemplateById(r.plantilla_id);
+          return `<span class="expr-pin-pill" title="${escapeHtml(tpl.nombre_largo || tpl.nombre)} en esta hora">${escapeHtml(tpl.icono)} ${minsToHHMM(isoToLogicalMins(r.timestamp_iso))}</span>`;
+        })
         .join('');
 
       card.innerHTML = `
@@ -2664,10 +3583,12 @@
           <div class="day-nav-group" style="flex-wrap:wrap;">
             <select class="tramo-cat-sel" data-cat>${catOpts}</select>
             ${tr.origen === 'habito' ? '<span class="pill ok">hábito</span>' : ''}
+            ${synthPillHtml}
             ${exprPillsHtml}
           </div>
           <div class="day-nav-group">
             <span class="tramo-time" data-tr-time>${minsToHHMM(tr.inicio_min)}–${minsToHHMM(tr.fin_min)} (${dur}m)</span>
+            <button type="button" class="btn-xs btn-ghost" data-synth title="Síntesis emocional de este bloque">${synthRec ? '📊' : '✍️'}</button>
             <button type="button" class="btn-xs btn-ghost" data-split title="Partir bloque en dos">✂</button>
             <button type="button" class="btn-xs btn-ghost" data-del title="Eliminar bloque">✕</button>
           </div>
@@ -2713,6 +3634,7 @@
         paintDual();
         saveDayLocal();
         renderTimelineBar();
+        renderGlobalCoactivities();
       });
       inEnd.addEventListener('input', () => {
         let v = Number(inEnd.value);
@@ -2724,6 +3646,7 @@
         paintDual();
         saveDayLocal();
         renderTimelineBar();
+        renderGlobalCoactivities();
       });
 
       card.querySelector('[data-cat]').addEventListener('change', (e) => {
@@ -2735,15 +3658,20 @@
         tr.calidad = Object.assign({}, tr.calidad, { pureza: e.target.value });
         saveDayLocal();
         renderTimelineBar();
+        renderGlobalCoactivities();
         renderAuditSummary();
       });
       card.querySelector('[data-intencion]').addEventListener('change', (e) => {
         tr.calidad = Object.assign({}, tr.calidad, { intencion: e.target.value });
         saveDayLocal();
       });
+      card.querySelector('[data-synth]').addEventListener('click', () => openRegistroModal({ bloqueTiempoId: tr.id }));
       card.querySelector('[data-split]').addEventListener('click', () => splitBlock(tr.id));
       card.querySelector('[data-del]').addEventListener('click', () => {
         state.bloques_tiempo = state.bloques_tiempo.filter((x) => x.id !== tr.id);
+        state.registros_emocionales = state.registros_emocionales.filter(
+          (r) => !(r.plantilla_id === 'sintesis_bloque' && r.bloque_tiempo_id === tr.id)
+        );
         Object.values(state.registros_habito).forEach((r) => {
           if (r.bloque_id === tr.id) r.bloque_id = null;
         });
@@ -2784,6 +3712,7 @@
 
       wrap.appendChild(card);
     });
+    renderGlobalCoactivities();
   }
 
   // ---------- Sleep Selector (24h + contextual zoom) ----------
@@ -2827,12 +3756,114 @@
       fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
       fill.style.background = 'var(--blue)';
     }
+
+    const noteEl = document.getElementById('sleepCalcNote');
+    if (noteEl) {
+      const sleepInfo = computeSleepDurationMins(state);
+      if (sleepInfo) {
+        noteEl.textContent = `☀️ Despertar ${sleepInfo.wakeHHMM} − 🛏️ Ayer ${sleepInfo.prevBedHHMM} = ${formatHoursMins(sleepInfo.mins)}`;
+      } else if (state.checkins.despertar) {
+        noteEl.textContent = `☀️ Despertar ${state.checkins.despertar} (falta hora de acostarse de ayer para calcular sueño)`;
+      } else {
+        noteEl.textContent = '';
+      }
+    }
+
+    renderCierreNocturnoSlot();
   }
 
-  // ---------- Expresión Libre + Russell/GEW ----------
+  function renderCierreNocturnoSlot() {
+    const slot = document.getElementById('cierreNocturnoSlot');
+    if (!slot) return;
+    slot.innerHTML = '';
+    if (!isTplActive('cierre_nocturno')) return;
+    const rec = getProposedRecord(state, 'cierre_nocturno');
+    const done = isRecordComplete(rec);
+    const card = document.createElement('div');
+    card.className = 'cierre-nocturno-card';
+    const summaryTxt = done
+      ? `Día ${rec.metricas?.percepcion_dia !== null && rec.metricas?.percepcion_dia !== undefined ? formatSigned(rec.metricas.percepcion_dia) : '—'} · Ahora ${rec.metricas?.sensacion_acostarse !== null && rec.metricas?.sensacion_acostarse !== undefined ? formatSigned(rec.metricas.sensacion_acostarse) : '—'}`
+      : 'Percepción global del día + sensación al acostarme';
+    card.innerHTML = `
+      <div style="min-width:0;">
+        <div style="font-size:0.86rem;font-weight:700;">🌙 Cierre nocturno ${done ? '<span class="pill ok">✅</span>' : ''}</div>
+        <div class="subtext mono">${escapeHtml(summaryTxt)}</div>
+      </div>
+      <button type="button" class="btn-xs ${done ? '' : 'btn-primary'}">${done ? '✏️ Editar' : '🌙 Valorar'}</button>
+    `;
+    card.querySelector('button').addEventListener('click', () => openRegistroModal({ plantillaId: 'cierre_nocturno' }));
+    slot.appendChild(card);
+  }
+
+  // ---------- Symmetric Global Coactivities (Minutes) ----------
+  function renderGlobalCoactivities() {
+    const list = document.getElementById('globalCoactList');
+    const sumEl = document.getElementById('sumGlobalCoact');
+    if (!list) return;
+
+    const m = computeDayMetrics(state);
+    let totalEffective = 0;
+    let overrideCount = 0;
+    list.innerHTML = '';
+
+    COACTIVITIES.forEach((c) => {
+      const st = m.coact_stats[c.id] || { auto_min: 0, limpio_min: 0, deriva_min: 0, override_min: null, efectivo_min: 0 };
+      totalEffective += st.efectivo_min;
+      if (st.override_min !== null) overrideCount++;
+
+      const row = document.createElement('div');
+      row.className = 'global-coact-row';
+      const driftBadge = st.deriva_min > 0 ? ` <span class="pill err">🌀 ${st.deriva_min}m</span>` : '';
+      const ovBadge = st.override_min !== null ? ' <span class="pill warn">Manual</span>' : '';
+
+      row.innerHTML = `
+        <div class="global-coact-meta">
+          <span class="global-coact-name">${getCoactChipHtml(c)}${ovBadge}</span>
+          <span class="subtext mono">Auto: ${st.auto_min}m${driftBadge}</span>
+        </div>
+        <div class="global-coact-ctrl">
+          <input type="number" min="0" max="1440" step="5" placeholder="${st.auto_min}" value="${st.override_min !== null ? st.override_min : ''}" aria-label="${escapeHtml(c.text)} minutos globales" />
+          <span class="subtext">m</span>
+          <button type="button" class="btn-xs btn-ghost" data-add15 title="Sumar 15 min">+15</button>
+          ${st.override_min !== null ? '<button type="button" class="btn-xs btn-ghost" data-reset-auto title="Volver al cálculo automático">↺</button>' : ''}
+        </div>
+      `;
+
+      const input = row.querySelector('input');
+      input.addEventListener('change', () => {
+        const raw = input.value.trim();
+        if (raw === '') {
+          delete state.coactividades_globales[c.id];
+        } else {
+          state.coactividades_globales[c.id] = Math.max(0, Math.round(Number(raw) || 0));
+        }
+        saveDayLocal();
+        renderGlobalCoactivities();
+      });
+      row.querySelector('[data-add15]').addEventListener('click', () => {
+        const cur = state.coactividades_globales[c.id] !== undefined ? Number(state.coactividades_globales[c.id]) : st.auto_min;
+        state.coactividades_globales[c.id] = Math.min(1440, cur + 15);
+        saveDayLocal();
+        renderGlobalCoactivities();
+      });
+      row.querySelector('[data-reset-auto]')?.addEventListener('click', () => {
+        delete state.coactividades_globales[c.id];
+        saveDayLocal();
+        renderGlobalCoactivities();
+      });
+
+      list.appendChild(row);
+    });
+
+    if (sumEl) {
+      sumEl.textContent = overrideCount > 0 ? `${totalEffective}m (${overrideCount} man.)` : `Auto ${totalEffective}m`;
+    }
+  }
+
+  // ---------- Unified Registros Viewer & Russell/GEW Grid ----------
   function renderEmotionGrid() {
     const grid = document.getElementById('emoGrid');
-    document.getElementById('emoCount').textContent = `${exprDraft.emociones.length} / 3`;
+    document.getElementById('emoCount').textContent = `${regDraft.emociones.length} / 3`;
     grid.innerHTML = '';
 
     for (const [quadKey, qData] of Object.entries(DEFAULT_EMOTIONS)) {
@@ -2844,19 +3875,19 @@
       list.className = 'chip-list';
 
       items.forEach((em) => {
-        const isSel = exprDraft.emociones.includes(em);
+        const isSel = regDraft.emociones.includes(em);
         const chip = document.createElement('span');
         chip.className = 'chip' + (isSel ? ' selected' : '');
         chip.textContent = getEmotionLabel(em);
         chip.addEventListener('click', () => {
           if (isSel) {
-            exprDraft.emociones = exprDraft.emociones.filter((x) => x !== em);
+            regDraft.emociones = regDraft.emociones.filter((x) => x !== em);
           } else {
-            if (exprDraft.emociones.length >= 3) {
-              showToast('Máximo 3 emociones por entrada');
+            if (regDraft.emociones.length >= 3) {
+              showToast('Máximo 3 emociones por registro');
               return;
             }
-            exprDraft.emociones.push(em);
+            regDraft.emociones.push(em);
           }
           renderEmotionGrid();
         });
@@ -2867,86 +3898,146 @@
     }
   }
 
-  function renderExpresiones() {
-    const wrap = document.getElementById('exprList');
-    wrap.innerHTML = '';
-    if (!state.expresiones.length) {
-      wrap.innerHTML = '<p class="subtext">Sin notas todavía hoy. Usa el botón central <strong>✍️ + Nota</strong>.</p>';
+  function formatRecordMetricsHtml(rec, tpl) {
+    const pills = [];
+    (tpl.sliders || []).forEach((s) => {
+      const v = rec.metricas?.[s.key];
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return;
+      const cls = s.color === 'var(--red)' ? 'err' : (s.bipolar && Number(v) < 0 ? 'err' : 'accent');
+      const shortIcon = s.label.split(' ')[0];
+      const valStr = s.bipolar ? formatSigned(v) : Number(v).toFixed(2);
+      pills.push(`<span class="pill ${cls}">${escapeHtml(shortIcon)} ${escapeHtml(valStr)}</span>`);
+    });
+    return pills.join('');
+  }
+
+  function renderRegistros() {
+    const propWrap = document.getElementById('proposedRegistrosList');
+    const freeWrap = document.getElementById('freeRegistrosList');
+    const freeCount = document.getElementById('freeRegistrosCount');
+    if (!propWrap || !freeWrap) return;
+
+    // 1. Propuestos (1 al día)
+    propWrap.innerHTML = '';
+    const isLab = state.tipo_dia === 'laborable';
+    const proposedTpls = templatesCfg.filter((t) => t.rol === 'propuesto' && t.estado_vida === 'activo');
+    if (!proposedTpls.length) {
+      propWrap.innerHTML = '<span class="subtext">Sin registros propuestos activos (configura en ⚙️ → ✍️ Plantillas).</span>';
+    } else {
+      proposedTpls.forEach((tpl) => {
+        const rec = getProposedRecord(state, tpl.id);
+        const done = isRecordComplete(rec);
+        const isOptional = tpl.cadencia === 'laborables' && !isLab;
+        const row = document.createElement('div');
+        row.className = 'proposed-reg-row' + (done ? ' is-done' : '');
+
+        const scopeLbl = tpl.alcance === 'sintesis' ? 'Síntesis' : (tpl.alcance === 'mixto' ? 'Mixto' : 'Instante');
+        const metricsHtml = rec ? formatRecordMetricsHtml(rec, tpl) : '';
+        const extraN = (rec?.factores || []).length;
+        const extraTxt = extraN ? ` · ${extraN} fact.` : '';
+
+        row.innerHTML = `
+          <div class="proposed-reg-main">
+            <span class="habit-icon">${escapeHtml(tpl.icono)}</span>
+            <div style="min-width:0;flex:1;">
+              <div class="proposed-reg-title">
+                <span>${escapeHtml(tpl.nombre_largo || tpl.nombre)}</span>
+                <span class="pill">${scopeLbl}</span>
+                ${isOptional ? '<span class="pill">🌴 Opc.</span>' : ''}
+              </div>
+              <div class="expr-head-meta" style="margin-top:3px;">
+                ${done ? `<span class="pill ok">✅</span>${metricsHtml}<span class="subtext">${escapeHtml(extraTxt)}</span>` : `<span class="subtext">${rec ? 'En curso' : '⏳ Pendiente'}</span>`}
+              </div>
+            </div>
+          </div>
+          <div class="day-nav-group">
+            <button type="button" class="btn-xs ${done ? '' : 'btn-primary'}" data-open>${rec ? '✏️' : 'Abrir'}</button>
+            ${rec ? '<button type="button" class="btn-xs btn-ghost" data-del title="Borrar registro">✕</button>' : ''}
+          </div>
+        `;
+        row.querySelector('[data-open]').addEventListener('click', () => openRegistroModal({ plantillaId: tpl.id }));
+        row.querySelector('[data-del]')?.addEventListener('click', () => {
+          state.registros_emocionales = state.registros_emocionales.filter((r) => r.id !== rec.id);
+          saveDayLocal();
+          renderAll();
+        });
+        propWrap.appendChild(row);
+      });
+    }
+
+    // 2. Libres + Síntesis de bloque
+    const freeList = (state.registros_emocionales || [])
+      .filter((r) => r.rol !== 'propuesto')
+      .sort((a, b) => new Date(b.timestamp_iso) - new Date(a.timestamp_iso));
+    if (freeCount) freeCount.textContent = String(freeList.length);
+    freeWrap.innerHTML = '';
+
+    if (!freeList.length) {
+      freeWrap.innerHTML = '<p class="subtext">Sin registros libres hoy. Usa el botón central <strong>✍️ + Nota</strong> o el botón <strong>✍️</strong> de cualquier bloque.</p>';
       return;
     }
 
-    state.expresiones.forEach((ex) => {
+    freeList.forEach((rec) => {
+      const tpl = getTemplateById(rec.plantilla_id);
       const div = document.createElement('div');
       div.className = 'expr-item';
-      const hhmm = new Date(ex.timestamp_iso).toTimeString().slice(0, 5);
-      const bloqueLbl = BLOQUE_BADGES[ex.bloque] || ex.bloque;
-      const valHtml = ex.valencia !== null && ex.valencia !== undefined
-        ? `<span class="pill ${ex.valencia >= 0 ? 'accent' : 'err'}">⚖️ ${escapeHtml(formatSigned(ex.valencia))}</span>`
+      const hhmm = new Date(rec.timestamp_iso).toTimeString().slice(0, 5);
+      const bloqueLbl = BLOQUE_BADGES[rec.bloque] || rec.bloque;
+      const metricsHtml = formatRecordMetricsHtml(rec, tpl);
+      let linkedHtml = '';
+      if (rec.plantilla_id === 'sintesis_bloque' && rec.bloque_tiempo_id) {
+        const bl = state.bloques_tiempo.find((b) => b.id === rec.bloque_tiempo_id);
+        linkedHtml = bl
+          ? `<span class="synth-pin-pill">🔗 ${escapeHtml(CAT_LABELS[bl.categoria] || bl.categoria)} ${minsToHHMM(bl.inicio_min)}–${minsToHHMM(bl.fin_min)}</span>`
+          : '<span class="synth-pin-pill">🔗 Bloque</span>';
+      }
+      const factorsHtml = (rec.factores || []).length
+        ? `<div class="chip-list" style="margin:4px 0;">${rec.factores.map((f) => `<span class="pill warn">#${escapeHtml(f)}</span>`).join('')}</div>`
         : '';
-      const emosHtml = (ex.emociones || []).length
-        ? `<div class="chip-list" style="margin:4px 0;">${ex.emociones.map((em) => `<span class="pill purple">${escapeHtml(getEmotionLabel(em))}</span>`).join('')}</div>`
+      const emosHtml = (rec.emociones || []).length
+        ? `<div class="chip-list" style="margin:4px 0;">${rec.emociones.map((em) => `<span class="pill purple">${escapeHtml(getEmotionLabel(em))}</span>`).join('')}</div>`
         : '';
 
       div.innerHTML = `
         <div class="expr-meta">
           <div class="expr-head-meta">
+            <span class="pill">${escapeHtml(tpl.icono)} ${escapeHtml(tpl.nombre)}</span>
             <span class="mono">🕒 ${escapeHtml(hhmm)}</span>
             <span class="pill">${escapeHtml(bloqueLbl)}</span>
-            ${valHtml}
+            ${linkedHtml}
+            ${metricsHtml}
           </div>
           <div class="day-nav-group">
-            <button type="button" class="btn-xs btn-ghost" data-edit title="Editar nota">✏️</button>
-            <button type="button" class="btn-xs btn-ghost" data-del title="Eliminar nota">✕</button>
+            <button type="button" class="btn-xs btn-ghost" data-edit title="Editar registro">✏️</button>
+            <button type="button" class="btn-xs btn-ghost" data-del title="Eliminar registro">✕</button>
           </div>
         </div>
+        ${factorsHtml}
         ${emosHtml}
         <div class="expr-text-view"></div>
       `;
       const txtEl = div.querySelector('.expr-text-view');
-      if (ex.texto) {
-        txtEl.textContent = ex.texto;
-      } else {
-        txtEl.classList.add('hidden');
-      }
-      div.querySelector('[data-edit]').addEventListener('click', () => openNoteModal(ex));
+      if (rec.texto) txtEl.textContent = rec.texto;
+      else txtEl.classList.add('hidden');
+      div.querySelector('[data-edit]').addEventListener('click', () => openRegistroModal({ editId: rec.id }));
       div.querySelector('[data-del]').addEventListener('click', () => {
-        state.expresiones = state.expresiones.filter((x) => x.id !== ex.id);
+        state.registros_emocionales = state.registros_emocionales.filter((x) => x.id !== rec.id);
         saveDayLocal();
-        renderExpresiones();
-        renderBlocks();
+        renderAll();
       });
-      wrap.appendChild(div);
+      freeWrap.appendChild(div);
     });
-  }
-
-  function resetExprDraft() {
-    exprDraft = { id: null, texto: '', bloque: inferBloque(new Date()), valencia: null, emociones: [] };
-    document.getElementById('exprTexto').value = '';
-    document.getElementById('exprBloque').value = exprDraft.bloque;
-    sliders.exprValencia.set(null);
-    document.getElementById('btnSaveExpr').textContent = '💾 Guardar nota';
-    document.getElementById('btnCancelExprEdit').classList.add('hidden');
   }
 
   // ---------- Summaries & Audit ----------
   function renderAccordionSummaries() {
     const m = computeDayMetrics(state);
-    const isLab = state.tipo_dia === 'laborable';
-    const labDone = isLaboralDone(state);
-    const labPartial = state.laboral.balance !== null || state.laboral.desgaste !== null || state.laboral.factores.length > 0 || Boolean(state.laboral.positivo.trim());
-
-    document.getElementById('accLaboral').classList.toggle('is-optional-end', !isLab);
-    document.getElementById('labOptionalTag').classList.toggle('hidden', isLab);
-    document.getElementById('dotLaboral').className = 'dot-status' + (labDone ? ' done' : (labPartial ? ' partial' : ''));
-    document.getElementById('sumLaboral').textContent = labDone
-      ? `Bal ${formatSigned(state.laboral.balance)} · Desg ${Number(state.laboral.desgaste).toFixed(1)}`
-      : (labPartial ? 'En curso' : (isLab ? 'Pendiente' : 'Opcional'));
-
+    const wakeDone = Boolean(state.checkins.despertar);
+    const hogarTouched = wakeDone || m.habitos_cumplidos > 0 || Boolean(state.checkins.llegada) || Boolean(state.checkins.comer) || Boolean(state.checkins.ducha);
     const hogarParts = [];
-    if (state.sobremesa_tarde.recepcion_hogar !== null) hogarParts.push(`Hogar ${formatSigned(state.sobremesa_tarde.recepcion_hogar)}`);
+    if (wakeDone) hogarParts.push(`☀️ ${state.checkins.despertar}`);
     hogarParts.push(`Hábitos ${m.habitos_cumplidos}/${m.habitos_total}`);
-    const hogarTouched = state.sobremesa_tarde.recepcion_hogar !== null || m.habitos_cumplidos > 0 || Boolean(state.checkins.llegada);
-    document.getElementById('dotHogar').className = 'dot-status' + (m.habitos_total > 0 && m.habitos_cumplidos === m.habitos_total && state.sobremesa_tarde.recepcion_hogar !== null ? ' done' : (hogarTouched ? ' partial' : ''));
+    document.getElementById('dotHogar').className = 'dot-status' + (m.habitos_total > 0 && m.habitos_cumplidos === m.habitos_total ? ' done' : (hogarTouched ? ' partial' : ''));
     document.getElementById('sumHogar').textContent = hogarParts.join(' · ');
 
     document.getElementById('dotActividad').className = 'dot-status' + (state.bloques_tiempo.length ? ' done' : '');
@@ -2954,17 +4045,21 @@
       ? `${m.total_registered_min}m${m.foco_min ? ` · Foco ${m.foco_min}m` : ''}${m.deriva_min ? ` · Der ${m.deriva_min}m` : ''}`
       : 'Sin bloques';
 
-    document.getElementById('dotExpresion').className = 'dot-status' + (state.expresiones.length ? ' done' : '');
-    document.getElementById('sumExpresion').textContent = `${state.expresiones.length} nota${state.expresiones.length === 1 ? '' : 's'}`;
+    const proposedTpls = templatesCfg.filter((t) => t.rol === 'propuesto' && t.estado_vida === 'activo');
+    const propDone = proposedTpls.filter((t) => isRecordComplete(getProposedRecord(state, t.id))).length;
+    const freeCount = (state.registros_emocionales || []).filter((r) => r.rol !== 'propuesto').length;
+    document.getElementById('dotRegistros').className = 'dot-status' + (propDone === proposedTpls.length && proposedTpls.length > 0 ? ' done' : ((propDone > 0 || freeCount > 0) ? ' partial' : ''));
+    document.getElementById('sumRegistros').textContent = `${propDone}/${proposedTpls.length} prop. · ${freeCount} lib.`;
 
     const cierreDone = state.sobremesa_tarde.hora_acostarse_min !== null;
-    document.getElementById('dotCierre').className = 'dot-status' + (cierreDone ? ' done' : '');
+    const nocturnoDone = isRecordComplete(getProposedRecord(state, 'cierre_nocturno'));
+    document.getElementById('dotCierre').className = 'dot-status' + (cierreDone && (!isTplActive('cierre_nocturno') || nocturnoDone) ? ' done' : ((cierreDone || nocturnoDone) ? ' partial' : ''));
     document.getElementById('sumCierre').textContent = cierreDone
-      ? `Sueño ${minsToHHMM(state.sobremesa_tarde.hora_acostarse_min)}`
+      ? `Sueño ${minsToHHMM(state.sobremesa_tarde.hora_acostarse_min)}${m.sueno_calculado_min ? ` (${formatHoursMins(m.sueno_calculado_min)})` : ''}`
       : 'Sueño pendiente';
 
-    const totalBlocks = isLab ? 3 : 2;
-    const doneBlocks = (isLab && labDone ? 1 : 0) + (state.bloques_tiempo.length || hogarTouched ? 1 : 0) + (cierreDone ? 1 : 0);
+    const totalBlocks = 4;
+    const doneBlocks = (hogarTouched ? 1 : 0) + (state.bloques_tiempo.length ? 1 : 0) + ((propDone > 0 || freeCount > 0) ? 1 : 0) + (cierreDone ? 1 : 0);
     document.getElementById('fichaProgressBadge').textContent = `${doneBlocks}/${totalBlocks}`;
   }
 
@@ -2972,20 +4067,29 @@
     const wrap = document.getElementById('auditSummaryLines');
     if (!wrap) return;
     const m = computeDayMetrics(state);
-    const coactStr = Object.entries(m.coact_counts).map(([k, v]) => `${k}(${v})`).join(', ') || 'ninguna';
+    const coactStr = Object.entries(m.coact_stats)
+      .filter(([, st]) => st.efectivo_min > 0 || st.auto_min > 0)
+      .map(([k, st]) => `${k}:${st.efectivo_min}m${st.deriva_min ? `(🌀${st.deriva_min}m)` : ''}`)
+      .join(', ') || 'ninguna';
     const tasksStr = Object.entries(m.task_mins).map(([id, min]) => `${id}:${min}m`).join(', ') || 'ninguna';
     const duchaReg = state.registros_habito.ducha;
     const duchaPct = duchaReg?.metadatos?.fria_pct !== undefined ? ` (${duchaReg.metadatos.fria_pct}% fría)` : '';
     const csmReg = state.registros_habito.comer_sin_movil;
+    const noctRec = getProposedRecord(state, 'cierre_nocturno');
+    const sleepInfo = computeSleepDurationMins(state);
+    const freeN = (state.registros_emocionales || []).filter((r) => r.rol !== 'propuesto').length;
+    const propN = (state.registros_emocionales || []).filter((r) => r.rol === 'propuesto').length;
 
     const lines = [
+      `<strong>Sueño / Hitos:</strong> Despertar ${state.checkins.despertar || 'null'}${sleepInfo ? ` (${formatHoursMins(sleepInfo.mins)})` : ''} · Llegada ${state.checkins.llegada || 'null'}`,
       `<strong>Laboral:</strong> Bal ${state.laboral.balance !== null ? formatSigned(state.laboral.balance) : 'null'} · Desg ${state.laboral.desgaste !== null ? Number(state.laboral.desgaste).toFixed(2) : 'null'} · Fact: ${state.laboral.factores.length || 0}`,
-      `<strong>Hogar:</strong> ${state.sobremesa_tarde.recepcion_hogar !== null ? formatSigned(state.sobremesa_tarde.recepcion_hogar) : 'null'} · Ducha: ${duchaReg?.metadatos?.momento || duchaReg?.estado || 'null'}${escapeHtml(duchaPct)} · Comer s/móvil: ${csmReg?.estado || 'null'}`,
+      `<strong>Hogar / Hábitos:</strong> ${state.sobremesa_tarde.recepcion_hogar !== null ? formatSigned(state.sobremesa_tarde.recepcion_hogar) : 'null'} · Ducha: ${duchaReg?.metadatos?.momento || duchaReg?.estado || 'null'}${escapeHtml(duchaPct)} · Comer s/móvil: ${csmReg?.estado || 'null'}`,
       `<strong>Tiempo (${state.bloques_tiempo.length} blq):</strong> Foco ${m.foco_min}m · Gest ${m.gestion_min}m · Soc ${m.social_min}m · Desc ${m.descanso_limpio_min}m · Cuid ${m.cuidado_min}m · Deriva ${m.deriva_min}m`,
       `<strong>Huecos tarde (16:00–21:30):</strong> ${m.sin_dato_tarde_min}m sin_dato · Contaminados: ${m.contaminated_count}`,
-      `<strong>Coactividades:</strong> ${escapeHtml(coactStr)}`,
+      `<strong>Coactividades (min):</strong> ${escapeHtml(coactStr)}`,
       `<strong>Hábitos y ★:</strong> ${m.habitos_cumplidos}/${m.habitos_total} hábitos · ${m.micro_victorias} micro-victorias ★`,
-      `<strong>Tareas trabajadas:</strong> ${escapeHtml(tasksStr)} · Notas: ${state.expresiones.length}`
+      `<strong>Registros:</strong> ${propN} propuestos · ${freeN} libres/bloque${noctRec ? ` · Noche: día ${noctRec.metricas?.percepcion_dia ?? 'null'} / ahora ${noctRec.metricas?.sensacion_acostarse ?? 'null'}` : ''}`,
+      `<strong>Tareas trabajadas:</strong> ${escapeHtml(tasksStr)}`
     ];
     wrap.innerHTML = lines.map((l) => `<div>${l}</div>`).join('');
   }
@@ -3008,8 +4112,11 @@
       });
     };
 
-    push('dia', 'pwa_v2', 'tipo_dia', day.tipo_dia);
-    if (day.dia_atipico) push('dia', 'pwa_v2', 'dia_atipico', true);
+    push('dia', 'pwa_v23', 'tipo_dia', day.tipo_dia);
+    if (day.dia_atipico) push('dia', 'pwa_v23', 'dia_atipico', true);
+    if (day.checkins.despertar) push('manana', 'checkin', 'checkin_despertar', day.checkins.despertar);
+    const sleepInfo = computeSleepDurationMins(day);
+    if (sleepInfo) push('manana', 'calculado', 'sueno_calculado_min', sleepInfo.mins, `${sleepInfo.prevBedHHMM}->${sleepInfo.wakeHHMM}`);
     if (day.checkins.llegada) push('sobremesa', 'checkin', 'checkin_llegada', day.checkins.llegada);
     if (day.checkins.comer) push('sobremesa', 'checkin', 'checkin_comer', day.checkins.comer);
     if (day.checkins.ducha) push('sobremesa', 'checkin', 'checkin_ducha', day.checkins.ducha);
@@ -3027,7 +4134,7 @@
     Object.values(day.registros_habito).forEach((reg) => {
       if (!reg || (!reg.estado && (!reg.metadatos || !Object.keys(reg.metadatos).length))) return;
       const metaNote = reg.metadatos && Object.keys(reg.metadatos).length ? JSON.stringify(reg.metadatos) : '';
-      push('habito', 'pwa_v2', `habito_${reg.habito_id}`, reg.estado || '', metaNote);
+      push('habito', 'pwa_v23', `habito_${reg.habito_id}`, reg.estado || '', metaNote);
     });
 
     // BloquesTiempo con separación automática de descanso excedido / deriva
@@ -3055,21 +4162,51 @@
       }
     });
 
-    push('tarde', 'captura_directa_pwa', 'trabajo_movil_intensidad', day.sobremesa_tarde.trabajo_movil);
+    // Coactividades globales (minutos)
+    const m = computeDayMetrics(day);
+    Object.entries(m.coact_stats).forEach(([cid, st]) => {
+      if (st.efectivo_min > 0 || st.override_min !== null) {
+        push('dia', st.override_min !== null ? 'override_manual' : 'calculado_bloques', `coact_min_${cid}`, st.efectivo_min, `auto=${st.auto_min}m; deriva=${st.deriva_min}m`);
+      }
+    });
+
     if (day.sobremesa_tarde.hora_acostarse_min !== null) {
       push('noche', 'captura_directa_pwa', 'hora_acostarse', minsToHHMM(day.sobremesa_tarde.hora_acostarse_min));
     }
 
-    day.expresiones.forEach((ex, i) => {
+    // Todos los registros emocionales (unificado v2.3)
+    (day.registros_emocionales || []).forEach((rec) => {
+      const mVals = rec.metricas || {};
+      const valSummary = mVals.balance !== undefined && mVals.balance !== null
+        ? mVals.balance
+        : (mVals.valencia !== undefined && mVals.valencia !== null
+          ? mVals.valencia
+          : (mVals.clima !== undefined && mVals.clima !== null
+            ? mVals.clima
+            : (mVals.percepcion_dia !== undefined && mVals.percepcion_dia !== null
+              ? mVals.percepcion_dia
+              : (mVals.intensidad !== undefined && mVals.intensidad !== null ? mVals.intensidad : ''))));
+      const notes = [
+        `plantilla=${rec.plantilla_id}`,
+        `alcance=${rec.alcance}`,
+        rec.ventana_tipo && rec.ventana_tipo !== 'ninguna' ? `ventana=${rec.ventana_tipo}` : '',
+        rec.bloque_tiempo_id ? `bloque_id=${rec.bloque_tiempo_id}` : '',
+        Object.keys(mVals).length ? `metricas=${JSON.stringify(mVals)}` : '',
+        rec.factores.length ? `factores=[${rec.factores.join('|')}]` : '',
+        rec.emociones.length ? `emociones=[${rec.emociones.join('|')}]` : '',
+        rec.positivo ? `positivo=${rec.positivo}` : '',
+        rec.texto || ''
+      ].filter(Boolean).join(' · ');
+
       events.push({
-        id_evento: ex.id || `${day.dia_logico}_expr_${i + 1}`,
-        timestamp_real: ex.timestamp_iso,
+        id_evento: rec.id,
+        timestamp_real: rec.timestamp_iso,
         dia_logico: day.dia_logico,
-        bloque: ex.bloque,
-        origen: 'captura_directa_pwa',
-        variable: 'expresion_libre',
-        valor: ex.valencia !== null ? ex.valencia : '',
-        notas: `${ex.emociones.length ? '[' + ex.emociones.join('|') + '] ' : ''}${ex.texto}`
+        bloque: rec.bloque,
+        origen: 'pwa_v23',
+        variable: `reg_${rec.plantilla_id}`,
+        valor: valSummary,
+        notas: notes
       });
     });
 
@@ -3080,6 +4217,16 @@
     const m = computeDayMetrics(day);
     const duchaReg = day.registros_habito.ducha;
     const csmReg = day.registros_habito.comer_sin_movil;
+    const noctRec = getProposedRecord(day, 'cierre_nocturno');
+    const coactMinResumen = Object.entries(m.coact_stats)
+      .filter(([, st]) => st.efectivo_min > 0)
+      .map(([k, st]) => `${k}:${st.efectivo_min}m`)
+      .join('|');
+    const coactDerivaResumen = Object.entries(m.coact_stats)
+      .filter(([, st]) => st.deriva_min > 0)
+      .map(([k, st]) => `${k}:${st.deriva_min}m`)
+      .join('|');
+
     return {
       dia_logico: day.dia_logico,
       tipo_dia: day.tipo_dia,
@@ -3094,7 +4241,7 @@
       escritorio_min: m.foco_min,
       social_min: m.social_min,
       recados_min: m.gestion_min,
-      trabajo_movil_intensidad: day.sobremesa_tarde.trabajo_movil ?? '',
+      trabajo_movil_intensidad: m.coact_stats.trabajo_movil?.efectivo_min ?? '',
       hora_acostarse: day.sobremesa_tarde.hora_acostarse_min !== null ? minsToHHMM(day.sobremesa_tarde.hora_acostarse_min) : '',
       micro_victorias: m.micro_victorias,
       expresiones_n: day.expresiones.length,
@@ -3109,7 +4256,15 @@
       comer_sin_movil: csmReg?.estado ?? '',
       habitos_cumplidos_n: m.habitos_cumplidos,
       coactividades_resumen: Object.entries(m.coact_counts).map(([k, v]) => `${k}:${v}`).join('|'),
-      tareas_vinculadas: Object.entries(m.task_mins).map(([id, min]) => `${id}:${min}m`).join('|')
+      tareas_vinculadas: Object.entries(m.task_mins).map(([id, min]) => `${id}:${min}m`).join('|'),
+      // Columnas v2.3
+      hora_despertar: day.checkins.despertar || '',
+      sueno_calculado_min: m.sueno_calculado_min ?? '',
+      cierre_nocturno_dia: noctRec?.metricas?.percepcion_dia ?? '',
+      cierre_nocturno_ahora: noctRec?.metricas?.sensacion_acostarse ?? '',
+      registros_emocionales_n: (day.registros_emocionales || []).length,
+      coact_min_resumen: coactMinResumen,
+      coact_deriva_min_resumen: coactDerivaResumen
     };
   }
 
@@ -3188,6 +4343,22 @@
     }
   }
 
+  async function pushTemplatesCfgToDrive() {
+    if (!syncCfg.url || !syncCfg.token) return false;
+    const minimal = templatesCfg.map((t) => ({ id: t.id, nombre: t.nombre_largo || t.nombre, rol: t.rol, estado_vida: t.estado_vida }));
+    try {
+      const res = await fetch(syncCfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ token: syncCfg.token, action: 'saveTemplatesCfg', templates_cfg: minimal })
+      });
+      const data = await res.json();
+      return Boolean(data.ok);
+    } catch {
+      return false;
+    }
+  }
+
   function remapLocalTaskIds(idMap) {
     if (!idMap || !Object.keys(idMap).length) return;
     for (let i = 0; i < localStorage.length; i++) {
@@ -3245,6 +4416,7 @@
   async function pushDayToDrive(diaStr, silent = false) {
     if (!syncCfg.url || !syncCfg.token) return false;
     const dayObj = loadDay(diaStr);
+    const tplMinimal = templatesCfg.map((t) => ({ id: t.id, nombre: t.nombre_largo || t.nombre, rol: t.rol, estado_vida: t.estado_vida }));
     const payload = {
       token: syncCfg.token,
       action: 'upsertDay',
@@ -3252,7 +4424,8 @@
       daily_row: buildDailyRowObject(dayObj),
       atomic_events: buildAtomicEvents(dayObj),
       raw_state: dayObj,
-      habits_cfg: habitsCfg
+      habits_cfg: habitsCfg,
+      templates_cfg: tplMinimal
     };
     try {
       const res = await fetch(syncCfg.url, {
@@ -3312,6 +4485,19 @@
         habitsCfg = data.habits_cfg;
         saveHabitsCfg(false);
       }
+      if (Array.isArray(data.templates_cfg) && data.templates_cfg.length) {
+        const remoteStates = {};
+        data.templates_cfg.forEach((p) => {
+          if (p && p.id && p.estado_vida) remoteStates[p.id] = p.estado_vida;
+        });
+        templatesCfg = templatesCfg.map((t) => {
+          if (!t.fija && remoteStates[t.id] && ['activo', 'sugerencia', 'pausado'].includes(remoteStates[t.id])) {
+            return Object.assign({}, t, { estado_vida: remoteStates[t.id] });
+          }
+          return t;
+        });
+        saveTemplatesCfg(false);
+      }
       if (Array.isArray(data.pendientes) && getTasksQueue().length === 0) {
         tasksCache = data.pendientes;
         saveTasksCache();
@@ -3329,7 +4515,7 @@
       renderAll();
       if (!silent) showToast('Datos sincronizados desde Drive');
     } catch {
-      if (!silent) showToast('No se pudo conectar con Drive (prueba v2 de Code.gs)');
+      if (!silent) showToast('No se pudo conectar con Drive (prueba v2.3 de Code.gs)');
     }
   }
 
@@ -3367,6 +4553,7 @@
     btnAtip.classList.toggle('active', state.dia_atipico);
     btnAtip.textContent = state.dia_atipico ? '⚠️ Día atípico: SÍ' : '⚠️ Día atípico';
 
+    document.getElementById('inTimeDespertar').value = state.checkins.despertar || '';
     document.getElementById('inTimeLlegada').value = state.checkins.llegada || '';
     document.getElementById('inTimeComer').value = state.checkins.comer || '';
     document.getElementById('inTimeDucha').value = state.checkins.ducha || '';
@@ -3375,17 +4562,9 @@
     renderLiveTasks();
     renderCheckins();
     renderHabits();
-
-    sliders.labBalance.set(state.laboral.balance);
-    sliders.labDesgaste.set(state.laboral.desgaste);
-    document.getElementById('labPositivo').value = state.laboral.positivo || '';
-    renderLabTags();
-
-    sliders.hogar.set(state.sobremesa_tarde.recepcion_hogar);
     renderBlocks();
-    sliders.trabajoMovil.set(state.sobremesa_tarde.trabajo_movil);
     renderSueno();
-    renderExpresiones();
+    renderRegistros();
 
     renderAccordionSummaries();
     renderAuditSummary();
@@ -3410,7 +4589,7 @@
     document.getElementById('btnBrandHome').addEventListener('click', () => switchTab('vivo'));
     document.getElementById('navBtnVivo').addEventListener('click', () => switchTab('vivo'));
     document.getElementById('navBtnFicha').addEventListener('click', () => switchTab('ficha'));
-    document.getElementById('navBtnNota').addEventListener('click', () => openNoteModal(null));
+    document.getElementById('navBtnNota').addEventListener('click', () => openRegistroModal({}));
 
     // Header controls
     document.getElementById('btnPrevDay').addEventListener('click', () => switchDay(shiftDiaLogico(currentDiaLogico, -1)));
@@ -3423,6 +4602,7 @@
     document.getElementById('btnOpenSettings').addEventListener('click', () => openSettingsModal('habitos'));
     document.getElementById('btnHabitsCfgQuick').addEventListener('click', () => openSettingsModal('habitos'));
     document.getElementById('btnHabitsCfgFicha').addEventListener('click', () => openSettingsModal('habitos'));
+    document.getElementById('btnTemplatesCfgFicha').addEventListener('click', () => openSettingsModal('plantillas'));
 
     document.getElementById('btnTipoDia').addEventListener('click', () => {
       state.tipo_dia = state.tipo_dia === 'laborable' ? 'finde_festivo' : 'laborable';
@@ -3513,8 +4693,8 @@
       showToast('Sesión descartada');
     });
 
-    // Manual time edits in Ficha
-    [['inTimeLlegada', 'llegada'], ['inTimeComer', 'comer'], ['inTimeDucha', 'ducha']].forEach(([elId, key]) => {
+    // Manual time edits in Ficha (incluye ☀️ Despertar)
+    [['inTimeDespertar', 'despertar'], ['inTimeLlegada', 'llegada'], ['inTimeComer', 'comer'], ['inTimeDucha', 'ducha']].forEach(([elId, key]) => {
       document.getElementById(elId).addEventListener('change', (e) => {
         state.checkins[key] = e.target.value || null;
         if (key === 'ducha' && state.checkins.ducha) {
@@ -3537,17 +4717,13 @@
       });
     });
 
-    // Laboral tags
-    const searchInput = document.getElementById('labTagSearch');
-    const dd = document.getElementById('labTagDropdown');
-    searchInput.addEventListener('focus', () => { dd.classList.remove('hidden'); renderLabDropdown(searchInput.value); });
-    searchInput.addEventListener('input', () => { dd.classList.remove('hidden'); renderLabDropdown(searchInput.value); });
+    // Generalized factor dropdown inside unified RegistroEmocional modal
+    const searchInput = document.getElementById('regFactorSearch');
+    const dd = document.getElementById('regFactorDropdown');
+    searchInput.addEventListener('focus', () => { dd.classList.remove('hidden'); renderRegFactorDropdown(searchInput.value); });
+    searchInput.addEventListener('input', () => { dd.classList.remove('hidden'); renderRegFactorDropdown(searchInput.value); });
     document.addEventListener('click', (e) => {
       if (!dd.contains(e.target) && e.target !== searchInput) dd.classList.add('hidden');
-    });
-    document.getElementById('labPositivo').addEventListener('input', (e) => {
-      state.laboral.positivo = e.target.value;
-      saveDayLocal();
     });
 
     // Add manual block
@@ -3572,7 +4748,7 @@
       renderSueno();
     });
 
-    // Note Modal
+    // Unified RegistroEmocional Modal
     document.getElementById('btnCloseNoteModal').addEventListener('click', closeNoteModal);
     document.getElementById('noteSheetModal').addEventListener('click', (e) => {
       if (e.target.id === 'noteSheetModal') closeNoteModal();
@@ -3586,44 +4762,16 @@
         customCatalog.emotions[quad].push(slug);
         saveCustomCatalog();
       }
-      if (exprDraft.emociones.length < 3 && !exprDraft.emociones.includes(slug)) {
-        exprDraft.emociones.push(slug);
+      if (regDraft.emociones.length < 3 && !regDraft.emociones.includes(slug)) {
+        regDraft.emociones.push(slug);
       }
       document.getElementById('customEmoInput').value = '';
       renderEmotionGrid();
     });
-    document.getElementById('btnSaveExpr').addEventListener('click', () => {
-      const txt = document.getElementById('exprTexto').value.trim();
-      if (!txt && !exprDraft.emociones.length && exprDraft.valencia === null) {
-        showToast('Escribe una nota o marca una emoción/valencia');
-        return;
-      }
-      const bloque = document.getElementById('exprBloque').value;
-      if (exprDraft.id) {
-        const idx = state.expresiones.findIndex((x) => x.id === exprDraft.id);
-        if (idx >= 0) {
-          state.expresiones[idx] = Object.assign({}, state.expresiones[idx], {
-            texto: txt, bloque, valencia: exprDraft.valencia, emociones: [...exprDraft.emociones]
-          });
-        }
-        showToast('Nota actualizada');
-      } else {
-        state.expresiones.push({
-          id: uid(),
-          timestamp_iso: new Date().toISOString(),
-          bloque, texto: txt, valencia: exprDraft.valencia, emociones: [...exprDraft.emociones]
-        });
-        showToast('Nota guardada');
-      }
-      saveDayLocal();
-      resetExprDraft();
-      renderExpresiones();
-      renderBlocks();
-      closeNoteModal();
-    });
+    document.getElementById('btnSaveExpr').addEventListener('click', saveRegistroModal);
     document.getElementById('btnCancelExprEdit').addEventListener('click', () => {
-      resetExprDraft();
-      renderEmotionGrid();
+      resetRegDraft('nota_libre', null);
+      renderRegistroModal();
     });
 
     // Settings Modal
@@ -3693,7 +4841,7 @@
       }
     });
     document.getElementById('btnExportBackup').addEventListener('click', () => {
-      const all = { habits_cfg: habitsCfg, days: {}, pendientes: tasksCache };
+      const all = { habits_cfg: habitsCfg, templates_cfg: templatesCfg, days: {}, pendientes: tasksCache };
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         if (k && k.startsWith(STORAGE_PREFIX)) {
@@ -3723,9 +4871,8 @@
 
   // ---------- Boot ----------
   applyAppearance();
-  initSliders();
   bindEvents();
-  resetExprDraft();
+  resetRegDraft('nota_libre', null);
   switchDay(currentDiaLogico);
 
   liveTimer = setInterval(() => {

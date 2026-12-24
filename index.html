@@ -114,6 +114,9 @@
           <div><strong>🛋️ Descanso:</strong> pausa u ocio elegido. Si vence el tope sin ampliarlo antes → 🌀 deriva.</div>
         </div>
 
+        <!-- Hito matutino / finde (☀️ Buenos días) -->
+        <div id="morningWakeStrip" class="morning-wake-strip hidden"></div>
+
         <!-- Hitos puntuales -->
         <div class="checkin-grid">
           <button type="button" class="checkin-btn ck-llegada" data-event="llegada">
@@ -209,56 +212,31 @@
     </main>
 
     <!-- =========================================================
-         PESTAÑA 2: FICHA (5 acordeones colapsables in-place)
+         PESTAÑA 2: FICHA (4 acordeones simétricos colapsables)
          ========================================================= -->
     <section id="tab-ficha" class="tab-pane hidden">
       <div class="ficha-stack">
-        <!-- 1. Cierre Laboral -->
-        <details id="accLaboral" class="ficha-acc acc-laboral">
-          <summary>
-            <div class="acc-title-wrap">
-              <span class="dot-status" id="dotLaboral"></span>
-              <span class="acc-icon-pill pill-lab">💼</span>
-              <span class="acc-title">Cierre Laboral</span>
-              <span id="labOptionalTag" class="pill hidden">🌴 Opcional</span>
-            </div>
-            <span id="sumLaboral" class="acc-summary">Pendiente</span>
-          </summary>
-          <div class="acc-body">
-            <div class="field" id="slider-lab-balance"></div>
-            <div class="field" id="slider-lab-desgaste"></div>
-
-            <div class="field">
-              <div class="field-head">
-                <span class="field-label">🏷️ Factores objetivos (máx. 4)</span>
-                <span id="labTagCount" class="subtext">0 / 4</span>
-              </div>
-              <div id="labSelectedTags" class="chip-list" style="margin-bottom:8px;"></div>
-              <input id="labTagSearch" type="text" placeholder="Buscar o añadir factor atómico (ej. falta-material)..." />
-              <div id="labTagDropdown" class="tag-dropdown hidden"></div>
-            </div>
-
-            <div class="field">
-              <label class="field-label" for="labPositivo">✨ Positivo verificable (1 línea · opcional)</label>
-              <input id="labPositivo" type="text" placeholder="Algo concreto que salió bien hoy para cortar arrastre..." />
-            </div>
-          </div>
-        </details>
-
-        <!-- 2. Llegada, Hogar y Hábitos -->
+        <!-- 1. Hitos y Hábitos -->
         <details id="accHogarHabitos" class="ficha-acc acc-hogar">
           <summary>
             <div class="acc-title-wrap">
               <span class="dot-status" id="dotHogar"></span>
               <span class="acc-icon-pill pill-hogar">🏠</span>
-              <span class="acc-title">Hogar y Hábitos</span>
+              <span class="acc-title">Hitos y Hábitos</span>
             </div>
             <span id="sumHogar" class="acc-summary">Sin registrar</span>
           </summary>
           <div class="acc-body">
             <div class="field">
               <span class="field-label" style="margin-bottom:6px;">🕒 Horas de hitos (manual)</span>
-              <div class="time-edit-grid">
+              <div class="time-edit-grid-4">
+                <div class="time-edit-item">
+                  <label class="subtext" for="inTimeDespertar">☀️ Despertar</label>
+                  <div class="time-edit-ctrl">
+                    <input id="inTimeDespertar" type="time" />
+                    <button type="button" class="btn-sm btn-ghost" data-clear-ck="despertar">×</button>
+                  </div>
+                </div>
                 <div class="time-edit-item">
                   <label class="subtext" for="inTimeLlegada">🏠 Llegada</label>
                   <div class="time-edit-ctrl">
@@ -283,8 +261,6 @@
               </div>
             </div>
 
-            <div class="field" id="slider-hogar"></div>
-
             <div class="field">
               <div class="field-head">
                 <span class="field-label">🌱 Hábitos del día</span>
@@ -295,7 +271,7 @@
           </div>
         </details>
 
-        <!-- 3. Actividad y Coactividades (Timeline) -->
+        <!-- 2. Actividad y Bloques (Timeline + Coactividades simétricas) -->
         <details id="accActividad" class="ficha-acc acc-actividad">
           <summary>
             <div class="acc-title-wrap">
@@ -317,35 +293,52 @@
               <button type="button" class="btn-sm btn-cat-cuidado" data-add-tramo="cuidado">➕ 💪 Cuidado</button>
             </div>
 
-            <details class="sub-details">
-              <summary>📱 Trabajo móvil global (respaldo fuera de bloques)</summary>
-              <div style="margin-top:10px;" id="slider-trabajo-movil"></div>
+            <details id="globalCoactDetails" class="sub-details">
+              <summary class="sub-details-head">
+                <span>🧩 Coactividades globales del día (min)</span>
+                <span id="sumGlobalCoact" class="mono subtext">Auto 0m</span>
+              </summary>
+              <p class="subtext" style="margin:8px 0;">Cálculo automático desde tus bloques (limpio vs. deriva). Edita solo si hubo uso extra fuera de bloques.</p>
+              <div id="globalCoactList" class="global-coact-list"></div>
             </details>
           </div>
         </details>
 
-        <!-- 4. Expresión Libre (visualizador) -->
-        <details id="accExpresion" class="ficha-acc acc-expresion">
+        <!-- 3. Registros del día (Propuestos + Libres y de bloques) -->
+        <details id="accRegistros" class="ficha-acc acc-expresion">
           <summary>
             <div class="acc-title-wrap">
-              <span class="dot-status" id="dotExpresion"></span>
+              <span class="dot-status" id="dotRegistros"></span>
               <span class="acc-icon-pill pill-expr">✍️</span>
-              <span class="acc-title">Expresión Libre</span>
+              <span class="acc-title">Registros del día</span>
             </div>
-            <span id="sumExpresion" class="acc-summary">0 notas</span>
+            <span id="sumRegistros" class="acc-summary">0 prop. · 0 libres</span>
           </summary>
           <div class="acc-body">
-            <div id="exprList"></div>
+            <div class="field">
+              <div class="field-head">
+                <span class="field-label">📌 Registros propuestos</span>
+                <button id="btnTemplatesCfgFicha" type="button" class="btn-xs btn-ghost">⚙️ Plantillas</button>
+              </div>
+              <div id="proposedRegistrosList" class="proposed-reg-list"></div>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <span class="field-label">✍️ Registros libres y de bloques</span>
+                <span id="freeRegistrosCount" class="subtext">0</span>
+              </div>
+              <div id="freeRegistrosList"></div>
+            </div>
           </div>
         </details>
 
-        <!-- 5. Auditoría y Cierre -->
+        <!-- 4. Auditoría y Sueño -->
         <details id="accCierre" class="ficha-acc acc-cierre">
           <summary>
             <div class="acc-title-wrap">
               <span class="dot-status" id="dotCierre"></span>
               <span class="acc-icon-pill pill-cierre">🌙</span>
-              <span class="acc-title">Auditoría y Cierre</span>
+              <span class="acc-title">Auditoría y Sueño</span>
             </div>
             <span id="sumCierre" class="acc-summary">Sueño pendiente</span>
           </summary>
@@ -377,7 +370,10 @@
                 <span id="suenoModeLbl">Zoom laborable</span>
                 <span id="suenoMaxLbl">01:00</span>
               </div>
+              <div id="sleepCalcNote" class="subtext mono" style="margin-top:6px;"></div>
             </div>
+
+            <div id="cierreNocturnoSlot" class="field"></div>
 
             <div class="field cierre-flags">
               <div class="field-head">
@@ -406,18 +402,45 @@
     </button>
   </nav>
 
-  <!-- Modal: Hoja rápida + Nota (Expresión Libre) -->
+  <!-- Modal: Registro Emocional Unificado (Plantillas libres / propuestas / síntesis de bloque) -->
   <div id="noteSheetModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
-    <div class="modal-sheet">
+    <div class="modal-sheet modal-sheet-tall">
       <div class="sheet-handle"></div>
       <div class="card-head">
-        <h2 id="noteModalTitle" class="card-title">✍️ Expresión Libre</h2>
+        <h2 id="noteModalTitle" class="card-title">✍️ Registro Emocional</h2>
         <button id="btnCloseNoteModal" type="button" class="btn-sm btn-ghost">✕ Cerrar</button>
       </div>
 
-      <div class="field">
+      <!-- Barra superior de plantillas libres activas (oculta en registros propuestos o síntesis de bloque) -->
+      <div id="regTemplateBar" class="reg-template-bar"></div>
+
+      <!-- Banner contextual para registros propuestos o síntesis vinculada a bloque -->
+      <div id="regContextBanner" class="reg-context-banner hidden"></div>
+
+      <!-- Sliders dinámicos de la plantilla (0, 1 o 2) -->
+      <div id="regSlidersContainer"></div>
+
+      <!-- Catálogo dinámico de factores atómicos (máx. 4) -->
+      <div id="regFactorsSection" class="field hidden">
         <div class="field-head">
-          <label class="field-label" for="exprTexto">📝 Nota en crudo</label>
+          <span id="regFactorsLabel" class="field-label">🏷️ Factores (máx. 4)</span>
+          <span id="regFactorCount" class="subtext">0 / 4</span>
+        </div>
+        <div id="regSelectedFactors" class="chip-list" style="margin-bottom:8px;"></div>
+        <input id="regFactorSearch" type="text" placeholder="Buscar o añadir factor atómico (1–3 palabras)..." />
+        <div id="regFactorDropdown" class="tag-dropdown hidden"></div>
+      </div>
+
+      <!-- Contrapeso positivo verificable (opcional según plantilla) -->
+      <div id="regPositivoSection" class="field hidden">
+        <label id="regPositivoLabel" class="field-label" for="regPositivoInput">✨ Positivo verificable (1 línea · opcional)</label>
+        <input id="regPositivoInput" type="text" placeholder="Algo concreto que salió bien hoy para cortar arrastre..." />
+      </div>
+
+      <!-- Texto (libre o 1 línea según plantilla) -->
+      <div id="regTextoSection" class="field">
+        <div class="field-head">
+          <label id="regTextoLabel" class="field-label" for="exprTexto">📝 Nota en crudo</label>
           <select id="exprBloque" style="width:auto;padding:4px 8px;font-size:0.76rem;">
             <option value="manana">🌅 Mañana</option>
             <option value="trabajo">💼 Trabajo</option>
@@ -429,9 +452,8 @@
         <textarea id="exprTexto" placeholder="Pensamiento, fricción, idea o descarga rápida sin filtro..."></textarea>
       </div>
 
-      <div class="field" id="slider-expr-valencia"></div>
-
-      <div class="field">
+      <!-- Emociones Russell / GEW (opcional según plantilla) -->
+      <div id="regEmotionsSection" class="field">
         <div class="field-head">
           <span class="field-label">🧭 Emociones (Russell / GEW · máx. 3)</span>
           <span id="emoCount" class="subtext">0 / 3</span>
@@ -451,7 +473,7 @@
 
       <div class="day-nav-group" style="justify-content:flex-end;margin-top:8px;">
         <button id="btnCancelExprEdit" type="button" class="btn-sm btn-ghost hidden">Cancelar edición</button>
-        <button id="btnSaveExpr" type="button" class="btn-primary">💾 Guardar nota</button>
+        <button id="btnSaveExpr" type="button" class="btn-primary">💾 Guardar registro</button>
       </div>
     </div>
   </div>
@@ -465,11 +487,25 @@
         <button id="btnCloseSettings" type="button" class="btn-sm btn-ghost">✕ Cerrar</button>
       </div>
 
-      <div class="segmented segmented-4" style="margin-bottom:14px;">
+      <div class="cfg-tabs-grid" style="margin-bottom:14px;">
         <button type="button" class="active" data-cfg-tab="habitos">🌱 Hábitos</button>
+        <button type="button" data-cfg-tab="plantillas">✍️ Plantillas</button>
         <button type="button" data-cfg-tab="apariencia">🎨 Apariencia</button>
         <button type="button" data-cfg-tab="drive">☁️ Drive</button>
         <button type="button" data-cfg-tab="tecnico">🛠️ Técnico</button>
+      </div>
+
+      <!-- Sub-pestaña Plantillas de Registro Emocional -->
+      <div id="cfgPanePlantillas" class="cfg-pane hidden">
+        <p class="subtext" style="margin-bottom:10px;">
+          Los <strong>propuestos</strong> (1 al día) aparecen en <em>Siguiente hito</em> / panel de llegada y en <em>Ficha → Registros</em>. Los <strong>libres</strong> aparecen en la barra superior de <strong>✍️ + Nota</strong>. <em>(El editor para crear plantillas desde cero queda anotado para una fase posterior.)</em>
+        </p>
+
+        <h3 class="cfg-section-title">📌 Registros propuestos (1 al día)</h3>
+        <div id="templatesProposedCfgList" class="habits-cfg-list"></div>
+
+        <h3 class="cfg-section-title">✍️ Plantillas libres (barra de + Nota)</h3>
+        <div id="templatesFreeCfgList" class="habits-cfg-list"></div>
       </div>
 
       <!-- Sub-pestaña Apariencia -->
