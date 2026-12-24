@@ -1408,4 +1408,135 @@ details.ficha-acc.is-optional-end {
 
 .toast.show { opacity: 1; }
 
+/* Visual Color-Coding & Scannable Accents */
+.form-row-icon {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 6px;
+}
+
+/* Mode cards (always color-coded left bar + subtle tint) */
+.mode-btn {
+  border-left-width: 4px;
+}
+.mode-btn.mode-foco {
+  border-left-color: var(--accent);
+  background: linear-gradient(135deg, rgba(94, 234, 212, 0.08), var(--surface-2) 65%);
+}
+.mode-btn.mode-gestion {
+  border-left-color: var(--blue);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), var(--surface-2) 65%);
+}
+.mode-btn.mode-social {
+  border-left-color: var(--purple);
+  background: linear-gradient(135deg, rgba(192, 132, 252, 0.08), var(--surface-2) 65%);
+}
+.mode-btn.mode-descanso {
+  border-left-color: var(--amber);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.08), var(--surface-2) 65%);
+}
+
+/* Check-in subtle accents */
+.ck-head { font-weight: 600; font-size: 0.78rem; }
+.ck-llegada { border-top: 2px solid rgba(56, 189, 248, 0.45); }
+.ck-comer { border-top: 2px solid rgba(251, 191, 36, 0.45); }
+.ck-ducha { border-top: 2px solid rgba(94, 234, 212, 0.45); }
+
+.strip-comer {
+  border-color: rgba(251, 191, 36, 0.32);
+  background: rgba(251, 191, 36, 0.05);
+}
+.strip-cold {
+  border-color: rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.06);
+}
+.strip-cold button.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+/* Active session panel dynamic mode tint */
+.active-session-panel.panel-foco {
+  background: rgba(94, 234, 212, 0.09);
+  border-color: rgba(94, 234, 212, 0.45);
+}
+.active-session-panel.panel-gestion {
+  background: rgba(56, 189, 248, 0.09);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.active-session-panel.panel-social {
+  background: rgba(192, 132, 252, 0.09);
+  border-color: rgba(192, 132, 252, 0.45);
+}
+.active-session-panel.panel-descanso {
+  background: rgba(251, 191, 36, 0.09);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+/* Task items color-coded by suggested mode */
+.task-item {
+  border-left: 3px solid var(--border);
+}
+.task-item.task-foco { border-left-color: var(--accent); }
+.task-item.task-gestion { border-left-color: var(--blue); }
+.task-item.task-social { border-left-color: var(--purple); }
+
+/* Timeline block cards color-coded by category */
+.tramo-card {
+  border-left: 4px solid var(--border);
+}
+.tramo-card.cat-foco { border-left-color: var(--accent); }
+.tramo-card.cat-gestion { border-left-color: var(--blue); }
+.tramo-card.cat-social { border-left-color: var(--purple); }
+.tramo-card.cat-descanso { border-left-color: var(--amber); }
+.tramo-card.cat-cuidado { border-left-color: var(--green); }
+.tramo-card.cat-deriva { border-left-color: var(--red); }
+
+/* Add block buttons tinted by category */
+.btn-cat-foco { border-color: rgba(94, 234, 212, 0.4); color: var(--accent); }
+.btn-cat-gestion { border-color: rgba(56, 189, 248, 0.4); color: var(--blue); }
+.btn-cat-social { border-color: rgba(192, 132, 252, 0.4); color: var(--purple); }
+.btn-cat-descanso { border-color: rgba(251, 191, 36, 0.4); color: var(--amber); }
+.btn-cat-cuidado { border-color: rgba(74, 222, 128, 0.4); color: var(--green); }
+
+/* Accordion icon pills & subtle colored accents */
+.acc-icon-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 0.84rem;
+  flex-shrink: 0;
+  background: var(--surface-2);
+}
+.pill-lab { background: rgba(251, 191, 36, 0.14); }
+.pill-hogar { background: rgba(74, 222, 128, 0.14); }
+.pill-act { background: rgba(56, 189, 248, 0.14); }
+.pill-expr { background: rgba(192, 132, 252, 0.14); }
+.pill-cierre { background: rgba(94, 234, 212, 0.14); }
+
+/* Habit icon badge */
+.habit-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+.habit-row.is-done .habit-icon { background: rgba(74, 222, 128, 0.18); }
+.habit-row.is-fail .habit-icon { background: rgba(248, 113, 113, 0.18); }
+
+/* Emotion quadrants color hints */
+.emo-quad.quad-pos_alta { border-top: 2px solid rgba(94, 234, 212, 0.5); }
+.emo-quad.quad-pos_baja { border-top: 2px solid rgba(74, 222, 128, 0.5); }
+.emo-quad.quad-neg_alta { border-top: 2px solid rgba(251, 191, 36, 0.5); }
+.emo-quad.quad-neg_baja { border-top: 2px solid rgba(248, 113, 113, 0.5); }
+
 .hidden { display: none !important; }

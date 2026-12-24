@@ -1,16 +1,15 @@
 /**
- * Pulso (P-016) · Conector Google Apps Script v2 (Vía A)
+ * Pulso (P-016) · Conector Google Apps Script v2.1 (Vía A)
  * API JSON desacoplada para Google Sheets (sin HTML, sin secretos en GitHub).
  *
  * CONFIGURACIÓN EN GOOGLE APPS SCRIPT:
- * 1. Crea un Google Sheet vacío en tu carpeta privada de Drive (ej. "Pulso - Base Registro Personal")
- *    o reutiliza el Sheet existente de v1 (las columnas nuevas se añaden automáticamente a la derecha).
+ * 1. Abre el Google Sheet destino de Pulso ("Pulso - Base Registro Personal") en tu carpeta privada de Drive.
  * 2. Abre Extensiones -> Apps Script y pega este archivo completo.
  * 3. En Configuración del proyecto -> Propiedades del script, añade:
  *      - API_TOKEN            (obligatorio): un token largo aleatorio tuyo.
  *      - PENDIENTES_SHEET_ID  (opcional): ID del Google Sheet "Pendientes Compartidos" en Drive.
- *        Si no se define, las pestañas Pendientes y Log_Pendientes se crean en este mismo Sheet.
- * 4. Despliega -> Nueva implementación -> Aplicación web:
+ *        Si no se define, las pestañas Pendientes, Hechas y Log_Pendientes se crean en este mismo Sheet.
+ * 4. Implementar -> Nueva implementación -> Aplicación web:
  *      - Ejecutar como: Yo
  *      - Quién tiene acceso: Cualquier persona
  * 5. Copia la URL /exec y pégala junto a tu API_TOKEN en Pulso (⚙ -> Drive).
@@ -21,6 +20,7 @@ const SHEET_DAILY = 'Fichas_Diarias';
 const SHEET_EVENTS = 'Eventos_Atomicos';
 const SHEET_HABITS_CFG = 'Config_Habitos';
 const SHEET_PENDIENTES = 'Pendientes';
+const SHEET_HECHAS = 'Hechas';
 const SHEET_PENDIENTES_LOG = 'Log_Pendientes';
 
 const DAILY_HEADERS = [
@@ -30,7 +30,7 @@ const DAILY_HEADERS = [
   'sofa_min', 'escritorio_min', 'social_min', 'recados_min',
   'trabajo_movil_intensidad', 'hora_acostarse',
   'micro_victorias', 'expresiones_n', 'updated_at', 'raw_state_json',
-  // Columnas v2 (se añaden al final sin desplazar datos de v1)
+  // Columnas v2 (se añaden al final sin desplazar datos previos)
   'foco_min', 'gestion_min', 'descanso_limpio_min', 'cuidado_min', 'deriva_min',
   'sin_dato_tarde_min', 'ducha_fria_pct', 'comer_sin_movil',
   'habitos_cumplidos_n', 'coactividades_resumen', 'tareas_vinculadas'
@@ -46,11 +46,12 @@ const HABITS_CFG_HEADERS = [
   'franja', 'categoria_default', 'micro_victoria', 'meta_schema_json', 'updated_at'
 ];
 
+// Columnas calientes A:I (lectura corta económica) + J:P extendidas
 const PENDIENTES_HEADERS = [
-  'id', 'titulo', 'proyecto', 'estado', 'prioridad', 'modo_sugerido',
-  'apto_movil', 'siguiente_paso_5m', 'fecha_propuesta', 'fecha_limite',
-  'veces_postergada', 'minutos_acumulados', 'contexto', 'creado_en',
-  'actualizado_en', 'cerrado_en'
+  'id', 'titulo', 'estado', 'prioridad', 'proyecto', 'siguiente_paso_5m',
+  'fecha_propuesta', 'fecha_limite', 'modo_sugerido',
+  'apto_movil', 'veces_postergada', 'minutos_acumulados',
+  'contexto', 'creado_en', 'actualizado_en', 'cerrado_en'
 ];
 
 const PENDIENTES_LOG_HEADERS = [
@@ -127,9 +128,10 @@ function readPendientes_() {
   const ss = getPendientesSpreadsheet_();
   const res = getOrCreateSheet_(ss, SHEET_PENDIENTES, PENDIENTES_HEADERS);
   const values = res.sheet.getDataRange().getValues();
+  const idCol = res.headers.indexOf('id');
   const items = [];
   for (let i = 1; i < values.length; i++) {
-    const id = String(values[i][res.headers.indexOf('id')] || '').trim();
+    const id = String(values[i][idCol] || '').trim();
     if (!id) continue;
     const obj = rowToObject_(res.headers, values[i]);
     if (obj.fecha_propuesta && String(obj.fecha_propuesta).length > 10) {
@@ -257,23 +259,24 @@ function recalculateTaskMinutes_() {
   }
 
   const pendSs = getPendientesSpreadsheet_();
-  const pendRes = getOrCreateSheet_(pendSs, SHEET_PENDIENTES, PENDIENTES_HEADERS);
-  const values = pendRes.sheet.getDataRange().getValues();
-  const idCol = pendRes.headers.indexOf('id');
-  const minCol = pendRes.headers.indexOf('minutos_acumulados');
-  if (idCol < 0 || minCol < 0 || values.length <= 1) return 0;
-
   let updatedCount = 0;
-  for (let r = 1; r < values.length; r++) {
-    const id = String(values[r][idCol] || '').trim();
-    if (!id) continue;
-    const newMin = totals[id] || 0;
-    const curMin = Number(values[r][minCol] || 0);
-    if (newMin !== curMin) {
-      pendRes.sheet.getRange(r + 1, minCol + 1).setValue(newMin);
-      updatedCount++;
+  [SHEET_PENDIENTES, SHEET_HECHAS].forEach((tabName) => {
+    const res = getOrCreateSheet_(pendSs, tabName, PENDIENTES_HEADERS);
+    const values = res.sheet.getDataRange().getValues();
+    const idCol = res.headers.indexOf('id');
+    const minCol = res.headers.indexOf('minutos_acumulados');
+    if (idCol < 0 || minCol < 0 || values.length <= 1) return;
+    for (let r = 1; r < values.length; r++) {
+      const id = String(values[r][idCol] || '').trim();
+      if (!id) continue;
+      const newMin = totals[id] || 0;
+      const curMin = Number(values[r][minCol] || 0);
+      if (newMin !== curMin) {
+        res.sheet.getRange(r + 1, minCol + 1).setValue(newMin);
+        updatedCount++;
+      }
     }
-  }
+  });
   return updatedCount;
 }
 
@@ -283,14 +286,21 @@ function applyTaskMutations_(mutations) {
   }
   const pendSs = getPendientesSpreadsheet_();
   const pendRes = getOrCreateSheet_(pendSs, SHEET_PENDIENTES, PENDIENTES_HEADERS);
+  const hechasRes = getOrCreateSheet_(pendSs, SHEET_HECHAS, PENDIENTES_HEADERS);
   const logRes = getOrCreateSheet_(pendSs, SHEET_PENDIENTES_LOG, PENDIENTES_LOG_HEADERS);
   const headers = pendRes.headers;
   const colIdx = (name) => headers.indexOf(name);
 
   let values = pendRes.sheet.getDataRange().getValues();
+  const hechasVals = hechasRes.sheet.getDataRange().getValues();
   const existingIds = [];
   for (let i = 1; i < values.length; i++) {
     const id = String(values[i][colIdx('id')] || '').trim();
+    if (id) existingIds.push(id);
+  }
+  const hechasIdCol = hechasRes.headers.indexOf('id');
+  for (let i = 1; i < hechasVals.length; i++) {
+    const id = String(hechasVals[i][hechasIdCol] || '').trim();
     if (id) existingIds.push(id);
   }
 
@@ -311,17 +321,19 @@ function applyTaskMutations_(mutations) {
       existingIds.push(newId);
       if (mut.local_id) idMap[String(mut.local_id)] = newId;
 
+      const estado = String(p.estado || 'inbox');
+      const fechaProp = String(p.fecha_propuesta || (estado === 'hoy' ? todayStr : ''));
       const obj = {
         id: newId,
         titulo: String(p.titulo || '').trim(),
-        proyecto: String(p.proyecto || '').trim(),
-        estado: String(p.estado || 'inbox'),
+        estado: estado,
         prioridad: String(p.prioridad || 'normal'),
-        modo_sugerido: String(p.modo_sugerido || 'foco'),
-        apto_movil: String(p.apto_movil || 'si'),
+        proyecto: String(p.proyecto || '').trim(),
         siguiente_paso_5m: String(p.siguiente_paso_5m || '').trim(),
-        fecha_propuesta: String(p.fecha_propuesta || ''),
+        fecha_propuesta: fechaProp,
         fecha_limite: String(p.fecha_limite || ''),
+        modo_sugerido: String(p.modo_sugerido || ''),
+        apto_movil: String(p.apto_movil || ''),
         veces_postergada: 0,
         minutos_acumulados: 0,
         contexto: String(p.contexto || ''),
@@ -351,16 +363,21 @@ function applyTaskMutations_(mutations) {
 
     if (mut.op === 'complete') {
       const oldEstado = String(values[rowNum][colIdx('estado')] || '');
-      pendRes.sheet.getRange(rowNum + 1, colIdx('estado') + 1).setValue('hecha');
-      pendRes.sheet.getRange(rowNum + 1, colIdx('cerrado_en') + 1).setValue(todayStr);
-      pendRes.sheet.getRange(rowNum + 1, colIdx('actualizado_en') + 1).setValue(nowIso);
-      values[rowNum][colIdx('estado')] = 'hecha';
+      const rowObj = rowToObject_(headers, values[rowNum]);
+      rowObj.estado = 'hecha';
+      rowObj.cerrado_en = todayStr;
+      rowObj.actualizado_en = nowIso;
+      const destArr = hechasRes.headers.map((h) => (rowObj[h] !== undefined ? rowObj[h] : ''));
+      hechasRes.sheet.appendRow(destArr);
+      pendRes.sheet.deleteRow(rowNum + 1);
       logRows.push([nowIso, targetId, 'estado', oldEstado, 'hecha', origen]);
       applied++;
+      values = pendRes.sheet.getDataRange().getValues();
     } else if (mut.op === 'postpone') {
       const newDate = String((mut.payload && mut.payload.fecha_propuesta) || '');
       const oldDate = values[rowNum][colIdx('fecha_propuesta')];
       const oldDateStr = oldDate instanceof Date ? oldDate.toISOString().slice(0, 10) : String(oldDate || '');
+      const oldEstado = String(values[rowNum][colIdx('estado')] || '');
       const oldCount = Number(values[rowNum][colIdx('veces_postergada')] || 0);
       const shouldInc = Boolean(newDate && (!oldDateStr || newDate > oldDateStr));
       const newCount = shouldInc ? oldCount + 1 : oldCount;
@@ -368,6 +385,14 @@ function applyTaskMutations_(mutations) {
       if (newDate) pendRes.sheet.getRange(rowNum + 1, colIdx('fecha_propuesta') + 1).setValue(newDate);
       pendRes.sheet.getRange(rowNum + 1, colIdx('veces_postergada') + 1).setValue(newCount);
       pendRes.sheet.getRange(rowNum + 1, colIdx('actualizado_en') + 1).setValue(nowIso);
+
+      // Evita doble fuente entre estado=hoy y fecha_propuesta futura
+      if (oldEstado === 'hoy' && newDate && newDate > todayStr) {
+        pendRes.sheet.getRange(rowNum + 1, colIdx('estado') + 1).setValue('semana');
+        values[rowNum][colIdx('estado')] = 'semana';
+        logRows.push([nowIso, targetId, 'estado', 'hoy', 'semana', origen]);
+      }
+
       values[rowNum][colIdx('fecha_propuesta')] = newDate;
       values[rowNum][colIdx('veces_postergada')] = newCount;
       logRows.push([nowIso, targetId, 'fecha_propuesta', oldDateStr, newDate, origen]);
@@ -391,7 +416,7 @@ function doGet(e) {
   const action = params.action || 'ping';
   try {
     if (action === 'ping') {
-      return jsonResponse_({ ok: true, status: 'Pulso conector v2 activo' });
+      return jsonResponse_({ ok: true, status: 'Pulso conector v2.1 activo' });
     }
 
     if (action === 'getDay') {
@@ -459,7 +484,6 @@ function doPost(e) {
       const rowObj = payload.daily_row || {};
       const rawJson = JSON.stringify(payload.raw_state || {});
 
-      // 1. Upsert idempotente en Fichas_Diarias por dia_logico (respetando columnas existentes v1 + nuevas v2)
       const dailyRes = getOrCreateSheet_(ss, SHEET_DAILY, DAILY_HEADERS);
       const dailyHeaders = dailyRes.headers;
       const dailySheet = dailyRes.sheet;
@@ -483,7 +507,6 @@ function doPost(e) {
         dailySheet.appendRow(rowArr);
       }
 
-      // 2. Reemplazo limpio de eventos del dia_logico en Eventos_Atomicos
       const evRes = getOrCreateSheet_(ss, SHEET_EVENTS, EVENT_HEADERS);
       const evSheet = evRes.sheet;
       const evValues = evSheet.getDataRange().getValues();
@@ -504,18 +527,16 @@ function doPost(e) {
       evSheet.clearContents();
       evSheet.getRange(1, 1, kept.length, EVENT_HEADERS.length).setValues(kept);
 
-      // 3. Opcionalmente sincronizar Config_Habitos
       let habitsSaved = 0;
       if (Array.isArray(payload.habits_cfg)) {
         habitsSaved = writeHabitsCfg_(payload.habits_cfg);
       }
 
-      // 4. Recalcular minutos_acumulados en Pendientes Compartidos
       let tasksUpdated = 0;
       try {
         tasksUpdated = recalculateTaskMinutes_();
       } catch (err) {
-        // No bloquear el guardado de la ficha si el Sheet externo no está accesible
+        // No bloquear el guardado diario si el Sheet externo no está accesible
       }
 
       return jsonResponse_({

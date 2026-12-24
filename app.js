@@ -19,11 +19,11 @@
   };
 
   const CAT_LABELS = {
-    foco: 'Foco ★',
-    gestion: 'Gestión',
-    social: 'Social',
-    descanso: 'Descanso',
-    cuidado: 'Cuidado'
+    foco: '🎯 Foco ★',
+    gestion: '🔧 Gestión',
+    social: '👥 Social',
+    descanso: '🛋️ Descanso',
+    cuidado: '💪 Cuidado'
   };
 
   const CAT_COLORS = {
@@ -33,6 +33,36 @@
     descanso: 'seg-descanso',
     cuidado: 'seg-cuidado'
   };
+
+  const BLOQUE_BADGES = {
+    manana: '🌅 Mañana',
+    trabajo: '💼 Trabajo',
+    sobremesa: '🍽️ Sobremesa',
+    tarde: '🌤️ Tarde',
+    noche: '🌙 Noche'
+  };
+
+  const HABIT_ICONS = {
+    ducha: '🚿',
+    comer_sin_movil: '📵',
+    deporte: '🏋️',
+    meditacion: '🧘',
+    fregar_platos: '🍽️',
+    tender_ropa: '👕',
+    recoger_cocina: '🧹',
+    ponerme_al_dia: '📋',
+    diario_reflexion: '📓',
+    lectura_estudio: '📖',
+    sin_pantallas_cama: '🌙',
+    arranque_limpio_1705: '⚡',
+    luz_matutina: '☀️',
+    alimentacion_kefir: '🥛',
+    hora_objetivo_sueno: '🛏️'
+  };
+
+  function getHabitIcon(habit) {
+    return (habit && (habit.icono || habit.meta_schema?.icono || HABIT_ICONS[habit.id])) || '🌱';
+  }
 
   const COACTIVITIES = [
     { id: 'trabajo_movil', label: '📱 Trabajo móvil' },
@@ -45,17 +75,17 @@
   const COACT_MAP = Object.fromEntries(COACTIVITIES.map((c) => [c.id, c.label]));
 
   const PURITY_LABELS = {
-    limpio: 'Limpio',
-    con_deriva: 'Con deriva',
-    deriva_total: 'Deriva total'
+    limpio: '🟢 Limpio',
+    con_deriva: '🟡 Con deriva',
+    deriva_total: '🔴 Deriva total'
   };
 
   const INTENCION_OPTIONS = [
-    { value: '', label: 'Intención (auto)' },
-    { value: 'producir', label: 'Producir' },
-    { value: 'aprender_informarse', label: 'Aprender / Informarse' },
-    { value: 'ocio_elegido', label: 'Ocio elegido' },
-    { value: 'deriva', label: 'Deriva' }
+    { value: '', label: '🧭 Intención (auto)' },
+    { value: 'producir', label: '⚙️ Producir' },
+    { value: 'aprender_informarse', label: '📚 Aprender / Informarse' },
+    { value: 'ocio_elegido', label: '🎮 Ocio elegido' },
+    { value: 'deriva', label: '🌀 Deriva' }
   ];
 
   const FRANJA_ORDER = {
@@ -67,11 +97,11 @@
   };
 
   const FRANJA_LABELS = {
-    manana: 'Mañana',
-    sobremesa: 'Sobremesa',
-    tarde: 'Tarde',
-    noche: 'Noche',
-    todo_el_dia: 'Todo el día'
+    manana: '🌅 Mañana',
+    sobremesa: '🍽️ Sobremesa',
+    tarde: '🌤️ Tarde',
+    noche: '🌙 Noche',
+    todo_el_dia: '🕒 Todo el día'
   };
 
   const DEFAULT_LAB_TAGS = {
@@ -93,10 +123,10 @@
   };
 
   const DEFAULT_EMOTIONS = {
-    pos_alta: { label: 'Pos + Alta energía', items: ['entusiasmo', 'alegria', 'interes-foco'] },
-    pos_baja: { label: 'Pos + Baja energía', items: ['calma', 'alivio', 'satisfaccion'] },
-    neg_alta: { label: 'Neg + Alta energía', items: ['ansiedad', 'frustracion', 'enfado'] },
-    neg_baja: { label: 'Neg + Baja energía', items: ['apatia', 'agotamiento', 'tristeza'] }
+    pos_alta: { label: '⚡ Pos + Alta energía', items: ['entusiasmo', 'alegria', 'interes-foco'] },
+    pos_baja: { label: '🌿 Pos + Baja energía', items: ['calma', 'alivio', 'satisfaccion'] },
+    neg_alta: { label: '🔥 Neg + Alta energía', items: ['ansiedad', 'frustracion', 'enfado'] },
+    neg_baja: { label: '🌧️ Neg + Baja energía', items: ['apatia', 'agotamiento', 'tristeza'] }
   };
 
   const DEFAULT_HABITS_CATALOG = [
@@ -1093,10 +1123,13 @@
   // ---------- Tasks (Pendientes Compartidos) ----------
   function getFocusTasks() {
     const prioRank = { '1': 0, proyecto: 1, normal: 2, oportunista: 3 };
+    const isDueToday = (t) => t.estado === 'hoy' || (t.fecha_propuesta && t.fecha_propuesta <= currentDiaLogico && t.estado !== 'hecha' && t.estado !== 'descartada');
     return tasksCache
-      .filter((t) => t.estado === 'hoy' || t.estado === 'semana')
+      .filter((t) => isDueToday(t) || t.estado === 'semana')
       .sort((a, b) => {
-        if (a.estado !== b.estado) return a.estado === 'hoy' ? -1 : 1;
+        const aToday = isDueToday(a);
+        const bToday = isDueToday(b);
+        if (aToday !== bToday) return aToday ? -1 : 1;
         const pa = prioRank[a.prioridad] ?? 2;
         const pb = prioRank[b.prioridad] ?? 2;
         if (pa !== pb) return pa - pb;
@@ -1116,42 +1149,45 @@
 
     if (!list.length) {
       const msg = syncCfg.url && syncCfg.token
-        ? 'Sin tareas en "hoy" o "semana". Añade una con + Inbox o recarga Pendientes en ⚙ → Drive.'
-        : 'Sin tareas cargadas aún. Crea una rápida con + Inbox o conecta Google Sheets en ⚙ → Drive.';
+        ? 'Sin tareas en "hoy" o "semana". Añade una con ➕ Inbox o recarga Pendientes en ⚙️ → Drive.'
+        : 'Sin tareas cargadas aún. Crea una rápida con ➕ Inbox o conecta Google Sheets en ⚙️ → Drive.';
       wrap.innerHTML = `<p class="subtext">${escapeHtml(msg)}</p>`;
       return;
     }
 
+    const prioIconMap = { '1': '🔥 ', proyecto: '📦 ', oportunista: '✨ ' };
+
     list.forEach((task) => {
       const card = document.createElement('div');
-      card.className = 'task-item';
+      const modo = task.modo_sugerido || '';
+      card.className = 'task-item' + (modo ? ` task-${modo}` : '');
       const mins = displayTaskMinutes(task);
-      const modo = task.modo_sugerido || 'foco';
+      const isHoy = task.estado === 'hoy' || (task.fecha_propuesta && task.fecha_propuesta <= currentDiaLogico);
       const badges = [
-        `<span class="pill ${task.estado === 'hoy' ? 'accent' : ''}">${escapeHtml(task.id)}</span>`,
-        `<span class="pill">${escapeHtml(CAT_LABELS[modo] || modo)}</span>`
+        `<span class="pill ${isHoy ? 'accent' : ''}">${escapeHtml(task.id)}</span>`
       ];
+      if (modo) badges.push(`<span class="pill">${escapeHtml(CAT_LABELS[modo] || modo)}</span>`);
       if (task.apto_movil === 'si') badges.push('<span class="pill purple">📱</span>');
-      if (mins > 0) badges.push(`<span class="pill blue">${mins}m</span>`);
+      if (mins > 0) badges.push(`<span class="pill blue">⏱️ ${mins}m</span>`);
       if (Number(task.veces_postergada || 0) > 0) badges.push(`<span class="pill warn">↻${task.veces_postergada}</span>`);
-      if (task.fecha_limite) badges.push(`<span class="pill">lím ${escapeHtml(String(task.fecha_limite).slice(5))}</span>`);
+      if (task.fecha_limite) badges.push(`<span class="pill err">⏳ ${escapeHtml(String(task.fecha_limite).slice(5))}</span>`);
 
       card.innerHTML = `
         <div class="task-top">
           <div class="task-title-wrap">
-            <div class="task-title">${escapeHtml(task.titulo)}</div>
-            ${task.siguiente_paso_5m ? `<div class="task-step">5m: ${escapeHtml(task.siguiente_paso_5m)}</div>` : ''}
+            <div class="task-title">${prioIconMap[task.prioridad] || ''}${escapeHtml(task.titulo)}</div>
+            ${task.siguiente_paso_5m ? `<div class="task-step">⚡ ${escapeHtml(task.siguiente_paso_5m)}</div>` : ''}
           </div>
           <div class="task-actions">
             <button type="button" class="btn-sm task-btn-play" data-act="start" title="Iniciar sesión vinculada">▶</button>
             <button type="button" class="btn-sm" data-act="done" title="Marcar hecha">✓</button>
-            <button type="button" class="btn-sm btn-ghost" data-act="postpone" title="Posponer a mañana">→</button>
+            <button type="button" class="btn-sm btn-ghost" data-act="postpone" title="Reprogramar fecha">📅</button>
           </div>
         </div>
         <div class="task-meta">
           ${badges.join('')}
-          ${task.proyecto ? `<span class="subtext">${escapeHtml(task.proyecto)}</span>` : ''}
-          ${task.fecha_propuesta ? `<span class="subtext mono">prop ${escapeHtml(String(task.fecha_propuesta).slice(5))}</span>` : ''}
+          ${task.proyecto ? `<span class="subtext">📁 ${escapeHtml(task.proyecto)}</span>` : ''}
+          ${task.fecha_propuesta ? `<span class="subtext mono">📅 ${escapeHtml(String(task.fecha_propuesta).slice(5))}</span>` : ''}
         </div>
       `;
 
@@ -1198,13 +1234,13 @@
     enqueueTaskMutation({ op: 'complete', id: task.id, timestamp: new Date().toISOString(), origen: 'pulso' });
     renderLiveTasks();
     renderAuditSummary();
-    showToast(`${task.id} marcada como hecha`);
+    showToast(`✅ ${task.id} completada`);
   }
 
   function postponeTask(task) {
     const baseDate = task.fecha_propuesta && task.fecha_propuesta >= currentDiaLogico ? task.fecha_propuesta : currentDiaLogico;
     const tomorrow = shiftDiaLogico(baseDate, 1);
-    const chosen = prompt(`Posponer ${task.id} a fecha (YYYY-MM-DD):`, tomorrow);
+    const chosen = prompt(`Reprogramar ${task.id} a fecha (YYYY-MM-DD):`, tomorrow);
     if (!chosen) return;
     const clean = chosen.trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
@@ -1215,11 +1251,14 @@
       task.veces_postergada = Number(task.veces_postergada || 0) + 1;
     }
     task.fecha_propuesta = clean;
+    if (task.estado === 'hoy' && clean > currentDiaLogico) {
+      task.estado = 'semana';
+    }
     task.actualizado_en = new Date().toISOString();
     saveTasksCache();
     enqueueTaskMutation({ op: 'postpone', id: task.id, payload: { fecha_propuesta: clean }, timestamp: new Date().toISOString(), origen: 'pulso' });
     renderLiveTasks();
-    showToast(`${task.id} movida a ${clean}`);
+    showToast(`📅 ${task.id} movida a ${clean}`);
   }
 
   function handleQuickInboxSubmit(e) {
@@ -1498,19 +1537,21 @@
       const m = btn.dataset.mode;
       const isRun = active && active.categoria === m;
       btn.classList.toggle('running', Boolean(isRun));
-      btn.querySelector('[data-mode-status]').textContent = isRun ? `Desde ${minsToHHMM(active.start_min)}` : 'Iniciar';
+      btn.querySelector('[data-mode-status]').textContent = isRun ? `⏱️ Desde ${minsToHHMM(active.start_min)}` : '▶ Iniciar';
     });
 
     const panel = document.getElementById('activeSessionPanel');
+    panel.classList.remove('panel-foco', 'panel-gestion', 'panel-social', 'panel-descanso');
     if (!active) {
       panel.classList.add('hidden');
       return;
     }
 
     panel.classList.remove('hidden');
+    panel.classList.add(`panel-${active.categoria}`);
     const elapsed = Math.max(0, Math.round((Date.now() - new Date(active.start_iso).getTime()) / 60000));
     document.getElementById('activeSessionText').textContent = `En curso: ${CAT_LABELS[active.categoria] || active.categoria}`;
-    document.getElementById('activeSessionElapsed').textContent = `Desde ${minsToHHMM(active.start_min)} · ${elapsed} min`;
+    document.getElementById('activeSessionElapsed').textContent = `⏱️ Desde ${minsToHHMM(active.start_min)} · ${elapsed} min`;
 
     renderActiveTopeBar();
 
@@ -1652,8 +1693,9 @@
 
       row.innerHTML = `
         <div class="habit-main">
+          <span class="habit-icon">${escapeHtml(getHabitIcon(h))}</span>
           <div class="habit-info">
-            <div class="habit-name">${escapeHtml(h.nombre)}${h.micro_victoria ? ' <span style="color:var(--accent);font-size:0.75rem;">★</span>' : ''}</div>
+            <div class="habit-name">${escapeHtml(h.nombre)}${h.micro_victoria ? ' <span style="color:var(--accent);font-size:0.75rem;">⭐</span>' : ''}</div>
             <div class="habit-sub">${escapeHtml(FRANJA_LABELS[h.franja] || h.franja)}${h.categoria_default ? ` · ${escapeHtml(CAT_LABELS[h.categoria_default] || h.categoria_default)}` : ''}${escapeHtml(weekTxt)}${metaSum ? ` · ${escapeHtml(metaSum)}` : ''}</div>
           </div>
           <div class="habit-ctrls">${ctrlsHtml}</div>
@@ -1848,8 +1890,9 @@
       list.forEach((h) => {
         const row = document.createElement('div');
         row.className = 'habit-cfg-row';
-        const info = `${h.tipo} · ${h.cadencia}${h.cadencia === 'semanal_n' ? `(${h.semanal_n})` : ''} · ${FRANJA_LABELS[h.franja] || h.franja}${h.micro_victoria ? ' · ★' : ''}`;
+        const info = `${h.tipo} · ${h.cadencia}${h.cadencia === 'semanal_n' ? `(${h.semanal_n})` : ''} · ${FRANJA_LABELS[h.franja] || h.franja}${h.micro_victoria ? ' · ⭐' : ''}`;
         row.innerHTML = `
+          <span class="habit-icon">${escapeHtml(getHabitIcon(h))}</span>
           <div style="min-width:0;flex:1;">
             <div style="font-size:0.84rem;font-weight:600;">${escapeHtml(h.nombre)}</div>
             <div class="subtext">${escapeHtml(info)}</div>
@@ -1860,7 +1903,8 @@
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
         editBtn.className = 'btn-xs btn-ghost';
-        editBtn.textContent = 'Editar';
+        editBtn.textContent = '✏️';
+        editBtn.title = 'Editar hábito';
         editBtn.addEventListener('click', () => openHabitForm(h));
         btnWrap.appendChild(editBtn);
 
@@ -1874,7 +1918,7 @@
             saveHabitsCfg(true);
             renderHabitsConfig();
             renderAll();
-            showToast(`"${h.nombre}" → ${tb.label}`);
+            showToast(`${getHabitIcon(h)} "${h.nombre}" → ${tb.label}`);
           });
           btnWrap.appendChild(b);
         });
@@ -1882,15 +1926,16 @@
       });
     };
 
-    mountGroup('habitsActiveList', actives, [{ label: 'Pausar', to: 'pausado' }]);
-    mountGroup('habitsSuggestionsList', suggestions, [{ label: 'Activar', to: 'activo', primary: true }]);
-    mountGroup('habitsPausedList', paused, [{ label: 'Reactivar', to: 'activo', primary: true }]);
+    mountGroup('habitsActiveList', actives, [{ label: '⏸️ Pausar', to: 'pausado' }]);
+    mountGroup('habitsSuggestionsList', suggestions, [{ label: '➕ Activar', to: 'activo', primary: true }]);
+    mountGroup('habitsPausedList', paused, [{ label: '🔄 Reactivar', to: 'activo', primary: true }]);
   }
 
   function openHabitForm(habit = null) {
     const form = document.getElementById('habitForm');
     form.classList.remove('hidden');
     document.getElementById('hfId').value = habit ? habit.id : '';
+    document.getElementById('hfIcono').value = habit ? getHabitIcon(habit) : '🌱';
     document.getElementById('hfNombre').value = habit ? habit.nombre : '';
     document.getElementById('hfTipo').value = habit ? habit.tipo : 'accion';
     document.getElementById('hfEstadoVida').value = habit ? habit.estado_vida : 'activo';
@@ -1919,12 +1964,14 @@
   function handleHabitFormSubmit(e) {
     e.preventDefault();
     const idVal = document.getElementById('hfId').value.trim();
+    const icono = document.getElementById('hfIcono').value.trim() || '🌱';
     const nombre = document.getElementById('hfNombre').value.trim();
     if (!nombre) return;
 
     const existing = idVal ? habitsCfg.find((h) => h.id === idVal) : null;
     const tipo = document.getElementById('hfTipo').value;
     const meta_schema = existing?.meta_schema?.momento ? { momento: [...existing.meta_schema.momento] } : {};
+    meta_schema.icono = icono;
     if (tipo === 'con_datos') {
       if (document.getElementById('hfMetaMin').checked) meta_schema.minutos = true;
       if (document.getElementById('hfMetaPct').checked) {
@@ -1940,6 +1987,7 @@
 
     const updated = {
       id: existing ? existing.id : (normalizeSlug(nombre).replace(/-/g, '_') || `hab_${uid()}`),
+      icono,
       nombre,
       tipo,
       estado_vida: document.getElementById('hfEstadoVida').value,
@@ -2193,7 +2241,8 @@
     const sorted = [...state.bloques_tiempo].sort((a, b) => a.inicio_min - b.inicio_min);
     sorted.forEach((tr) => {
       const card = document.createElement('div');
-      card.className = 'tramo-card';
+      const isDerivaCard = tr.calidad?.pureza === 'deriva_total';
+      card.className = `tramo-card cat-${isDerivaCard ? 'deriva' : tr.categoria}`;
       const dur = Math.max(0, tr.fin_min - tr.inicio_min);
       const axisMin = Math.min(TRAMO_MIN, tr.inicio_min);
       const axisMax = Math.max(TRAMO_MAX, tr.fin_min);
@@ -2389,7 +2438,7 @@
     for (const [quadKey, qData] of Object.entries(DEFAULT_EMOTIONS)) {
       const items = [...new Set([...qData.items, ...(customCatalog.emotions[quadKey] || [])])];
       const box = document.createElement('div');
-      box.className = 'emo-quad';
+      box.className = `emo-quad quad-${quadKey}`;
       box.innerHTML = `<div class="emo-quad-title">${escapeHtml(qData.label)}</div>`;
       const list = document.createElement('div');
       list.className = 'chip-list';
@@ -2676,19 +2725,19 @@
     const pendingTotal = q.length + tq.length;
 
     if (!syncCfg.url || !syncCfg.token) {
-      pill.textContent = 'Local';
+      pill.textContent = '💾 Local';
       pill.className = 'pill pill-btn';
     } else if (pendingTotal > 0) {
-      pill.textContent = `Pend (${pendingTotal})`;
+      pill.textContent = `⏳ Pend (${pendingTotal})`;
       pill.className = 'pill pill-btn warn';
     } else {
-      pill.textContent = 'Sync OK';
+      pill.textContent = '☁️ Sync';
       pill.className = 'pill pill-btn ok';
     }
 
     const m = computeDayMetrics(state);
     const vb = document.getElementById('victoriasBadge');
-    vb.textContent = `${m.micro_victorias} ★`;
+    vb.textContent = `⭐ ${m.micro_victorias}`;
     vb.className = m.micro_victorias > 0 ? 'pill ok' : 'pill';
 
     updateCfgStatusText();
@@ -2890,16 +2939,17 @@
   // ---------- Render All ----------
   function renderAll() {
     document.getElementById('diaLogicoLabel').textContent = state.dia_logico;
-    document.getElementById('bloqueBadge').textContent = `bloque: ${inferBloque(new Date())}`;
+    const bNow = inferBloque(new Date());
+    document.getElementById('bloqueBadge').textContent = BLOQUE_BADGES[bNow] || bNow;
 
     const btnTipo = document.getElementById('btnTipoDia');
-    btnTipo.textContent = state.tipo_dia === 'laborable' ? 'Laborable' : 'Finde';
+    btnTipo.textContent = state.tipo_dia === 'laborable' ? '💼 Lab' : '🌴 Finde';
     btnTipo.classList.toggle('active', state.tipo_dia === 'finde_festivo');
 
     document.getElementById('atipicoBadge').classList.toggle('hidden', !state.dia_atipico);
     const btnAtip = document.getElementById('btnAtipico');
     btnAtip.classList.toggle('active', state.dia_atipico);
-    btnAtip.textContent = state.dia_atipico ? 'Día atípico: SÍ' : 'Marcar día atípico';
+    btnAtip.textContent = state.dia_atipico ? '⚠️ Día atípico: SÍ' : '⚠️ Día atípico';
 
     document.getElementById('inTimeLlegada').value = state.checkins.llegada || '';
     document.getElementById('inTimeComer').value = state.checkins.comer || '';
@@ -3257,7 +3307,8 @@
   switchDay(currentDiaLogico);
 
   liveTimer = setInterval(() => {
-    document.getElementById('bloqueBadge').textContent = `bloque: ${inferBloque(new Date())}`;
+    const bNow = inferBloque(new Date());
+    document.getElementById('bloqueBadge').textContent = BLOQUE_BADGES[bNow] || bNow;
     renderContextSlot();
     if (state?.checkins?.active_mode) renderCheckins();
   }, 30000);

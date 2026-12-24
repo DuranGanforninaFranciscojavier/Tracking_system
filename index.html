@@ -16,13 +16,13 @@
     <header class="topbar">
       <div class="topbar-row">
         <div class="brand-title">
-          <button id="btnBrandHome" type="button" class="brand-btn" title="Ir a En vivo">Pulso</button>
-          <span id="bloqueBadge" class="pill accent">bloque: --</span>
+          <button id="btnBrandHome" type="button" class="brand-btn" title="Ir a En vivo">⚡ Pulso</button>
+          <span id="bloqueBadge" class="pill accent">⏱️ --</span>
         </div>
         <div class="day-nav-group">
-          <span id="atipicoBadge" class="pill warn hidden">Atípico</span>
-          <button id="syncPill" type="button" class="pill pill-btn" title="Sincronizar con Drive">Local</button>
-          <button id="btnOpenSettings" type="button" class="btn-sm btn-icon" title="Configuración y sistema" aria-label="Configuración">⚙</button>
+          <span id="atipicoBadge" class="pill warn hidden">⚠️ Atípico</span>
+          <button id="syncPill" type="button" class="pill pill-btn" title="Sincronizar con Drive">💾 Local</button>
+          <button id="btnOpenSettings" type="button" class="btn-sm btn-icon" title="Configuración y sistema" aria-label="Configuración">⚙️</button>
         </div>
       </div>
 
@@ -34,8 +34,8 @@
           <button id="btnNextDay" type="button" class="btn-sm btn-icon" aria-label="Día siguiente">▶</button>
         </div>
         <div class="day-nav-group">
-          <button id="btnTipoDia" type="button" class="btn-sm">Laborable</button>
-          <span id="victoriasBadge" class="pill">0 ★</span>
+          <button id="btnTipoDia" type="button" class="btn-sm">💼 Lab</button>
+          <span id="victoriasBadge" class="pill">⭐ 0</span>
         </div>
       </div>
     </header>
@@ -50,41 +50,43 @@
       <!-- Foco de Pendientes Compartidos -->
       <section id="liveTasksCard" class="card">
         <div class="card-head compact-head">
-          <h2 class="card-title">Foco · Pendientes <span id="tasksCountPill" class="pill">0</span></h2>
-          <button id="btnToggleInboxForm" type="button" class="btn-sm">+ Inbox</button>
+          <h2 class="card-title">📌 Foco · Pendientes <span id="tasksCountPill" class="pill">0</span></h2>
+          <button id="btnToggleInboxForm" type="button" class="btn-sm">➕ Inbox</button>
         </div>
 
         <form id="quickInboxForm" class="inline-form hidden">
           <input id="inboxTitle" type="text" placeholder="Título del pendiente..." required />
-          <input id="inboxStep" type="text" placeholder="Siguiente paso físico (<5 min)..." />
+          <input id="inboxStep" type="text" placeholder="⚡ Siguiente paso físico (<5 min)..." />
           <div class="form-row-2">
-            <input id="inboxProject" type="text" placeholder="Proyecto (opcional)" />
+            <input id="inboxProject" type="text" placeholder="📁 Proyecto (opcional)" />
             <select id="inboxEstado">
-              <option value="inbox">Inbox</option>
-              <option value="hoy">Hoy</option>
-              <option value="semana">Semana</option>
+              <option value="inbox">📥 Inbox</option>
+              <option value="hoy">🔥 Hoy</option>
+              <option value="semana">📆 Semana</option>
             </select>
           </div>
           <div class="form-row-3">
             <select id="inboxModo">
-              <option value="foco">Foco</option>
-              <option value="gestion">Gestión</option>
-              <option value="social">Social</option>
+              <option value="">Modo (opc.)</option>
+              <option value="foco">🎯 Foco</option>
+              <option value="gestion">🔧 Gestión</option>
+              <option value="social">👥 Social</option>
             </select>
             <select id="inboxMovil">
-              <option value="si">Móvil: sí</option>
-              <option value="no">Móvil: no</option>
+              <option value="">Móvil (opc.)</option>
+              <option value="si">📱 Sí</option>
+              <option value="no">💻 No</option>
             </select>
             <input id="inboxFechaProp" type="date" title="Fecha propuesta" />
           </div>
           <div class="form-row-2">
             <label class="inline-date-lbl">
-              <span class="subtext">Fecha límite (opc.)</span>
+              <span class="subtext">⏳ Fecha límite (opc.)</span>
               <input id="inboxFechaLim" type="date" />
             </label>
             <div class="day-nav-group" style="justify-content:flex-end;align-self:flex-end;">
               <button id="btnCancelInbox" type="button" class="btn-sm btn-ghost">Cancelar</button>
-              <button type="submit" class="btn-sm btn-primary">Añadir</button>
+              <button type="submit" class="btn-sm btn-primary">✓ Añadir</button>
             </div>
           </div>
         </form>
@@ -95,45 +97,45 @@
       <!-- Consola de sesión en vivo -->
       <section id="liveConsoleCard" class="card">
         <div class="card-head compact-head">
-          <h2 class="card-title">Consola en vivo</h2>
-          <button id="btnToggleGuide" type="button" class="btn-sm btn-ghost btn-icon" title="Guía rápida de modos" aria-label="Guía rápida">?</button>
+          <h2 class="card-title">🎛️ Consola en vivo</h2>
+          <button id="btnToggleGuide" type="button" class="btn-sm btn-ghost btn-icon" title="Guía rápida de modos" aria-label="Guía rápida">❓</button>
         </div>
 
         <div id="modesGuide" class="guide-box hidden">
-          <div><strong>Foco ★:</strong> construir, proyectos, estudio o trabajo deliberado.</div>
-          <div><strong>Gestión:</strong> recados, hogar, trámites, compras o ayudar en una tarea.</div>
-          <div><strong>Social:</strong> estar con personas (si hay tarea concreta → Gestión).</div>
-          <div><strong>Descanso:</strong> pausa u ocio elegido. Si vence el tope sin ampliarlo antes → deriva.</div>
+          <div><strong>🎯 Foco ★:</strong> construir, proyectos, estudio o trabajo deliberado.</div>
+          <div><strong>🔧 Gestión:</strong> recados, hogar, trámites, compras o ayudar en una tarea.</div>
+          <div><strong>👥 Social:</strong> estar con personas (si el motivo es una tarea → Gestión).</div>
+          <div><strong>🛋️ Descanso:</strong> pausa u ocio elegido. Si vence el tope sin ampliarlo antes → 🌀 deriva.</div>
         </div>
 
         <!-- Hitos puntuales -->
         <div class="checkin-grid">
-          <button type="button" class="checkin-btn" data-event="llegada">
-            <span>He llegado</span>
+          <button type="button" class="checkin-btn ck-llegada" data-event="llegada">
+            <span class="ck-head">🏠 Llegada</span>
             <span class="ck-time" id="ckLlegadaTime">--:--</span>
           </button>
-          <button type="button" class="checkin-btn" data-event="comer">
-            <span>Comer</span>
+          <button type="button" class="checkin-btn ck-comer" data-event="comer">
+            <span class="ck-head">🍽️ Comer</span>
             <span class="ck-time" id="ckComerTime">--:--</span>
           </button>
-          <button type="button" class="checkin-btn" data-event="ducha">
-            <span>Ducha</span>
+          <button type="button" class="checkin-btn ck-ducha" data-event="ducha">
+            <span class="ck-head">🚿 Ducha</span>
             <span class="ck-time" id="ckDuchaTime">--:--</span>
           </button>
         </div>
 
         <!-- Franjas micro-contextuales bajo hitos -->
-        <div id="comerMicroStrip" class="micro-strip hidden">
-          <span class="micro-label">¿Comer sin móvil?</span>
+        <div id="comerMicroStrip" class="micro-strip strip-comer hidden">
+          <span class="micro-label">📵 ¿Comer sin móvil?</span>
           <div class="day-nav-group">
-            <button type="button" class="btn-sm" data-comer-movil="cumplido">✓ Sin móvil</button>
-            <button type="button" class="btn-sm" data-comer-movil="fallado">✗ Con móvil</button>
-            <button type="button" class="btn-sm btn-ghost" data-comer-movil="na">N/A</button>
+            <button type="button" class="btn-sm" data-comer-movil="cumplido">✅ Sí</button>
+            <button type="button" class="btn-sm" data-comer-movil="fallado">❌ No</button>
+            <button type="button" class="btn-sm btn-ghost" data-comer-movil="na">➖ N/A</button>
           </div>
         </div>
 
-        <div id="duchaMicroStrip" class="micro-strip hidden">
-          <span class="micro-label" id="duchaMicroLabel">Ducha fría (%)</span>
+        <div id="duchaMicroStrip" class="micro-strip strip-cold hidden">
+          <span class="micro-label" id="duchaMicroLabel">❄️ Ducha fría (%)</span>
           <div class="day-nav-group" style="flex-wrap:wrap;">
             <button type="button" class="btn-sm" data-ducha-pct="0">0%</button>
             <button type="button" class="btn-sm" data-ducha-pct="25">25%</button>
@@ -146,24 +148,24 @@
         <!-- Grid 2x2 Modos de sesión -->
         <div class="checkin-modes">
           <button type="button" class="checkin-btn mode-btn mode-foco" data-mode="foco">
-            <span class="mode-title">Foco ★</span>
+            <span class="mode-title">🎯 Foco ★</span>
             <span class="mode-desc">Proyecto · estudio</span>
-            <span class="ck-time" data-mode-status="foco">Iniciar</span>
+            <span class="ck-time" data-mode-status="foco">▶ Iniciar</span>
           </button>
           <button type="button" class="checkin-btn mode-btn mode-gestion" data-mode="gestion">
-            <span class="mode-title">Gestión</span>
+            <span class="mode-title">🔧 Gestión</span>
             <span class="mode-desc">Recados · hogar · trámites</span>
-            <span class="ck-time" data-mode-status="gestion">Iniciar</span>
+            <span class="ck-time" data-mode-status="gestion">▶ Iniciar</span>
           </button>
           <button type="button" class="checkin-btn mode-btn mode-social" data-mode="social">
-            <span class="mode-title">Social</span>
+            <span class="mode-title">👥 Social</span>
             <span class="mode-desc">Familia · amigos</span>
-            <span class="ck-time" data-mode-status="social">Iniciar</span>
+            <span class="ck-time" data-mode-status="social">▶ Iniciar</span>
           </button>
           <button type="button" class="checkin-btn mode-btn mode-descanso" data-mode="descanso">
-            <span class="mode-title">Descanso</span>
+            <span class="mode-title">🛋️ Descanso</span>
             <span class="mode-desc">Pausa · ocio elegido</span>
-            <span class="ck-time" data-mode-status="descanso">Iniciar</span>
+            <span class="ck-time" data-mode-status="descanso">▶ Iniciar</span>
           </button>
         </div>
 
@@ -172,9 +174,9 @@
           <div class="active-session-head">
             <div>
               <div id="activeSessionText" class="active-session-title">En curso...</div>
-              <div id="activeSessionElapsed" class="subtext mono">0 min</div>
+              <div id="activeSessionElapsed" class="subtext mono">⏱️ 0 min</div>
             </div>
-            <button id="btnCancelMode" type="button" class="btn-sm btn-ghost btn-danger-txt" title="Descartar sesión">Cancelar</button>
+            <button id="btnCancelMode" type="button" class="btn-sm btn-ghost btn-danger-txt" title="Descartar sesión">🗑️ Cancelar</button>
           </div>
 
           <!-- Tope Poka-Yoke (solo en Descanso) -->
@@ -182,15 +184,15 @@
 
           <!-- Coactividades en paralelo -->
           <div class="session-subblock">
-            <span class="micro-label">Coactividades (en paralelo)</span>
+            <span class="micro-label">🧩 Coactividades (en paralelo)</span>
             <div id="activeCoactChips" class="chip-list"></div>
           </div>
 
           <!-- Vínculos del tramo -->
           <div class="session-subblock">
             <div class="field-head" style="margin-bottom:4px;">
-              <span class="micro-label">Vinculado a</span>
-              <button id="btnToggleLinkPicker" type="button" class="btn-sm btn-ghost">+ Vincular tarea / hábito</button>
+              <span class="micro-label">🔗 Vinculado a</span>
+              <button id="btnToggleLinkPicker" type="button" class="btn-sm btn-ghost">➕ Tarea / hábito</button>
             </div>
             <div id="activeLinksChips" class="chip-list"></div>
             <div id="activeLinkPicker" class="tag-dropdown hidden"></div>
@@ -199,11 +201,11 @@
           <!-- Cierre del tramo -->
           <div class="session-close-row">
             <div id="activePurityGroup" class="purity-group" role="group" aria-label="Pureza del tramo">
-              <button type="button" class="btn-sm active" data-purity="limpio">Limpio</button>
-              <button type="button" class="btn-sm" data-purity="con_deriva">Con deriva</button>
-              <button type="button" class="btn-sm" data-purity="deriva_total">Deriva total</button>
+              <button type="button" class="btn-sm active" data-purity="limpio">🟢 Limpio</button>
+              <button type="button" class="btn-sm" data-purity="con_deriva">🟡 Deriva</button>
+              <button type="button" class="btn-sm" data-purity="deriva_total">🔴 Total</button>
             </div>
-            <button id="btnStopMode" type="button" class="btn-primary btn-stop-full">Terminar tramo</button>
+            <button id="btnStopMode" type="button" class="btn-primary btn-stop-full">⏹️ Terminar tramo</button>
           </div>
         </div>
       </section>
@@ -211,8 +213,8 @@
       <!-- Franja de Hábitos activos del día -->
       <section id="liveHabitsCard" class="card">
         <div class="card-head compact-head">
-          <h2 class="card-title">Hábitos de hoy <span id="habitsTodayPill" class="pill">0/0</span></h2>
-          <button id="btnHabitsCfgQuick" type="button" class="btn-sm btn-ghost">Configurar</button>
+          <h2 class="card-title">🌱 Hábitos de hoy <span id="habitsTodayPill" class="pill">0/0</span></h2>
+          <button id="btnHabitsCfgQuick" type="button" class="btn-sm btn-ghost">⚙️ Configurar</button>
         </div>
         <div id="liveHabitsList" class="habits-list"></div>
       </section>
@@ -224,12 +226,13 @@
     <section id="tab-ficha" class="tab-pane hidden">
       <div class="ficha-stack">
         <!-- 1. Cierre Laboral -->
-        <details id="accLaboral" class="ficha-acc">
+        <details id="accLaboral" class="ficha-acc acc-laboral">
           <summary>
             <div class="acc-title-wrap">
               <span class="dot-status" id="dotLaboral"></span>
+              <span class="acc-icon-pill pill-lab">💼</span>
               <span class="acc-title">Cierre Laboral</span>
-              <span id="labOptionalTag" class="pill hidden">Opcional en finde</span>
+              <span id="labOptionalTag" class="pill hidden">🌴 Opcional</span>
             </div>
             <span id="sumLaboral" class="acc-summary">Pendiente</span>
           </summary>
@@ -239,7 +242,7 @@
 
             <div class="field">
               <div class="field-head">
-                <span class="field-label">Factores objetivos (máx. 4)</span>
+                <span class="field-label">🏷️ Factores objetivos (máx. 4)</span>
                 <span id="labTagCount" class="subtext">0 / 4</span>
               </div>
               <div id="labSelectedTags" class="chip-list" style="margin-bottom:8px;"></div>
@@ -248,41 +251,42 @@
             </div>
 
             <div class="field">
-              <label class="field-label" for="labPositivo">Positivo verificable (1 línea · opcional)</label>
+              <label class="field-label" for="labPositivo">✨ Positivo verificable (1 línea · opcional)</label>
               <input id="labPositivo" type="text" placeholder="Algo concreto que salió bien hoy para cortar arrastre..." />
             </div>
           </div>
         </details>
 
         <!-- 2. Llegada, Hogar y Hábitos -->
-        <details id="accHogarHabitos" class="ficha-acc">
+        <details id="accHogarHabitos" class="ficha-acc acc-hogar">
           <summary>
             <div class="acc-title-wrap">
               <span class="dot-status" id="dotHogar"></span>
-              <span class="acc-title">Llegada, Hogar y Hábitos</span>
+              <span class="acc-icon-pill pill-hogar">🏠</span>
+              <span class="acc-title">Hogar y Hábitos</span>
             </div>
             <span id="sumHogar" class="acc-summary">Sin registrar</span>
           </summary>
           <div class="acc-body">
             <div class="field">
-              <span class="field-label" style="margin-bottom:6px;">Horas de hitos (manual)</span>
+              <span class="field-label" style="margin-bottom:6px;">🕒 Horas de hitos (manual)</span>
               <div class="time-edit-grid">
                 <div class="time-edit-item">
-                  <label class="subtext" for="inTimeLlegada">Llegada</label>
+                  <label class="subtext" for="inTimeLlegada">🏠 Llegada</label>
                   <div class="time-edit-ctrl">
                     <input id="inTimeLlegada" type="time" />
                     <button type="button" class="btn-sm btn-ghost" data-clear-ck="llegada">×</button>
                   </div>
                 </div>
                 <div class="time-edit-item">
-                  <label class="subtext" for="inTimeComer">Comer</label>
+                  <label class="subtext" for="inTimeComer">🍽️ Comer</label>
                   <div class="time-edit-ctrl">
                     <input id="inTimeComer" type="time" />
                     <button type="button" class="btn-sm btn-ghost" data-clear-ck="comer">×</button>
                   </div>
                 </div>
                 <div class="time-edit-item">
-                  <label class="subtext" for="inTimeDucha">Ducha</label>
+                  <label class="subtext" for="inTimeDucha">🚿 Ducha</label>
                   <div class="time-edit-ctrl">
                     <input id="inTimeDucha" type="time" />
                     <button type="button" class="btn-sm btn-ghost" data-clear-ck="ducha">×</button>
@@ -295,8 +299,8 @@
 
             <div class="field">
               <div class="field-head">
-                <span class="field-label">Hábitos del día</span>
-                <button id="btnHabitsCfgFicha" type="button" class="btn-sm btn-ghost">Configurar hábitos</button>
+                <span class="field-label">🌱 Hábitos del día</span>
+                <button id="btnHabitsCfgFicha" type="button" class="btn-sm btn-ghost">⚙️ Configurar</button>
               </div>
               <div id="fichaHabitsList" class="habits-list"></div>
             </div>
@@ -304,11 +308,12 @@
         </details>
 
         <!-- 3. Actividad y Coactividades (Timeline) -->
-        <details id="accActividad" class="ficha-acc">
+        <details id="accActividad" class="ficha-acc acc-actividad">
           <summary>
             <div class="acc-title-wrap">
               <span class="dot-status" id="dotActividad"></span>
-              <span class="acc-title">Actividad y Coactividades</span>
+              <span class="acc-icon-pill pill-act">⏱️</span>
+              <span class="acc-title">Actividad y Bloques</span>
             </div>
             <span id="sumActividad" class="acc-summary">Sin bloques</span>
           </summary>
@@ -317,25 +322,26 @@
             <div id="tramosList"></div>
 
             <div class="add-tramo-bar">
-              <button type="button" class="btn-sm" data-add-tramo="foco">+ Foco ★</button>
-              <button type="button" class="btn-sm" data-add-tramo="gestion">+ Gestión</button>
-              <button type="button" class="btn-sm" data-add-tramo="social">+ Social</button>
-              <button type="button" class="btn-sm" data-add-tramo="descanso">+ Descanso</button>
-              <button type="button" class="btn-sm" data-add-tramo="cuidado">+ Cuidado</button>
+              <button type="button" class="btn-sm btn-cat-foco" data-add-tramo="foco">➕ 🎯 Foco</button>
+              <button type="button" class="btn-sm btn-cat-gestion" data-add-tramo="gestion">➕ 🔧 Gestión</button>
+              <button type="button" class="btn-sm btn-cat-social" data-add-tramo="social">➕ 👥 Social</button>
+              <button type="button" class="btn-sm btn-cat-descanso" data-add-tramo="descanso">➕ 🛋️ Descanso</button>
+              <button type="button" class="btn-sm btn-cat-cuidado" data-add-tramo="cuidado">➕ 💪 Cuidado</button>
             </div>
 
             <details class="sub-details">
-              <summary>Trabajo móvil global (respaldo opcional fuera de bloques)</summary>
+              <summary>📱 Trabajo móvil global (respaldo fuera de bloques)</summary>
               <div style="margin-top:10px;" id="slider-trabajo-movil"></div>
             </details>
           </div>
         </details>
 
         <!-- 4. Expresión Libre -->
-        <details id="accExpresion" class="ficha-acc">
+        <details id="accExpresion" class="ficha-acc acc-expresion">
           <summary>
             <div class="acc-title-wrap">
               <span class="dot-status" id="dotExpresion"></span>
+              <span class="acc-icon-pill pill-expr">✍️</span>
               <span class="acc-title">Expresión Libre</span>
             </div>
             <span id="sumExpresion" class="acc-summary">0 notas</span>
@@ -343,17 +349,18 @@
           <div class="acc-body">
             <div class="field-head" style="margin-bottom:8px;">
               <span class="subtext">Lista acumulable del día lógico</span>
-              <button id="btnAddNoteFicha" type="button" class="btn-sm btn-primary">+ Añadir nota</button>
+              <button id="btnAddNoteFicha" type="button" class="btn-sm btn-primary">✍️ Añadir nota</button>
             </div>
             <div id="exprList"></div>
           </div>
         </details>
 
         <!-- 5. Auditoría y Cierre -->
-        <details id="accCierre" class="ficha-acc">
+        <details id="accCierre" class="ficha-acc acc-cierre">
           <summary>
             <div class="acc-title-wrap">
               <span class="dot-status" id="dotCierre"></span>
+              <span class="acc-icon-pill pill-cierre">🌙</span>
               <span class="acc-title">Auditoría y Cierre</span>
             </div>
             <span id="sumCierre" class="acc-summary">Sueño pendiente</span>
@@ -361,17 +368,17 @@
           <div class="acc-body">
             <div class="audit-box">
               <div class="field-head" style="margin-bottom:6px;">
-                <span class="field-label">Resumen auditable del día</span>
+                <span class="field-label">📊 Resumen auditable del día</span>
               </div>
               <div id="auditSummaryLines" class="audit-lines"></div>
             </div>
 
             <div class="field">
               <div class="field-head">
-                <span class="field-label">Hora de acostarse</span>
+                <span class="field-label">🛏️ Hora de acostarse</span>
                 <div class="slider-controls">
                   <span id="suenoVal" class="val-badge is-null">—</span>
-                  <button id="btnSuenoZoom" type="button" class="btn-sm">Ver 24h</button>
+                  <button id="btnSuenoZoom" type="button" class="btn-sm">🔭 24h</button>
                   <button id="btnSuenoNull" type="button" class="btn-sm btn-ghost" title="Dejar vacío (null)">×</button>
                 </div>
               </div>
@@ -390,8 +397,8 @@
 
             <div class="field cierre-flags">
               <div class="field-head">
-                <span class="field-label">Control de ruido</span>
-                <button id="btnAtipico" type="button" class="btn-sm">Marcar día atípico</button>
+                <span class="field-label">⚠️ Control de ruido</span>
+                <button id="btnAtipico" type="button" class="btn-sm">⚠️ Día atípico</button>
               </div>
             </div>
           </div>
@@ -403,14 +410,14 @@
   <!-- Barra inferior fija (3 elementos al pulgar) -->
   <nav class="bottom-nav" aria-label="Navegación principal">
     <button id="navBtnVivo" type="button" class="bnav-btn active">
-      <span class="bnav-icon">◉<span id="liveDot" class="live-dot hidden"></span></span>
+      <span class="bnav-icon">⚡<span id="liveDot" class="live-dot hidden"></span></span>
       <span>En vivo</span>
     </button>
     <button id="navBtnNota" type="button" class="bnav-btn bnav-center">
-      <span class="bnav-plus">+ Nota</span>
+      <span class="bnav-plus">✍️ + Nota</span>
     </button>
     <button id="navBtnFicha" type="button" class="bnav-btn">
-      <span class="bnav-icon">▤</span>
+      <span class="bnav-icon">📋</span>
       <span>Ficha <span id="fichaProgressBadge" class="bnav-badge">0/3</span></span>
     </button>
   </nav>
@@ -420,19 +427,19 @@
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
       <div class="card-head">
-        <h2 id="noteModalTitle" class="card-title">Expresión Libre</h2>
-        <button id="btnCloseNoteModal" type="button" class="btn-sm btn-ghost">Cerrar</button>
+        <h2 id="noteModalTitle" class="card-title">✍️ Expresión Libre</h2>
+        <button id="btnCloseNoteModal" type="button" class="btn-sm btn-ghost">✕ Cerrar</button>
       </div>
 
       <div class="field">
         <div class="field-head">
-          <label class="field-label" for="exprTexto">Nota en crudo</label>
+          <label class="field-label" for="exprTexto">📝 Nota en crudo</label>
           <select id="exprBloque" style="width:auto;padding:4px 8px;font-size:0.76rem;">
-            <option value="manana">Mañana</option>
-            <option value="trabajo">Trabajo</option>
-            <option value="sobremesa">Sobremesa</option>
-            <option value="tarde">Tarde</option>
-            <option value="noche">Noche</option>
+            <option value="manana">🌅 Mañana</option>
+            <option value="trabajo">💼 Trabajo</option>
+            <option value="sobremesa">🍽️ Sobremesa</option>
+            <option value="tarde">🌤️ Tarde</option>
+            <option value="noche">🌙 Noche</option>
           </select>
         </div>
         <textarea id="exprTexto" placeholder="Pensamiento, fricción, idea o descarga rápida sin filtro..."></textarea>
@@ -442,101 +449,104 @@
 
       <div class="field">
         <div class="field-head">
-          <span class="field-label">Emociones (Russell / GEW · máx. 3)</span>
+          <span class="field-label">🧭 Emociones (Russell / GEW · máx. 3)</span>
           <span id="emoCount" class="subtext">0 / 3</span>
         </div>
         <div id="emoGrid" class="emo-grid"></div>
         <div class="create-tag-box" style="margin-top:8px;">
           <input id="customEmoInput" type="text" placeholder="Añadir emoción personal..." style="flex:1;min-width:130px;padding:7px 9px;font-size:0.8rem;" />
           <select id="customEmoQuad" style="width:auto;padding:7px;font-size:0.78rem;">
-            <option value="pos_alta">Pos + Alta</option>
-            <option value="pos_baja">Pos + Baja</option>
-            <option value="neg_alta">Neg + Alta</option>
-            <option value="neg_baja">Neg + Baja</option>
+            <option value="pos_alta">⚡ Pos + Alta</option>
+            <option value="pos_baja">🌿 Pos + Baja</option>
+            <option value="neg_alta">🔥 Neg + Alta</option>
+            <option value="neg_baja">🌧️ Neg + Baja</option>
           </select>
-          <button id="btnAddCustomEmo" type="button" class="btn-sm">+</button>
+          <button id="btnAddCustomEmo" type="button" class="btn-sm">➕</button>
         </div>
       </div>
 
       <div class="day-nav-group" style="justify-content:flex-end;margin-top:8px;">
         <button id="btnCancelExprEdit" type="button" class="btn-sm btn-ghost hidden">Cancelar edición</button>
-        <button id="btnSaveExpr" type="button" class="btn-primary">Guardar nota</button>
+        <button id="btnSaveExpr" type="button" class="btn-primary">💾 Guardar nota</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal: Configuración y Sistema (⚙) -->
+  <!-- Modal: Configuración y Sistema (⚙️) -->
   <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-sheet modal-sheet-tall">
       <div class="sheet-handle"></div>
       <div class="card-head">
-        <h2 id="settingsModalTitle" class="card-title">Configuración</h2>
-        <button id="btnCloseSettings" type="button" class="btn-sm btn-ghost">Cerrar</button>
+        <h2 id="settingsModalTitle" class="card-title">⚙️ Configuración</h2>
+        <button id="btnCloseSettings" type="button" class="btn-sm btn-ghost">✕ Cerrar</button>
       </div>
 
       <div class="segmented" style="margin-bottom:14px;">
-        <button type="button" class="active" data-cfg-tab="habitos">Hábitos</button>
-        <button type="button" data-cfg-tab="drive">Drive</button>
-        <button type="button" data-cfg-tab="tecnico">Técnico</button>
+        <button type="button" class="active" data-cfg-tab="habitos">🌱 Hábitos</button>
+        <button type="button" data-cfg-tab="drive">☁️ Drive</button>
+        <button type="button" data-cfg-tab="tecnico">🛠️ Técnico</button>
       </div>
 
       <!-- Sub-pestaña Hábitos -->
       <div id="cfgPaneHabitos" class="cfg-pane">
         <div id="habitsCountWarn" class="warn-banner hidden">
-          Tienes más de 5 hábitos activos. Si notas fricción, pausa alguno (conservará su histórico).
+          ⚠️ Tienes más de 5 hábitos activos. Si notas fricción, pausa alguno (conservará su histórico).
         </div>
 
         <div class="field-head" style="margin-bottom:8px;">
           <span class="subtext">Los hábitos evolucionan contigo</span>
-          <button id="btnToggleHabitForm" type="button" class="btn-sm btn-primary">+ Crear hábito</button>
+          <button id="btnToggleHabitForm" type="button" class="btn-sm btn-primary">➕ Crear hábito</button>
         </div>
 
         <form id="habitForm" class="inline-form hidden">
           <input id="hfId" type="hidden" />
-          <input id="hfNombre" type="text" placeholder="Nombre del hábito (ej. Estirar espalda)" required />
+          <div class="form-row-icon">
+            <input id="hfIcono" type="text" maxlength="4" placeholder="🌱" title="Icono / emoji" style="text-align:center;" />
+            <input id="hfNombre" type="text" placeholder="Nombre del hábito (ej. Estirar espalda)" required />
+          </div>
           <div class="form-row-2">
             <select id="hfTipo">
-              <option value="accion">Tipo A: Acción (Sí/No)</option>
-              <option value="restriccion">Tipo B: Restricción (✓/✗)</option>
-              <option value="con_datos">Tipo C: Con metadatos</option>
+              <option value="accion">✅ Tipo A: Acción (Sí/No)</option>
+              <option value="restriccion">🚫 Tipo B: Restricción (✓/✗)</option>
+              <option value="con_datos">📊 Tipo C: Con metadatos</option>
             </select>
             <select id="hfEstadoVida">
-              <option value="activo">Activo</option>
-              <option value="sugerencia">Banco de sugerencias</option>
-              <option value="pausado">Pausado</option>
+              <option value="activo">🟢 Activo</option>
+              <option value="sugerencia">💡 Banco sugerencias</option>
+              <option value="pausado">⏸️ Pausado</option>
             </select>
           </div>
           <div id="hfMetaFields" class="meta-checks hidden">
             <span class="subtext">Metadatos opcionales:</span>
-            <label><input type="checkbox" id="hfMetaMin" /> Minutos</label>
-            <label><input type="checkbox" id="hfMetaPct" /> Porcentaje %</label>
-            <label><input type="checkbox" id="hfMetaInt" /> Intensidad 0–10</label>
-            <label><input type="checkbox" id="hfMetaOpt" /> Opciones</label>
+            <label><input type="checkbox" id="hfMetaMin" /> ⏱️ Minutos</label>
+            <label><input type="checkbox" id="hfMetaPct" /> ❄️ Porcentaje %</label>
+            <label><input type="checkbox" id="hfMetaInt" /> 🔥 Intensidad 0–10</label>
+            <label><input type="checkbox" id="hfMetaOpt" /> 🏷️ Opciones</label>
             <input id="hfMetaOptList" type="text" class="hidden" placeholder="Opciones separadas por coma (ej. fuerza,cardio)" />
           </div>
           <div class="form-row-3">
             <select id="hfCadencia">
-              <option value="diario">Diario</option>
-              <option value="laborables">L–V</option>
-              <option value="finde">Finde</option>
-              <option value="semanal_n">N/semana</option>
+              <option value="diario">📅 Diario</option>
+              <option value="laborables">💼 L–V</option>
+              <option value="finde">🌴 Finde</option>
+              <option value="semanal_n">🔢 N/semana</option>
             </select>
             <select id="hfFranja">
-              <option value="todo_el_dia">Todo el día</option>
-              <option value="manana">Mañana</option>
-              <option value="sobremesa">Sobremesa</option>
-              <option value="tarde">Tarde</option>
-              <option value="noche">Noche</option>
+              <option value="todo_el_dia">🕒 Todo el día</option>
+              <option value="manana">🌅 Mañana</option>
+              <option value="sobremesa">🍽️ Sobremesa</option>
+              <option value="tarde">🌤️ Tarde</option>
+              <option value="noche">🌙 Noche</option>
             </select>
             <select id="hfCategoria">
               <option value="">Sin bloque auto</option>
-              <option value="cuidado">Cuidado</option>
-              <option value="gestion">Gestión</option>
-              <option value="foco">Foco</option>
+              <option value="cuidado">💪 Cuidado</option>
+              <option value="gestion">🔧 Gestión</option>
+              <option value="foco">🎯 Foco</option>
             </select>
           </div>
           <div class="form-row-2" style="align-items:center;">
-            <label class="inline-check"><input type="checkbox" id="hfMicroVictoria" /> Cuenta como ★</label>
+            <label class="inline-check"><input type="checkbox" id="hfMicroVictoria" /> ⭐ Cuenta como micro-victoria</label>
             <label id="hfSemanalWrap" class="inline-date-lbl hidden">
               <span class="subtext">Veces/sem</span>
               <input id="hfSemanalN" type="number" min="1" max="7" value="3" />
@@ -544,57 +554,57 @@
           </div>
           <div class="day-nav-group" style="justify-content:flex-end;">
             <button id="btnCancelHabitForm" type="button" class="btn-sm btn-ghost">Cancelar</button>
-            <button type="submit" class="btn-sm btn-primary">Guardar hábito</button>
+            <button type="submit" class="btn-sm btn-primary">💾 Guardar hábito</button>
           </div>
         </form>
 
-        <h3 class="cfg-section-title">Activos</h3>
+        <h3 class="cfg-section-title">🟢 Activos</h3>
         <div id="habitsActiveList" class="habits-cfg-list"></div>
 
-        <h3 class="cfg-section-title">Banco de sugerencias</h3>
+        <h3 class="cfg-section-title">💡 Banco de sugerencias</h3>
         <div id="habitsSuggestionsList" class="habits-cfg-list"></div>
 
-        <h3 class="cfg-section-title">Pausados (histórico intacto)</h3>
+        <h3 class="cfg-section-title">⏸️ Pausados (histórico intacto)</h3>
         <div id="habitsPausedList" class="habits-cfg-list"></div>
       </div>
 
       <!-- Sub-pestaña Drive -->
       <div id="cfgPaneDrive" class="cfg-pane hidden">
         <p class="subtext" style="margin-bottom:10px;">
-          La URL del Web App y el token se guardan únicamente en este navegador (localStorage). Nunca en GitHub.
+          🔐 La URL del Web App y el token se guardan únicamente en este navegador (localStorage). Nunca en GitHub.
         </p>
         <div class="field">
-          <label class="field-label" for="cfgUrl">URL Web App de Apps Script</label>
+          <label class="field-label" for="cfgUrl">🔗 URL Web App de Apps Script</label>
           <input id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
         </div>
         <div class="field">
-          <label class="field-label" for="cfgToken">Token secreto (API_TOKEN)</label>
+          <label class="field-label" for="cfgToken">🔑 Token secreto (API_TOKEN)</label>
           <input id="cfgToken" type="password" placeholder="Token configurado en Propiedades del Script" />
         </div>
         <div id="cfgSyncStatus" class="subtext" style="margin-bottom:10px;">Estado: sin configurar</div>
         <div class="day-nav-group" style="flex-wrap:wrap;">
-          <button id="btnSaveCfg" type="button" class="btn-primary btn-sm">Guardar ajustes</button>
-          <button id="btnTestCfg" type="button" class="btn-sm">Probar conexión</button>
-          <button id="btnSyncNow" type="button" class="btn-sm">Sincronizar ahora</button>
-          <button id="btnPullRemote" type="button" class="btn-sm">Cargar día desde Drive</button>
-          <button id="btnPullTasks" type="button" class="btn-sm">Recargar Pendientes</button>
+          <button id="btnSaveCfg" type="button" class="btn-primary btn-sm">💾 Guardar ajustes</button>
+          <button id="btnTestCfg" type="button" class="btn-sm">🔌 Probar conexión</button>
+          <button id="btnSyncNow" type="button" class="btn-sm">☁️ Sincronizar ahora</button>
+          <button id="btnPullRemote" type="button" class="btn-sm">⬇️ Cargar día</button>
+          <button id="btnPullTasks" type="button" class="btn-sm">📌 Recargar Pendientes</button>
         </div>
       </div>
 
       <!-- Sub-pestaña Técnico -->
       <div id="cfgPaneTecnico" class="cfg-pane hidden">
         <div class="day-nav-group" style="margin-bottom:10px;flex-wrap:wrap;">
-          <button id="tabJson" type="button" class="btn-sm active">Eventos JSON</button>
-          <button id="tabCsv" type="button" class="btn-sm">Fila CSV</button>
-          <button id="tabRaw" type="button" class="btn-sm">Raw v2</button>
-          <button id="btnCopyOutput" type="button" class="btn-sm">Copiar</button>
-          <button id="btnExportBackup" type="button" class="btn-sm">Respaldo JSON</button>
+          <button id="tabJson" type="button" class="btn-sm active">{ } Eventos JSON</button>
+          <button id="tabCsv" type="button" class="btn-sm">📄 Fila CSV</button>
+          <button id="tabRaw" type="button" class="btn-sm">🧬 Raw v2</button>
+          <button id="btnCopyOutput" type="button" class="btn-sm">📋 Copiar</button>
+          <button id="btnExportBackup" type="button" class="btn-sm">💾 Respaldo</button>
         </div>
         <div id="techOutput" class="code-box"></div>
 
         <div class="danger-zone">
-          <span class="subtext">Zona de cuidado (solo afecta al día actual mostrado)</span>
-          <button id="btnResetDay" type="button" class="btn-sm btn-danger">Reset ficha del día</button>
+          <span class="subtext">⚠️ Solo afecta al día actual mostrado</span>
+          <button id="btnResetDay" type="button" class="btn-sm btn-danger">🗑️ Reset ficha del día</button>
         </div>
       </div>
     </div>
