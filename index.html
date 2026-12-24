@@ -8,6 +8,9 @@
   <title>Pulso · Registro Personal</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600;700&family=Literata:wght@400;600;700&family=Nunito:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -98,7 +101,10 @@
       <section id="liveConsoleCard" class="card">
         <div class="card-head compact-head">
           <h2 class="card-title">🎛️ Consola en vivo</h2>
-          <button id="btnToggleGuide" type="button" class="btn-sm btn-ghost btn-icon" title="Guía rápida de modos" aria-label="Guía rápida">❓</button>
+          <div class="day-nav-group">
+            <button id="btnToggleExpandStrips" type="button" class="btn-sm btn-ghost btn-icon" title="Alternar panel único adaptativo / ver todos" aria-label="Expandir o colapsar paneles">↕️</button>
+            <button id="btnToggleGuide" type="button" class="btn-sm btn-ghost btn-icon" title="Guía rápida de modos" aria-label="Guía rápida">❓</button>
+          </div>
         </div>
 
         <div id="modesGuide" class="guide-box hidden">
@@ -124,26 +130,8 @@
           </button>
         </div>
 
-        <!-- Franjas micro-contextuales bajo hitos -->
-        <div id="comerMicroStrip" class="micro-strip strip-comer hidden">
-          <span class="micro-label">📵 ¿Comer sin móvil?</span>
-          <div class="day-nav-group">
-            <button type="button" class="btn-sm" data-comer-movil="cumplido">✅ Sí</button>
-            <button type="button" class="btn-sm" data-comer-movil="fallado">❌ No</button>
-            <button type="button" class="btn-sm btn-ghost" data-comer-movil="na">➖ N/A</button>
-          </div>
-        </div>
-
-        <div id="duchaMicroStrip" class="micro-strip strip-cold hidden">
-          <span class="micro-label" id="duchaMicroLabel">❄️ Ducha fría (%)</span>
-          <div class="day-nav-group" style="flex-wrap:wrap;">
-            <button type="button" class="btn-sm" data-ducha-pct="0">0%</button>
-            <button type="button" class="btn-sm" data-ducha-pct="25">25%</button>
-            <button type="button" class="btn-sm" data-ducha-pct="50">50%</button>
-            <button type="button" class="btn-sm" data-ducha-pct="75">75%</button>
-            <button type="button" class="btn-sm" data-ducha-pct="100">100%</button>
-          </div>
-        </div>
+        <!-- Panel adaptativo contextual (o múltiples si expandido) -->
+        <div id="adaptiveCheckinArea" class="adaptive-checkin-area hidden"></div>
 
         <!-- Grid 2x2 Modos de sesión -->
         <div class="checkin-modes">
@@ -336,7 +324,7 @@
           </div>
         </details>
 
-        <!-- 4. Expresión Libre -->
+        <!-- 4. Expresión Libre (visualizador) -->
         <details id="accExpresion" class="ficha-acc acc-expresion">
           <summary>
             <div class="acc-title-wrap">
@@ -347,10 +335,6 @@
             <span id="sumExpresion" class="acc-summary">0 notas</span>
           </summary>
           <div class="acc-body">
-            <div class="field-head" style="margin-bottom:8px;">
-              <span class="subtext">Lista acumulable del día lógico</span>
-              <button id="btnAddNoteFicha" type="button" class="btn-sm btn-primary">✍️ Añadir nota</button>
-            </div>
             <div id="exprList"></div>
           </div>
         </details>
@@ -481,10 +465,68 @@
         <button id="btnCloseSettings" type="button" class="btn-sm btn-ghost">✕ Cerrar</button>
       </div>
 
-      <div class="segmented" style="margin-bottom:14px;">
+      <div class="segmented segmented-4" style="margin-bottom:14px;">
         <button type="button" class="active" data-cfg-tab="habitos">🌱 Hábitos</button>
+        <button type="button" data-cfg-tab="apariencia">🎨 Apariencia</button>
         <button type="button" data-cfg-tab="drive">☁️ Drive</button>
         <button type="button" data-cfg-tab="tecnico">🛠️ Técnico</button>
+      </div>
+
+      <!-- Sub-pestaña Apariencia -->
+      <div id="cfgPaneApariencia" class="cfg-pane hidden">
+        <div class="field">
+          <span class="field-label" style="margin-bottom:8px;">🔍 Tamaño de texto e interfaz</span>
+          <div class="size-grid" id="appearanceSizeGrid">
+            <button type="button" data-font-size="16">
+              <span class="size-sample" style="font-size:15px;">Aa</span>
+              <span class="size-name">Compacto</span>
+              <span class="subtext">16 px</span>
+            </button>
+            <button type="button" data-font-size="17.5">
+              <span class="size-sample" style="font-size:17.5px;">Aa</span>
+              <span class="size-name">Cómodo</span>
+              <span class="subtext">17.5 px</span>
+            </button>
+            <button type="button" data-font-size="19">
+              <span class="size-sample" style="font-size:19.5px;">Aa</span>
+              <span class="size-name">Grande</span>
+              <span class="subtext">19 px</span>
+            </button>
+            <button type="button" data-font-size="20.5">
+              <span class="size-sample" style="font-size:21.5px;">Aa</span>
+              <span class="size-name">Extra</span>
+              <span class="subtext">20.5 px</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label" style="margin-bottom:8px;">🔤 Tipografía</span>
+          <div class="font-grid" id="appearanceFontGrid">
+            <button type="button" class="font-option" data-font-family="system" style="font-family:'Plus Jakarta Sans',-apple-system,sans-serif;">
+              <span class="font-opt-title">Nítida Moderna</span>
+              <span class="font-opt-sample">Plus Jakarta Sans · 17:05 Foco</span>
+            </button>
+            <button type="button" class="font-option" data-font-family="hyperlegible" style="font-family:'Atkinson Hyperlegible',Verdana,sans-serif;">
+              <span class="font-opt-title">Alta Legibilidad</span>
+              <span class="font-opt-sample">Atkinson Hyperlegible · 0 O l 1</span>
+            </button>
+            <button type="button" class="font-option" data-font-family="rounded" style="font-family:'Nunito','Segoe UI',sans-serif;">
+              <span class="font-opt-title">Redondeada</span>
+              <span class="font-opt-sample">Nunito · Suave y amable</span>
+            </button>
+            <button type="button" class="font-option" data-font-family="serif" style="font-family:'Literata',Georgia,serif;">
+              <span class="font-opt-title">Editorial Serif</span>
+              <span class="font-opt-sample">Literata · Lectura pausada</span>
+            </button>
+            <button type="button" class="font-option" data-font-family="mono" style="font-family:'JetBrains Mono',ui-monospace,monospace;">
+              <span class="font-opt-title">Técnica Mono</span>
+              <span class="font-opt-sample">JetBrains Mono · 16:15–21:30</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="subtext">Se guarda únicamente en este navegador. Las fuentes tienen respaldo local si usas la app sin conexión.</p>
       </div>
 
       <!-- Sub-pestaña Hábitos -->
@@ -524,7 +566,20 @@
             <label><input type="checkbox" id="hfMetaOpt" /> 🏷️ Opciones</label>
             <input id="hfMetaOptList" type="text" class="hidden" placeholder="Opciones separadas por coma (ej. fuerza,cardio)" />
           </div>
-          <div class="form-row-3">
+          <div class="form-row-2">
+            <select id="hfGrupo" title="Grupo en configuración">
+              <option value="cuidado">💪 Grupo: Cuidado</option>
+              <option value="gestion">🔧 Grupo: Gestión</option>
+              <option value="foco">🎯 Grupo: Foco</option>
+            </select>
+            <select id="hfCategoria" title="Bloque automático en timeline">
+              <option value="">Sin bloque auto</option>
+              <option value="cuidado">💪 Bloque: Cuidado</option>
+              <option value="gestion">🔧 Bloque: Gestión</option>
+              <option value="foco">🎯 Bloque: Foco</option>
+            </select>
+          </div>
+          <div class="form-row-2">
             <select id="hfCadencia">
               <option value="diario">📅 Diario</option>
               <option value="laborables">💼 L–V</option>
@@ -537,12 +592,6 @@
               <option value="sobremesa">🍽️ Sobremesa</option>
               <option value="tarde">🌤️ Tarde</option>
               <option value="noche">🌙 Noche</option>
-            </select>
-            <select id="hfCategoria">
-              <option value="">Sin bloque auto</option>
-              <option value="cuidado">💪 Cuidado</option>
-              <option value="gestion">🔧 Gestión</option>
-              <option value="foco">🎯 Foco</option>
             </select>
           </div>
           <div class="form-row-2" style="align-items:center;">

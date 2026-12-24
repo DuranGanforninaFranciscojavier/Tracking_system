@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulso-registro-v4';
+const CACHE_NAME = 'pulso-registro-v5';
 const ASSETS = [
   './',
   './index.html',

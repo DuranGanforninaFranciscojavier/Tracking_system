@@ -9,6 +9,16 @@
   const HABITS_CFG_KEY = 'p016_habits_cfg_v2';
   const TASKS_CACHE_KEY = 'p016_tasks_cache_v2';
   const TASKS_QUEUE_KEY = 'p016_tasks_queue_v2';
+  const APPEARANCE_KEY = 'p016_appearance_v2';
+
+  const FONT_FAMILIES = {
+    system: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    hyperlegible: '"Atkinson Hyperlegible", Verdana, Geneva, sans-serif',
+    rounded: '"Nunito", "Segoe UI", Roboto, sans-serif',
+    serif: '"Literata", Georgia, "Times New Roman", serif',
+    mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+  };
+  const VALID_FONT_SIZES = ['16', '17.5', '19', '20.5'];
 
   // ---------- Constants & Catalogs ----------
   const LEGACY_MODE_MAP = {
@@ -64,15 +74,32 @@
     return (habit && (habit.icono || habit.meta_schema?.icono || HABIT_ICONS[habit.id])) || '🌱';
   }
 
+  const COACT_SVG = {
+    video: '<svg class="coact-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="4.5" fill="#FF0033"/><path d="M10 8.5L16.5 12L10 15.5V8.5Z" fill="#fff"/></svg>',
+    comunicacion: '<svg class="coact-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#25D366"/><path d="M16.2 14.3c-.2-.1-1.3-.6-1.5-.7s-.3-.1-.5.1-.6.7-.7.9-.3.2-.5.1a6.4 6.4 0 0 1-1.9-1.2 7.2 7.2 0 0 1-1.3-1.6c-.1-.2 0-.4.1-.5l.4-.4.2-.4c.1-.2 0-.3 0-.4l-.7-1.6c-.2-.4-.4-.4-.5-.4h-.4c-.2 0-.4.1-.6.3a2.6 2.6 0 0 0-.8 1.9c0 1.1.8 2.2.9 2.3s1.6 2.5 4 3.4c1.4.5 2 .6 2.7.5.4-.1 1.3-.5 1.5-1s.2-.9.1-1-.2-.2-.4-.3z" fill="#fff"/></svg>'
+  };
+
   const COACTIVITIES = [
-    { id: 'trabajo_movil', label: '📱 Trabajo móvil' },
-    { id: 'comunicacion', label: '💬 Comunicación' },
-    { id: 'audio', label: '🎧 Audio' },
-    { id: 'video', label: '▶ Video' },
-    { id: 'feed', label: '📜 Feed/Scroll' }
+    { id: 'trabajo_movil', label: '📱 Trabajo móvil', text: 'Trabajo móvil' },
+    { id: 'comunicacion', label: '📞 Comunicación', text: 'Comunicación', svg: COACT_SVG.comunicacion },
+    { id: 'audio', label: '🎧 Audio', text: 'Audio' },
+    { id: 'video', label: '▶️ Video', text: 'Video', svg: COACT_SVG.video },
+    { id: 'feed', label: '📜 Feed/Scroll', text: 'Feed/Scroll' },
+    { id: 'noticias', label: '📰 Noticias', text: 'Noticias' }
   ];
 
   const COACT_MAP = Object.fromEntries(COACTIVITIES.map((c) => [c.id, c.label]));
+
+  function getCoactChipHtml(c) {
+    if (c.svg) return `${c.svg}<span>${escapeHtml(c.text)}</span>`;
+    return escapeHtml(c.label);
+  }
+
+  const HABIT_GROUPS = [
+    { id: 'cuidado', label: '💪 Cuidado' },
+    { id: 'gestion', label: '🔧 Gestión' },
+    { id: 'foco', label: '🎯 Foco' }
+  ];
 
   const PURITY_LABELS = {
     limpio: '🟢 Limpio',
@@ -129,11 +156,32 @@
     neg_baja: { label: '🌧️ Neg + Baja energía', items: ['apatia', 'agotamiento', 'tristeza'] }
   };
 
+  const EMOTION_ICONS = {
+    entusiasmo: '🤩',
+    alegria: '😊',
+    'interes-foco': '🧐',
+    calma: '😌',
+    alivio: '😮‍💨',
+    satisfaccion: '🙂',
+    ansiedad: '😰',
+    frustracion: '😤',
+    enfado: '😠',
+    apatia: '😶',
+    agotamiento: '🪫',
+    tristeza: '😔'
+  };
+
+  function getEmotionLabel(em) {
+    return `${EMOTION_ICONS[em] || '💭'} ${em}`;
+  }
+
   const DEFAULT_HABITS_CATALOG = [
     {
       id: 'ducha',
       nombre: 'Ducha',
       tipo: 'con_datos',
+      grupo: 'cuidado',
+      vinculable: false,
       estado_vida: 'activo',
       cadencia: 'diario',
       semanal_n: 0,
@@ -150,6 +198,8 @@
       id: 'comer_sin_movil',
       nombre: 'Comer sin móvil',
       tipo: 'restriccion',
+      grupo: 'foco',
+      vinculable: false,
       estado_vida: 'activo',
       cadencia: 'diario',
       semanal_n: 0,
@@ -162,6 +212,8 @@
       id: 'deporte',
       nombre: 'Deporte / Entreno',
       tipo: 'con_datos',
+      grupo: 'cuidado',
+      vinculable: true,
       estado_vida: 'sugerencia',
       cadencia: 'semanal_n',
       semanal_n: 3,
@@ -178,6 +230,8 @@
       id: 'meditacion',
       nombre: 'Meditación / Respiración',
       tipo: 'con_datos',
+      grupo: 'cuidado',
+      vinculable: true,
       estado_vida: 'sugerencia',
       cadencia: 'diario',
       semanal_n: 0,
@@ -192,6 +246,8 @@
       id: 'fregar_platos',
       nombre: 'Fregar platos',
       tipo: 'accion',
+      grupo: 'gestion',
+      vinculable: true,
       estado_vida: 'sugerencia',
       cadencia: 'diario',
       semanal_n: 0,
@@ -204,6 +260,8 @@
       id: 'tender_ropa',
       nombre: 'Tender ropa',
       tipo: 'accion',
+      grupo: 'gestion',
+      vinculable: true,
       estado_vida: 'sugerencia',
       cadencia: 'semanal_n',
       semanal_n: 2,
@@ -216,6 +274,8 @@
       id: 'recoger_cocina',
       nombre: 'Recoger cocina / orden',
       tipo: 'accion',
+      grupo: 'gestion',
+      vinculable: true,
       estado_vida: 'sugerencia',
       cadencia: 'diario',
       semanal_n: 0,
@@ -228,6 +288,8 @@
       id: 'ponerme_al_dia',
       nombre: 'Ponerme al día',
       tipo: 'accion',
+      grupo: 'gestion',
+      vinculable: true,
       estado_vida: 'sugerencia',
       cadencia: 'laborables',
       semanal_n: 0,
@@ -240,6 +302,8 @@
       id: 'diario_reflexion',
       nombre: 'Diario / Reflexión',
       tipo: 'accion',
+      grupo: 'foco',
+      vinculable: true,
       estado_vida: 'sugerencia',
       cadencia: 'diario',
       semanal_n: 0,
@@ -252,6 +316,8 @@
       id: 'lectura_estudio',
       nombre: 'Lectura / Estudio técnico',
       tipo: 'con_datos',
+      grupo: 'foco',
+      vinculable: true,
       estado_vida: 'sugerencia',
       cadencia: 'diario',
       semanal_n: 0,
@@ -266,6 +332,8 @@
       id: 'sin_pantallas_cama',
       nombre: 'Sin pantallas en la cama',
       tipo: 'restriccion',
+      grupo: 'cuidado',
+      vinculable: false,
       estado_vida: 'sugerencia',
       cadencia: 'diario',
       semanal_n: 0,
@@ -278,6 +346,8 @@
       id: 'arranque_limpio_1705',
       nombre: 'Arranque limpio 17:05',
       tipo: 'restriccion',
+      grupo: 'foco',
+      vinculable: false,
       estado_vida: 'sugerencia',
       cadencia: 'laborables',
       semanal_n: 0,
@@ -290,6 +360,8 @@
       id: 'luz_matutina',
       nombre: 'Luz matutina',
       tipo: 'con_datos',
+      grupo: 'cuidado',
+      vinculable: true,
       estado_vida: 'sugerencia',
       cadencia: 'diario',
       semanal_n: 0,
@@ -304,6 +376,8 @@
       id: 'alimentacion_kefir',
       nombre: 'Alimentación cuidada / kéfir',
       tipo: 'accion',
+      grupo: 'cuidado',
+      vinculable: false,
       estado_vida: 'sugerencia',
       cadencia: 'diario',
       semanal_n: 0,
@@ -316,6 +390,8 @@
       id: 'hora_objetivo_sueno',
       nombre: 'Acostarse antes de 00:00',
       tipo: 'restriccion',
+      grupo: 'cuidado',
+      vinculable: false,
       estado_vida: 'sugerencia',
       cadencia: 'laborables',
       semanal_n: 0,
@@ -325,6 +401,26 @@
       meta_schema: {}
     }
   ];
+
+  const DEFAULT_HABIT_MAP = Object.fromEntries(DEFAULT_HABITS_CATALOG.map((h) => [h.id, h]));
+
+  function getHabitGroup(h) {
+    if (!h) return 'cuidado';
+    const g = h.grupo || h.meta_schema?.grupo || DEFAULT_HABIT_MAP[h.id]?.grupo;
+    if (g === 'cuidado' || g === 'gestion' || g === 'foco') return g;
+    if (h.categoria_default === 'gestion') return 'gestion';
+    if (h.categoria_default === 'foco') return 'foco';
+    return 'cuidado';
+  }
+
+  function isHabitLinkable(h) {
+    if (!h || h.tipo === 'restriccion') return false;
+    if (h.vinculable === false) return false;
+    const def = DEFAULT_HABIT_MAP[h.id];
+    if (def && def.vinculable === false) return false;
+    if (['ducha', 'comer_sin_movil', 'alimentacion_kefir'].includes(h.id)) return false;
+    return true;
+  }
 
   // Eje visual base de tramos de tarde: 14:00 (840) a 04:00 siguiente (1680)
   const TRAMO_MIN = 14 * 60;
@@ -343,8 +439,12 @@
   let tasksCache = loadTasksCache();
   let customCatalog = loadCustomCatalog();
   let syncCfg = loadSyncCfg();
+  let appearance = loadAppearance();
   let suenoFull24h = false;
   let activeTechTab = 'json';
+  let activeCheckinPanel = null;
+  let expandAllCheckins = false;
+  let showAllCompatibleHabits = false;
   let exprDraft = { id: null, texto: '', bloque: inferBloque(new Date()), valencia: null, emociones: [] };
   let autoSyncTimer = null;
   let liveTimer = null;
@@ -703,6 +803,37 @@
     return { url: '', token: '' };
   }
 
+  function loadAppearance() {
+    try {
+      const raw = localStorage.getItem(APPEARANCE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          fontSize: VALID_FONT_SIZES.includes(String(parsed.fontSize)) ? String(parsed.fontSize) : '17.5',
+          fontFamily: FONT_FAMILIES[parsed.fontFamily] ? parsed.fontFamily : 'system'
+        };
+      }
+    } catch {}
+    return { fontSize: '17.5', fontFamily: 'system' };
+  }
+
+  function saveAppearance() {
+    localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance));
+  }
+
+  function applyAppearance() {
+    const size = VALID_FONT_SIZES.includes(String(appearance.fontSize)) ? String(appearance.fontSize) : '17.5';
+    const famKey = FONT_FAMILIES[appearance.fontFamily] ? appearance.fontFamily : 'system';
+    document.documentElement.style.setProperty('--base-font-size', `${size}px`);
+    document.documentElement.style.setProperty('--app-font', FONT_FAMILIES[famKey]);
+    document.querySelectorAll('#appearanceSizeGrid button').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.fontSize === size);
+    });
+    document.querySelectorAll('#appearanceFontGrid button').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.fontFamily === famKey);
+    });
+  }
+
   function getSyncQueue() {
     try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; }
   }
@@ -904,14 +1035,18 @@
       if (val === null || val === undefined || Number.isNaN(Number(val))) {
         valEl.textContent = '—';
         valEl.classList.add('is-null');
+        valEl.style.color = '';
         range.classList.add('is-null');
+        range.classList.toggle('slider-red', opts.color === 'var(--red)');
         range.value = opts.bipolar ? 0 : opts.min;
         fillEl.style.opacity = '0';
       } else {
         const num = Number(val);
         valEl.textContent = (opts.bipolar && num > 0 ? '+' : '') + num.toFixed(2);
         valEl.classList.remove('is-null');
+        valEl.style.color = opts.color || '';
         range.classList.remove('is-null');
+        range.classList.toggle('slider-red', opts.color === 'var(--red)');
         range.value = num;
         fillEl.style.opacity = '1';
         const pct = ((num - opts.min) / (opts.max - opts.min)) * 100;
@@ -953,34 +1088,34 @@
   const sliders = {};
   function initSliders() {
     sliders.labBalance = mountFloatSlider('slider-lab-balance', {
-      label: 'Balance emocional de jornada',
+      label: '⚖️ Balance emocional de jornada',
       min: -10, max: 10, bipolar: true,
       leftLabel: '-10 · Muy negativo', midLabel: '0 · Neutro', rightLabel: '+10 · Muy positivo',
       onChange: (v) => { state.laboral.balance = v; saveDayLocal(); }
     });
     sliders.labDesgaste = mountFloatSlider('slider-lab-desgaste', {
-      label: 'Desgaste físico / mental',
-      min: 0, max: 10, bipolar: false, color: 'var(--amber)',
+      label: '🔻 Desgaste físico / mental',
+      min: 0, max: 10, bipolar: false, color: 'var(--red)',
       leftLabel: '0 · Ligero', rightLabel: '10 · Agotador',
       onChange: (v) => { state.laboral.desgaste = v; saveDayLocal(); }
     });
     sliders.hogar = mountFloatSlider('slider-hogar', {
-      label: 'Recepción del hogar (Sobremesa)',
+      label: '❤️ Recepción del hogar',
       min: -10, max: 10, bipolar: true,
       leftLabel: '-10 · Sobrecargada', midLabel: '0 · Neutra/ausente', rightLabel: '+10 · Cálida',
       onChange: (v) => { state.sobremesa_tarde.recepcion_hogar = v; saveDayLocal(); }
     });
     sliders.trabajoMovil = mountFloatSlider('slider-trabajo-movil', {
-      label: 'Trabajo móvil global (agentes IA)',
+      label: '📱 Trabajo móvil global (agentes IA)',
       badge: 'Respaldo',
       min: 0, max: 10, bipolar: false, color: 'var(--purple)',
       leftLabel: '0 · Nada', midLabel: 'Sensación fuera de bloques', rightLabel: '10 · Muy presente',
       onChange: (v) => { state.sobremesa_tarde.trabajo_movil = v; saveDayLocal(); }
     });
     sliders.exprValencia = mountFloatSlider('slider-expr-valencia', {
-      label: 'Valencia (opcional)',
+      label: '⚖️ Valencia emocional (opcional)',
       min: -10, max: 10, bipolar: true,
-      leftLabel: '-10', midLabel: '0', rightLabel: '+10',
+      leftLabel: '😞 -10', midLabel: '😐 0', rightLabel: '😊 +10',
       onChange: (v) => { exprDraft.valencia = v; }
     });
   }
@@ -1016,12 +1151,12 @@
       document.getElementById('exprTexto').value = editExpr.texto;
       document.getElementById('exprBloque').value = editExpr.bloque;
       sliders.exprValencia.set(editExpr.valencia);
-      document.getElementById('btnSaveExpr').textContent = 'Guardar cambios';
+      document.getElementById('btnSaveExpr').textContent = '💾 Guardar cambios';
       document.getElementById('btnCancelExprEdit').classList.remove('hidden');
-      document.getElementById('noteModalTitle').textContent = 'Editar nota';
+      document.getElementById('noteModalTitle').textContent = '✏️ Editar nota';
     } else {
       resetExprDraft();
-      document.getElementById('noteModalTitle').textContent = 'Expresión Libre';
+      document.getElementById('noteModalTitle').textContent = '✍️ Expresión Libre';
     }
     renderEmotionGrid();
     document.getElementById('noteSheetModal').classList.remove('hidden');
@@ -1048,9 +1183,11 @@
       b.classList.toggle('active', b.dataset.cfgTab === subTab);
     });
     document.getElementById('cfgPaneHabitos').classList.toggle('hidden', subTab !== 'habitos');
+    document.getElementById('cfgPaneApariencia').classList.toggle('hidden', subTab !== 'apariencia');
     document.getElementById('cfgPaneDrive').classList.toggle('hidden', subTab !== 'drive');
     document.getElementById('cfgPaneTecnico').classList.toggle('hidden', subTab !== 'tecnico');
     if (subTab === 'habitos') renderHabitsConfig();
+    if (subTab === 'apariencia') applyAppearance();
     if (subTab === 'tecnico') renderTechPanel();
     if (subTab === 'drive') updateCfgStatusText();
   }
@@ -1073,8 +1210,8 @@
       btn.className = 'context-card';
       btn.innerHTML = `
         <div>
-          <div class="context-kicker">Siguiente hito</div>
-          <div class="context-title">Cierre Laboral</div>
+          <div class="context-kicker">⚡ Siguiente hito</div>
+          <div class="context-title">💼 Cierre Laboral</div>
           <div class="context-sub">Balance, desgaste y corte emocional (08:00–16:00)</div>
         </div>
         <span class="pill accent">Abrir →</span>
@@ -1091,13 +1228,31 @@
       btn.className = 'context-card night';
       btn.innerHTML = `
         <div>
-          <div class="context-kicker">Cierre de jornada</div>
-          <div class="context-title">Auditoría y hora de sueño</div>
+          <div class="context-kicker">🌙 Cierre de jornada</div>
+          <div class="context-title">🛏️ Auditoría y hora de sueño</div>
           <div class="context-sub">Revisa el resumen del día y registra tu hora de acostarse</div>
         </div>
         <span class="pill blue">Cerrar →</span>
       `;
       btn.addEventListener('click', () => switchTab('ficha', 'accCierre'));
+      slot.appendChild(btn);
+      return;
+    }
+
+    if (bloque === 'noche' && suenoDone && isLab && !labDone) {
+      slot.classList.remove('hidden');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'context-card';
+      btn.innerHTML = `
+        <div>
+          <div class="context-kicker">⚠️ Pendiente de hoy</div>
+          <div class="context-title">💼 Cierre Laboral pendiente</div>
+          <div class="context-sub">Sueño registrado · falta cerrar balance y desgaste laboral</div>
+        </div>
+        <span class="pill accent">Abrir →</span>
+      `;
+      btn.addEventListener('click', () => switchTab('ficha', 'accLaboral'));
       slot.appendChild(btn);
       return;
     }
@@ -1110,7 +1265,7 @@
       const facN = state.laboral.factores.length;
       btn.innerHTML = `
         <div>
-          <span class="context-kicker">✓ Laboral cerrado</span>
+          <span class="context-kicker">✅ 💼 Laboral cerrado</span>
           <span class="context-sub mono" style="margin-left:8px;">Bal ${formatSigned(state.laboral.balance)} · Desg ${Number(state.laboral.desgaste).toFixed(2)}${facN ? ` · ${facN} fact.` : ''}</span>
         </div>
         <span class="subtext">Editar</span>
@@ -1296,7 +1451,7 @@
   }
 
   // ---------- Check-ins & Live Session Console ----------
-  function handleCheckinEvent(evName) {
+  function stampCheckinEvent(evName) {
     const now = new Date();
     const hhmm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
     state.checkins[evName] = hhmm;
@@ -1307,14 +1462,27 @@
       prev.estado = 'cumplido';
       prev.metadatos = Object.assign({}, prev.metadatos, { momento });
       state.registros_habito.ducha = prev;
-      showToast(`Ducha marcada (${hhmm} · ${momento === 'antes_comer' ? 'antes de comer ★' : 'tarde/noche'})`);
+      showToast(`🚿 Ducha marcada (${hhmm} · ${momento === 'antes_comer' ? 'antes de comer ★' : 'tarde/noche'})`);
     } else if (evName === 'comer') {
-      showToast(`Comida marcada (${hhmm})`);
+      showToast(`🍽️ Comida marcada (${hhmm})`);
     } else {
-      showToast(`Llegada marcada (${hhmm})`);
+      showToast(`🏠 Llegada marcada (${hhmm})`);
     }
-    saveDayLocal();
-    renderAll();
+  }
+
+  function handleCheckinEvent(evName) {
+    if (!state.checkins[evName]) {
+      stampCheckinEvent(evName);
+      activeCheckinPanel = evName;
+      saveDayLocal();
+      renderAll();
+      return;
+    }
+
+    if (!expandAllCheckins) {
+      activeCheckinPanel = activeCheckinPanel === evName ? null : evName;
+    }
+    renderCheckins();
   }
 
   function stopActiveMode(createBlock = true) {
@@ -1344,6 +1512,7 @@
       });
     }
     state.checkins.active_mode = null;
+    showAllCompatibleHabits = false;
     document.getElementById('activeLinkPicker').classList.add('hidden');
   }
 
@@ -1445,13 +1614,30 @@
     const active = state.checkins.active_mode;
     if (!active) return;
 
-    const tasks = tasksCache.filter((t) => t.estado === 'hoy' || t.estado === 'semana' || t.estado === 'inbox');
-    const habits = habitsCfg.filter((h) => h.estado_vida === 'activo');
+    const modeCat = active.categoria;
+    const tasks = tasksCache
+      .filter((t) => t.estado === 'hoy' || t.estado === 'semana' || t.estado === 'inbox')
+      .sort((a, b) => {
+        const aMatch = !a.modo_sugerido || a.modo_sugerido === modeCat ? 0 : 1;
+        const bMatch = !b.modo_sugerido || b.modo_sugerido === modeCat ? 0 : 1;
+        if (aMatch !== bMatch) return aMatch - bMatch;
+        return String(a.id).localeCompare(String(b.id));
+      });
+
+    const linkableActiveHabits = habitsCfg.filter((h) => h.estado_vida === 'activo' && isHabitLinkable(h));
+    const matchesMode = (h) => {
+      const cat = h.categoria_default || getHabitGroup(h);
+      return cat === modeCat;
+    };
+    const matchingHabits = linkableActiveHabits.filter(matchesMode);
+    const otherHabits = linkableActiveHabits.filter((h) => !matchesMode(h));
+    const habitsToShow = showAllCompatibleHabits ? linkableActiveHabits : matchingHabits;
+
     picker.innerHTML = '';
 
     const taskTitle = document.createElement('div');
     taskTitle.className = 'tag-family-title';
-    taskTitle.textContent = 'Tareas';
+    taskTitle.textContent = '📌 Tareas';
     picker.appendChild(taskTitle);
 
     const tList = document.createElement('div');
@@ -1472,21 +1658,41 @@
     }
     picker.appendChild(tList);
 
+    const habHead = document.createElement('div');
+    habHead.className = 'field-head';
+    habHead.style.marginTop = '8px';
     const habTitle = document.createElement('div');
     habTitle.className = 'tag-family-title';
-    habTitle.textContent = 'Hábitos activos';
-    picker.appendChild(habTitle);
+    habTitle.style.margin = '0';
+    habTitle.textContent = `🌱 Hábitos compatibles (${CAT_LABELS[modeCat] || modeCat})`;
+    habHead.appendChild(habTitle);
+    if (otherHabits.length > 0) {
+      const toggleOther = document.createElement('button');
+      toggleOther.type = 'button';
+      toggleOther.className = 'btn-xs btn-ghost';
+      toggleOther.textContent = showAllCompatibleHabits ? 'Solo este modo' : `Ver otros (+${otherHabits.length})`;
+      toggleOther.addEventListener('click', () => {
+        showAllCompatibleHabits = !showAllCompatibleHabits;
+        renderActiveLinkPicker();
+      });
+      habHead.appendChild(toggleOther);
+    }
+    picker.appendChild(habHead);
 
     const hList = document.createElement('div');
     hList.className = 'chip-list';
-    habits.forEach((h) => {
-      const isSel = active.vinculos.some((v) => v.tipo === 'habito' && v.ref_id === h.id);
-      const chip = document.createElement('span');
-      chip.className = 'chip' + (isSel ? ' selected' : '');
-      chip.textContent = h.nombre;
-      chip.addEventListener('click', () => toggleActiveLink('habito', h.id));
-      hList.appendChild(chip);
-    });
+    if (!habitsToShow.length) {
+      hList.innerHTML = '<span class="subtext">Ningún hábito activo vinculable en este modo</span>';
+    } else {
+      habitsToShow.forEach((h) => {
+        const isSel = active.vinculos.some((v) => v.tipo === 'habito' && v.ref_id === h.id);
+        const chip = document.createElement('span');
+        chip.className = 'chip' + (isSel ? ' selected' : '');
+        chip.textContent = `${getHabitIcon(h)} ${h.nombre}`;
+        chip.addEventListener('click', () => toggleActiveLink('habito', h.id));
+        hList.appendChild(chip);
+      });
+    }
     picker.appendChild(hList);
   }
 
@@ -1501,35 +1707,164 @@
     renderActiveLinkPicker();
   }
 
+  function buildAdaptivePanel(evName) {
+    const panel = document.createElement('div');
+    const hhmm = state.checkins[evName] || '--:--';
+    const metaMap = {
+      llegada: { icon: '🏠', title: 'Llegada', cls: 'strip-llegada' },
+      comer: { icon: '🍽️', title: 'Comer', cls: 'strip-comer' },
+      ducha: { icon: '🚿', title: 'Ducha', cls: 'strip-cold' }
+    };
+    const meta = metaMap[evName];
+    panel.className = `adaptive-panel ${meta.cls}`;
+
+    const head = document.createElement('div');
+    head.className = 'adaptive-panel-head';
+    head.innerHTML = `<span class="micro-label" style="color:var(--text);font-weight:700;">${meta.icon} ${meta.title} · <span class="mono">${escapeHtml(hhmm)}</span></span>`;
+
+    const actions = document.createElement('div');
+    actions.className = 'day-nav-group';
+    const refreshBtn = document.createElement('button');
+    refreshBtn.type = 'button';
+    refreshBtn.className = 'btn-xs btn-ghost';
+    refreshBtn.title = 'Actualizar a la hora actual';
+    refreshBtn.textContent = '↻ Ahora';
+    refreshBtn.addEventListener('click', () => {
+      stampCheckinEvent(evName);
+      saveDayLocal();
+      renderAll();
+    });
+    actions.appendChild(refreshBtn);
+
+    if (!expandAllCheckins) {
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'btn-xs btn-ghost';
+      closeBtn.title = 'Ocultar panel';
+      closeBtn.textContent = '✕';
+      closeBtn.addEventListener('click', () => {
+        activeCheckinPanel = null;
+        renderCheckins();
+      });
+      actions.appendChild(closeBtn);
+    }
+    head.appendChild(actions);
+    panel.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'adaptive-panel-body';
+
+    if (evName === 'llegada') {
+      const rec = state.sobremesa_tarde.recepcion_hogar;
+      const valTxt = rec !== null && rec !== undefined ? formatSigned(rec) : 'Sin valorar';
+      body.innerHTML = `<span class="micro-label">❤️ Recepción del hogar: <strong class="mono" style="color:var(--text);">${escapeHtml(valTxt)}</strong></span>`;
+      const goBtn = document.createElement('button');
+      goBtn.type = 'button';
+      goBtn.className = 'btn-xs btn-primary';
+      goBtn.textContent = '❤️ Valorar en Ficha →';
+      goBtn.addEventListener('click', () => switchTab('ficha', 'accHogarHabitos'));
+      body.appendChild(goBtn);
+    } else if (evName === 'comer') {
+      const csmHabitActive = habitsCfg.some((h) => h.id === 'comer_sin_movil' && h.estado_vida === 'activo');
+      if (!csmHabitActive) {
+        body.innerHTML = '<span class="subtext">El hábito 📵 Comer sin móvil está pausado (actívalo en ⚙️ → 🌱 Hábitos).</span>';
+      } else {
+        const csmReg = state.registros_habito.comer_sin_movil;
+        body.innerHTML = '<span class="micro-label">📵 ¿Comer sin móvil?</span>';
+        const grp = document.createElement('div');
+        grp.className = 'day-nav-group';
+        [
+          { st: 'cumplido', lbl: '✅ Sí' },
+          { st: 'fallado', lbl: '❌ No' },
+          { st: 'na', lbl: '➖ N/A' }
+        ].forEach(({ st, lbl }) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn-xs' + (csmReg?.estado === st ? ' active' : '');
+          b.textContent = lbl;
+          b.addEventListener('click', () => {
+            const cur = state.registros_habito.comer_sin_movil || { habito_id: 'comer_sin_movil', estado: null, metadatos: {}, bloque_id: null };
+            cur.estado = cur.estado === st ? null : st;
+            state.registros_habito.comer_sin_movil = cur;
+            saveDayLocal();
+            renderAll();
+          });
+          grp.appendChild(b);
+        });
+        body.appendChild(grp);
+      }
+    } else if (evName === 'ducha') {
+      const dReg = state.registros_habito.ducha;
+      const curPct = dReg?.metadatos?.fria_pct;
+      const isAntes = dReg?.metadatos?.momento === 'antes_comer';
+      body.innerHTML = `<span class="micro-label">❄️ Ducha fría <span class="pill ${isAntes ? 'ok' : ''}">${isAntes ? 'Antes de comer ★' : 'Tarde-noche'}</span></span>`;
+      const grp = document.createElement('div');
+      grp.className = 'day-nav-group';
+      grp.style.flexWrap = 'wrap';
+      [0, 25, 50, 75, 100].forEach((pct) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn-xs' + (curPct !== undefined && curPct !== null && Number(curPct) === pct ? ' active' : '');
+        b.textContent = `${pct}%`;
+        b.addEventListener('click', () => {
+          const cur = state.registros_habito.ducha || {
+            habito_id: 'ducha',
+            estado: 'cumplido',
+            metadatos: { momento: state.checkins.comer ? 'tarde_noche' : 'antes_comer' },
+            bloque_id: null
+          };
+          cur.estado = 'cumplido';
+          cur.metadatos = Object.assign({}, cur.metadatos, { fria_pct: pct });
+          state.registros_habito.ducha = cur;
+          saveDayLocal();
+          renderAll();
+          showToast(`❄️ Ducha fría: ${pct}%`);
+        });
+        grp.appendChild(b);
+      });
+      body.appendChild(grp);
+    }
+
+    panel.appendChild(body);
+    return panel;
+  }
+
+  function renderAdaptiveCheckinArea() {
+    const area = document.getElementById('adaptiveCheckinArea');
+    if (!area) return;
+
+    const btnExp = document.getElementById('btnToggleExpandStrips');
+    if (btnExp) {
+      btnExp.classList.toggle('active', expandAllCheckins);
+      btnExp.title = expandAllCheckins ? 'Vista expandida (toca para panel único adaptativo)' : 'Panel único adaptativo (toca para expandir todos)';
+    }
+
+    const toRender = expandAllCheckins
+      ? ['llegada', 'comer', 'ducha'].filter((k) => Boolean(state.checkins[k]))
+      : (activeCheckinPanel && state.checkins[activeCheckinPanel] ? [activeCheckinPanel] : []);
+
+    area.innerHTML = '';
+    if (!toRender.length) {
+      area.classList.add('hidden');
+      return;
+    }
+    area.classList.remove('hidden');
+    toRender.forEach((evName) => area.appendChild(buildAdaptivePanel(evName)));
+  }
+
   function renderCheckins() {
     document.getElementById('ckLlegadaTime').textContent = state.checkins.llegada || '--:--';
     document.getElementById('ckComerTime').textContent = state.checkins.comer || '--:--';
     document.getElementById('ckDuchaTime').textContent = state.checkins.ducha || '--:--';
 
     document.querySelectorAll('[data-event]').forEach((btn) => {
-      btn.classList.toggle('done-hit', Boolean(state.checkins[btn.dataset.event]));
+      const ev = btn.dataset.event;
+      const marked = Boolean(state.checkins[ev]);
+      btn.classList.toggle('done-hit', marked);
+      btn.classList.toggle('panel-open', marked && (expandAllCheckins || activeCheckinPanel === ev));
     });
 
-    // Micro-strips
-    const comerStrip = document.getElementById('comerMicroStrip');
-    const csmHabitActive = habitsCfg.some((h) => h.id === 'comer_sin_movil' && h.estado_vida === 'activo');
-    const csmReg = state.registros_habito.comer_sin_movil;
-    comerStrip.classList.toggle('hidden', !(state.checkins.comer && csmHabitActive));
-    comerStrip.querySelectorAll('[data-comer-movil]').forEach((b) => {
-      const st = b.dataset.comerMovil;
-      b.classList.toggle('active', csmReg?.estado === st);
-    });
-
-    const duchaStrip = document.getElementById('duchaMicroStrip');
-    const dReg = state.registros_habito.ducha;
-    duchaStrip.classList.toggle('hidden', !state.checkins.ducha);
-    const curPct = dReg?.metadatos?.fria_pct;
-    document.getElementById('duchaMicroLabel').textContent = dReg?.metadatos?.momento === 'antes_comer'
-      ? 'Ducha antes de comer ★ · % fría'
-      : 'Ducha · % fría';
-    duchaStrip.querySelectorAll('[data-ducha-pct]').forEach((b) => {
-      b.classList.toggle('active', curPct !== undefined && curPct !== null && Number(curPct) === Number(b.dataset.duchaPct));
-    });
+    renderAdaptiveCheckinArea();
 
     const active = state.checkins.active_mode;
     document.getElementById('liveDot').classList.toggle('hidden', !active);
@@ -1562,7 +1897,7 @@
       const isSel = (active.coactividades || []).includes(c.id);
       const chip = document.createElement('span');
       chip.className = 'chip' + (isSel ? ' selected' : '');
-      chip.textContent = c.label;
+      chip.innerHTML = getCoactChipHtml(c);
       chip.addEventListener('click', () => {
         const list = active.coactividades || [];
         if (list.includes(c.id)) active.coactividades = list.filter((x) => x !== c.id);
@@ -1887,42 +2222,53 @@
         wrap.innerHTML = '<span class="subtext">Vacío.</span>';
         return;
       }
-      list.forEach((h) => {
-        const row = document.createElement('div');
-        row.className = 'habit-cfg-row';
-        const info = `${h.tipo} · ${h.cadencia}${h.cadencia === 'semanal_n' ? `(${h.semanal_n})` : ''} · ${FRANJA_LABELS[h.franja] || h.franja}${h.micro_victoria ? ' · ⭐' : ''}`;
-        row.innerHTML = `
-          <span class="habit-icon">${escapeHtml(getHabitIcon(h))}</span>
-          <div style="min-width:0;flex:1;">
-            <div style="font-size:0.84rem;font-weight:600;">${escapeHtml(h.nombre)}</div>
-            <div class="subtext">${escapeHtml(info)}</div>
-          </div>
-          <div class="day-nav-group" data-btns></div>
-        `;
-        const btnWrap = row.querySelector('[data-btns]');
-        const editBtn = document.createElement('button');
-        editBtn.type = 'button';
-        editBtn.className = 'btn-xs btn-ghost';
-        editBtn.textContent = '✏️';
-        editBtn.title = 'Editar hábito';
-        editBtn.addEventListener('click', () => openHabitForm(h));
-        btnWrap.appendChild(editBtn);
 
-        targetButtons.forEach((tb) => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'btn-xs' + (tb.primary ? ' btn-primary' : '');
-          b.textContent = tb.label;
-          b.addEventListener('click', () => {
-            h.estado_vida = tb.to;
-            saveHabitsCfg(true);
-            renderHabitsConfig();
-            renderAll();
-            showToast(`${getHabitIcon(h)} "${h.nombre}" → ${tb.label}`);
+      HABIT_GROUPS.forEach((grp) => {
+        const items = list.filter((h) => getHabitGroup(h) === grp.id);
+        if (!items.length) return;
+
+        const hdr = document.createElement('div');
+        hdr.className = 'habit-group-hdr';
+        hdr.textContent = `${grp.label} (${items.length})`;
+        wrap.appendChild(hdr);
+
+        items.forEach((h) => {
+          const row = document.createElement('div');
+          row.className = 'habit-cfg-row';
+          const info = `${h.tipo} · ${h.cadencia}${h.cadencia === 'semanal_n' ? `(${h.semanal_n})` : ''} · ${FRANJA_LABELS[h.franja] || h.franja}${h.micro_victoria ? ' · ⭐' : ''}`;
+          row.innerHTML = `
+            <span class="habit-icon">${escapeHtml(getHabitIcon(h))}</span>
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:0.86rem;font-weight:600;">${escapeHtml(h.nombre)}</div>
+              <div class="subtext">${escapeHtml(info)}</div>
+            </div>
+            <div class="day-nav-group" data-btns></div>
+          `;
+          const btnWrap = row.querySelector('[data-btns]');
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn-xs btn-ghost';
+          editBtn.textContent = '✏️';
+          editBtn.title = 'Editar hábito';
+          editBtn.addEventListener('click', () => openHabitForm(h));
+          btnWrap.appendChild(editBtn);
+
+          targetButtons.forEach((tb) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn-xs' + (tb.primary ? ' btn-primary' : '');
+            b.textContent = tb.label;
+            b.addEventListener('click', () => {
+              h.estado_vida = tb.to;
+              saveHabitsCfg(true);
+              renderHabitsConfig();
+              renderAll();
+              showToast(`${getHabitIcon(h)} "${h.nombre}" → ${tb.label}`);
+            });
+            btnWrap.appendChild(b);
           });
-          btnWrap.appendChild(b);
+          wrap.appendChild(row);
         });
-        wrap.appendChild(row);
       });
     };
 
@@ -1942,6 +2288,7 @@
     document.getElementById('hfCadencia').value = habit ? habit.cadencia : 'diario';
     document.getElementById('hfSemanalN').value = habit && habit.semanal_n ? habit.semanal_n : 3;
     document.getElementById('hfFranja').value = habit ? habit.franja : 'todo_el_dia';
+    document.getElementById('hfGrupo').value = habit ? getHabitGroup(habit) : 'cuidado';
     document.getElementById('hfCategoria').value = habit ? (habit.categoria_default || '') : '';
     document.getElementById('hfMicroVictoria').checked = Boolean(habit?.micro_victoria);
 
@@ -1970,8 +2317,10 @@
 
     const existing = idVal ? habitsCfg.find((h) => h.id === idVal) : null;
     const tipo = document.getElementById('hfTipo').value;
+    const grupo = document.getElementById('hfGrupo').value || 'cuidado';
     const meta_schema = existing?.meta_schema?.momento ? { momento: [...existing.meta_schema.momento] } : {};
     meta_schema.icono = icono;
+    meta_schema.grupo = grupo;
     if (tipo === 'con_datos') {
       if (document.getElementById('hfMetaMin').checked) meta_schema.minutos = true;
       if (document.getElementById('hfMetaPct').checked) {
@@ -1990,6 +2339,8 @@
       icono,
       nombre,
       tipo,
+      grupo,
+      vinculable: existing ? (existing.vinculable !== undefined ? existing.vinculable : isHabitLinkable({ id: existing.id, tipo })) : (tipo !== 'restriccion'),
       estado_vida: document.getElementById('hfEstadoVida').value,
       cadencia: document.getElementById('hfCadencia').value,
       semanal_n: document.getElementById('hfCadencia').value === 'semanal_n' ? Number(document.getElementById('hfSemanalN').value || 3) : 0,
@@ -2182,41 +2533,80 @@
     showToast(`Bloque partido en ${minsToHHMM(mid)}`);
   }
 
+  function isoToLogicalMins(isoStr) {
+    if (!isoStr) return null;
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return null;
+    let m = d.getHours() * 60 + d.getMinutes();
+    if (m < 300) m += 1440;
+    return m;
+  }
+
   function renderTimelineBar() {
     const wrap = document.getElementById('timelineBarWrap');
     const blocks = state.bloques_tiempo;
-    let axisMin = TRAMO_MIN;
-    let axisMax = TRAMO_MAX;
-    blocks.forEach((b) => {
-      if (b.inicio_min < axisMin) axisMin = Math.max(SUENO_FULL_MIN, Math.floor(b.inicio_min / 60) * 60);
-      if (b.fin_min > axisMax) axisMax = Math.min(SUENO_FULL_MAX, Math.ceil(b.fin_min / 60) * 60);
-    });
-    const span = Math.max(60, axisMax - axisMin);
+    const axisMin = SUENO_FULL_MIN; // 05:00 (300)
+    const axisMax = SUENO_FULL_MAX; // 05:00+ (1740)
+    const span = axisMax - axisMin; // 1440 (24h)
+
+    let workBandHtml = '';
+    if (state.tipo_dia === 'laborable') {
+      const wStart = ((480 - axisMin) / span) * 100; // 08:00
+      const wWidth = ((960 - 480) / span) * 100;     // 16:00
+      workBandHtml = `<div class="timeline-work-band" style="left:${wStart}%;width:${wWidth}%;" title="Jornada laboral (08:00–16:00)"></div>`;
+    }
+
+    const tickMarks = [
+      { min: 360, lbl: '6' },
+      { min: 540, lbl: '9' },
+      { min: 720, lbl: '12' },
+      { min: 900, lbl: '15' },
+      { min: 1080, lbl: '18' },
+      { min: 1260, lbl: '21' },
+      { min: 1440, lbl: '24' }
+    ];
+    const tickLinesHtml = tickMarks
+      .map((t) => `<div class="timeline-tick-line" style="left:${((t.min - axisMin) / span) * 100}%;"></div>`)
+      .join('');
+    const tickLabelsHtml = tickMarks
+      .map((t) => `<span class="timeline-tick-lbl" style="left:${((t.min - axisMin) / span) * 100}%;">${t.lbl}</span>`)
+      .join('');
 
     let segsHtml = '';
     blocks.forEach((b) => {
       const startPct = ((b.inicio_min - axisMin) / span) * 100;
       const totalDur = Math.max(0, b.fin_min - b.inicio_min);
       if (b.calidad?.pureza === 'deriva_total') {
-        segsHtml += `<div class="timeline-seg seg-deriva" style="left:${startPct}%;width:${(totalDur / span) * 100}%;" title="${escapeHtml(CAT_LABELS[b.categoria])} (deriva total)"></div>`;
+        segsHtml += `<div class="timeline-seg seg-deriva" style="left:${startPct}%;width:${Math.max(0.6, (totalDur / span) * 100)}%;" title="${escapeHtml(CAT_LABELS[b.categoria])} (deriva total)"></div>`;
       } else if (b.categoria === 'descanso' && b.limite?.tope_min !== null && b.fin_min > b.limite.tope_min) {
         const cleanEnd = Math.max(b.inicio_min, b.limite.tope_min);
         const cleanDur = Math.max(0, cleanEnd - b.inicio_min);
         const overDur = Math.max(0, b.fin_min - cleanEnd);
         if (cleanDur > 0) {
-          segsHtml += `<div class="timeline-seg seg-descanso" style="left:${startPct}%;width:${(cleanDur / span) * 100}%;" title="Descanso limpio ${cleanDur}m"></div>`;
+          segsHtml += `<div class="timeline-seg seg-descanso" style="left:${startPct}%;width:${Math.max(0.6, (cleanDur / span) * 100)}%;" title="Descanso limpio ${cleanDur}m"></div>`;
         }
         const overStartPct = ((cleanEnd - axisMin) / span) * 100;
-        segsHtml += `<div class="timeline-seg seg-deriva" style="left:${overStartPct}%;width:${(overDur / span) * 100}%;" title="Exceso deriva ${overDur}m"></div>`;
+        segsHtml += `<div class="timeline-seg seg-deriva" style="left:${overStartPct}%;width:${Math.max(0.6, (overDur / span) * 100)}%;" title="Exceso deriva ${overDur}m"></div>`;
       } else {
         const cls = CAT_COLORS[b.categoria] || 'seg-gestion';
-        segsHtml += `<div class="timeline-seg ${cls}" style="left:${startPct}%;width:${(totalDur / span) * 100}%;" title="${escapeHtml(CAT_LABELS[b.categoria])} ${minsToHHMM(b.inicio_min)}–${minsToHHMM(b.fin_min)}"></div>`;
+        segsHtml += `<div class="timeline-seg ${cls}" style="left:${startPct}%;width:${Math.max(0.6, (totalDur / span) * 100)}%;" title="${escapeHtml(CAT_LABELS[b.categoria])} ${minsToHHMM(b.inicio_min)}–${minsToHHMM(b.fin_min)}"></div>`;
       }
     });
 
+    const exprPinsHtml = (state.expresiones || [])
+      .map((ex) => {
+        const exM = isoToLogicalMins(ex.timestamp_iso);
+        if (exM === null || exM < axisMin || exM > axisMax) return '';
+        const pct = ((exM - axisMin) / span) * 100;
+        const hhmm = minsToHHMM(exM);
+        const preview = (ex.texto || ex.emociones.join(', ') || 'Nota').slice(0, 36);
+        return `<div class="timeline-expr-pin" style="left:${pct}%;" title="✍️ ${hhmm} · ${escapeHtml(preview)}"></div>`;
+      })
+      .join('');
+
     wrap.innerHTML = `
-      <div class="timeline-bar">${segsHtml}</div>
-      <div class="slider-anchors"><span>${minsToHHMM(axisMin)}</span><span>Huecos oscuros = sin_dato</span><span>${minsToHHMM(axisMax)}</span></div>
+      <div class="timeline-bar">${workBandHtml}${tickLinesHtml}${segsHtml}${exprPinsHtml}</div>
+      <div class="timeline-ticks">${tickLabelsHtml}</div>
       <div class="timeline-legend">
         <span><span class="legend-dot seg-foco"></span>Foco</span>
         <span><span class="legend-dot seg-gestion"></span>Gestión</span>
@@ -2224,6 +2614,7 @@
         <span><span class="legend-dot seg-descanso"></span>Descanso</span>
         <span><span class="legend-dot seg-cuidado"></span>Cuidado</span>
         <span><span class="legend-dot seg-deriva"></span>Deriva</span>
+        <span><span class="legend-diamond"></span>Nota libre</span>
       </div>
     `;
   }
@@ -2260,11 +2651,20 @@
         .map((o) => `<option value="${o.value}" ${(tr.calidad?.intencion || '') === o.value ? 'selected' : ''}>${o.label}</option>`)
         .join('');
 
+      const matchingExprs = (state.expresiones || []).filter((ex) => {
+        const em = isoToLogicalMins(ex.timestamp_iso);
+        return em !== null && em >= tr.inicio_min && em <= tr.fin_min;
+      });
+      const exprPillsHtml = matchingExprs
+        .map((ex) => `<span class="expr-pin-pill" title="Expresión libre en este bloque">✍️ ${minsToHHMM(isoToLogicalMins(ex.timestamp_iso))}</span>`)
+        .join('');
+
       card.innerHTML = `
         <div class="tramo-head">
-          <div class="day-nav-group">
+          <div class="day-nav-group" style="flex-wrap:wrap;">
             <select class="tramo-cat-sel" data-cat>${catOpts}</select>
             ${tr.origen === 'habito' ? '<span class="pill ok">hábito</span>' : ''}
+            ${exprPillsHtml}
           </div>
           <div class="day-nav-group">
             <span class="tramo-time" data-tr-time>${minsToHHMM(tr.inicio_min)}–${minsToHHMM(tr.fin_min)} (${dur}m)</span>
@@ -2357,7 +2757,7 @@
         const isSel = (tr.coactividades || []).includes(c.id);
         const chip = document.createElement('span');
         chip.className = 'chip' + (isSel ? ' selected' : '');
-        chip.textContent = c.label;
+        chip.innerHTML = getCoactChipHtml(c);
         chip.addEventListener('click', () => {
           const list = tr.coactividades || [];
           tr.coactividades = list.includes(c.id) ? list.filter((x) => x !== c.id) : [...list, c.id];
@@ -2447,7 +2847,7 @@
         const isSel = exprDraft.emociones.includes(em);
         const chip = document.createElement('span');
         chip.className = 'chip' + (isSel ? ' selected' : '');
-        chip.textContent = em;
+        chip.textContent = getEmotionLabel(em);
         chip.addEventListener('click', () => {
           if (isSel) {
             exprDraft.emociones = exprDraft.emociones.filter((x) => x !== em);
@@ -2471,7 +2871,7 @@
     const wrap = document.getElementById('exprList');
     wrap.innerHTML = '';
     if (!state.expresiones.length) {
-      wrap.innerHTML = '<p class="subtext">Sin notas todavía hoy. Usa el botón central "+ Nota".</p>';
+      wrap.innerHTML = '<p class="subtext">Sin notas todavía hoy. Usa el botón central <strong>✍️ + Nota</strong>.</p>';
       return;
     }
 
@@ -2479,25 +2879,41 @@
       const div = document.createElement('div');
       div.className = 'expr-item';
       const hhmm = new Date(ex.timestamp_iso).toTimeString().slice(0, 5);
-      const valStr = ex.valencia !== null ? ` · val: ${formatSigned(ex.valencia)}` : '';
-      const emoStr = ex.emociones.length ? ` · [${ex.emociones.join(', ')}]` : '';
+      const bloqueLbl = BLOQUE_BADGES[ex.bloque] || ex.bloque;
+      const valHtml = ex.valencia !== null && ex.valencia !== undefined
+        ? `<span class="pill ${ex.valencia >= 0 ? 'accent' : 'err'}">⚖️ ${escapeHtml(formatSigned(ex.valencia))}</span>`
+        : '';
+      const emosHtml = (ex.emociones || []).length
+        ? `<div class="chip-list" style="margin:4px 0;">${ex.emociones.map((em) => `<span class="pill purple">${escapeHtml(getEmotionLabel(em))}</span>`).join('')}</div>`
+        : '';
 
       div.innerHTML = `
         <div class="expr-meta">
-          <span>${escapeHtml(hhmm)} · ${escapeHtml(ex.bloque)}${escapeHtml(valStr)}${escapeHtml(emoStr)}</span>
+          <div class="expr-head-meta">
+            <span class="mono">🕒 ${escapeHtml(hhmm)}</span>
+            <span class="pill">${escapeHtml(bloqueLbl)}</span>
+            ${valHtml}
+          </div>
           <div class="day-nav-group">
-            <button type="button" class="btn-xs btn-ghost" data-edit>Editar</button>
-            <button type="button" class="btn-xs btn-ghost" data-del>✕</button>
+            <button type="button" class="btn-xs btn-ghost" data-edit title="Editar nota">✏️</button>
+            <button type="button" class="btn-xs btn-ghost" data-del title="Eliminar nota">✕</button>
           </div>
         </div>
-        <div style="font-size:0.84rem;white-space:pre-wrap;"></div>
+        ${emosHtml}
+        <div class="expr-text-view"></div>
       `;
-      div.querySelector('div:last-child').textContent = ex.texto;
+      const txtEl = div.querySelector('.expr-text-view');
+      if (ex.texto) {
+        txtEl.textContent = ex.texto;
+      } else {
+        txtEl.classList.add('hidden');
+      }
       div.querySelector('[data-edit]').addEventListener('click', () => openNoteModal(ex));
       div.querySelector('[data-del]').addEventListener('click', () => {
         state.expresiones = state.expresiones.filter((x) => x.id !== ex.id);
         saveDayLocal();
         renderExpresiones();
+        renderBlocks();
       });
       wrap.appendChild(div);
     });
@@ -2508,7 +2924,7 @@
     document.getElementById('exprTexto').value = '';
     document.getElementById('exprBloque').value = exprDraft.bloque;
     sliders.exprValencia.set(null);
-    document.getElementById('btnSaveExpr').textContent = 'Guardar nota';
+    document.getElementById('btnSaveExpr').textContent = '💾 Guardar nota';
     document.getElementById('btnCancelExprEdit').classList.add('hidden');
   }
 
@@ -2980,6 +3396,7 @@
   function switchDay(newDia) {
     currentDiaLogico = newDia;
     suenoFull24h = false;
+    activeCheckinPanel = null;
     state = loadDay(currentDiaLogico);
     renderAll();
     if (syncCfg.url && syncCfg.token && navigator.onLine) {
@@ -2994,7 +3411,6 @@
     document.getElementById('navBtnVivo').addEventListener('click', () => switchTab('vivo'));
     document.getElementById('navBtnFicha').addEventListener('click', () => switchTab('ficha'));
     document.getElementById('navBtnNota').addEventListener('click', () => openNoteModal(null));
-    document.getElementById('btnAddNoteFicha').addEventListener('click', () => openNoteModal(null));
 
     // Header controls
     document.getElementById('btnPrevDay').addEventListener('click', () => switchDay(shiftDiaLogico(currentDiaLogico, -1)));
@@ -3019,9 +3435,32 @@
       renderAll();
     });
 
-    // Guide toggle
+    // Guide & adaptive check-in strips toggle
     document.getElementById('btnToggleGuide').addEventListener('click', () => {
       document.getElementById('modesGuide').classList.toggle('hidden');
+    });
+    document.getElementById('btnToggleExpandStrips').addEventListener('click', () => {
+      expandAllCheckins = !expandAllCheckins;
+      if (!expandAllCheckins && !activeCheckinPanel) {
+        activeCheckinPanel = ['ducha', 'comer', 'llegada'].find((k) => Boolean(state.checkins[k])) || null;
+      }
+      renderCheckins();
+    });
+
+    // Appearance controls
+    document.querySelectorAll('#appearanceSizeGrid button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        appearance.fontSize = btn.dataset.fontSize;
+        saveAppearance();
+        applyAppearance();
+      });
+    });
+    document.querySelectorAll('#appearanceFontGrid button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        appearance.fontFamily = btn.dataset.fontFamily;
+        saveAppearance();
+        applyAppearance();
+      });
     });
 
     // Quick Inbox form
@@ -3038,31 +3477,9 @@
     });
     document.getElementById('quickInboxForm').addEventListener('submit', handleQuickInboxSubmit);
 
-    // Check-ins & micro-strips
+    // Check-ins
     document.querySelectorAll('[data-event]').forEach((btn) => {
       btn.addEventListener('click', () => handleCheckinEvent(btn.dataset.event));
-    });
-    document.querySelectorAll('[data-comer-movil]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const st = btn.dataset.comerMovil;
-        const cur = state.registros_habito.comer_sin_movil || { habito_id: 'comer_sin_movil', estado: null, metadatos: {}, bloque_id: null };
-        cur.estado = cur.estado === st ? null : st;
-        state.registros_habito.comer_sin_movil = cur;
-        saveDayLocal();
-        renderAll();
-      });
-    });
-    document.querySelectorAll('[data-ducha-pct]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const pct = Number(btn.dataset.duchaPct);
-        const cur = state.registros_habito.ducha || { habito_id: 'ducha', estado: 'cumplido', metadatos: { momento: state.checkins.comer ? 'tarde_noche' : 'antes_comer' }, bloque_id: null };
-        cur.estado = 'cumplido';
-        cur.metadatos = Object.assign({}, cur.metadatos, { fria_pct: pct });
-        state.registros_habito.ducha = cur;
-        saveDayLocal();
-        renderAll();
-        showToast(`Ducha fría: ${pct}%`);
-      });
     });
 
     // Modes & active session controls
@@ -3112,7 +3529,9 @@
     });
     document.querySelectorAll('[data-clear-ck]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.checkins[btn.dataset.clearCk] = null;
+        const key = btn.dataset.clearCk;
+        state.checkins[key] = null;
+        if (activeCheckinPanel === key) activeCheckinPanel = null;
         saveDayLocal();
         renderAll();
       });
@@ -3199,6 +3618,7 @@
       saveDayLocal();
       resetExprDraft();
       renderExpresiones();
+      renderBlocks();
       closeNoteModal();
     });
     document.getElementById('btnCancelExprEdit').addEventListener('click', () => {
@@ -3288,6 +3708,7 @@
     });
     document.getElementById('btnResetDay').addEventListener('click', () => {
       if (!confirm(`¿Reiniciar la ficha del día ${state.dia_logico}?`)) return;
+      activeCheckinPanel = null;
       state = createEmptyDay(state.dia_logico);
       saveDayLocal();
       renderAll();
@@ -3301,6 +3722,7 @@
   }
 
   // ---------- Boot ----------
+  applyAppearance();
   initSliders();
   bindEvents();
   resetExprDraft();
