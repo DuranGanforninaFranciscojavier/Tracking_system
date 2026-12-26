@@ -1,11 +1,14 @@
 /**
- * js/main.js — Router hash mínimo y arranque PWA (TS-01)
+ * js/main.js — Router hash, arranque de apariencia/cabecera y registro PWA
  */
 import * as buenosDiasView from './views/buenos-dias.js';
 import * as timelineView from './views/timeline.js';
 import * as emocionalView from './views/emocional.js';
 import * as fichaView from './views/ficha.js';
 import * as ajustesView from './views/ajustes.js';
+import { getAppearance } from './store.js';
+import { applyAppearanceToDom } from './ui/dom.js';
+import { initHeaderBar } from './ui/header-bar.js';
 
 const VIEWS = Object.freeze({
   'buenos-dias': buenosDiasView,
@@ -16,6 +19,7 @@ const VIEWS = Object.freeze({
 });
 
 const DEFAULT_VIEW = 'buenos-dias';
+let currentViewId = DEFAULT_VIEW;
 
 function resolveViewId(rawHash) {
   const cleaned = String(rawHash || '').replace(/^#\/?/, '').trim();
@@ -23,15 +27,11 @@ function resolveViewId(rawHash) {
 }
 
 function updateNavigationUI(activeId) {
-  const buttons = document.querySelectorAll('.nav-tab[data-view]');
-  buttons.forEach((btn) => {
+  document.querySelectorAll('.nav-tab[data-view]').forEach((btn) => {
     const isActive = btn.dataset.view === activeId;
     btn.classList.toggle('is-active', isActive);
-    if (isActive) {
-      btn.setAttribute('aria-current', 'page');
-    } else {
-      btn.removeAttribute('aria-current');
-    }
+    if (isActive) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
 }
 
@@ -48,6 +48,7 @@ function registerServiceWorker() {
  */
 export function navigateTo(viewId) {
   const nextId = resolveViewId(viewId);
+  currentViewId = nextId;
   const viewModule = VIEWS[nextId];
   const root = document.getElementById('view-root');
   const subtitle = document.getElementById('view-subtitle');
@@ -64,9 +65,15 @@ export function navigateTo(viewId) {
 }
 
 /**
- * Inicializa listeners de pestañas, hash y capa PWA.
+ * Inicializa apariencia, cabecera global, router hash y Service Worker.
  */
 export function initApp() {
+  applyAppearanceToDom(getAppearance());
+  initHeaderBar({
+    onDateChange: () => navigateTo(currentViewId),
+    onNavigate: navigateTo
+  });
+
   document.querySelectorAll('.nav-tab[data-view]').forEach((btn) => {
     btn.addEventListener('click', () => navigateTo(btn.dataset.view));
   });

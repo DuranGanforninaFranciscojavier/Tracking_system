@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/layout.css">
   <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/controls.css">
+  <link rel="stylesheet" href="./css/views.css">
 </head>
 <body>
   <div class="app-shell">
@@ -22,14 +24,16 @@
           <p id="view-subtitle" class="app-subtitle">Cargando vista…</p>
         </div>
       </div>
-      <span class="badge">v3.0 · TS-01</span>
+      <span id="header-version-badge" class="badge">v3.0</span>
     </header>
+
+    <div id="app-daybar" class="daybar" aria-label="Fecha y estado de sincronización"></div>
 
     <main id="view-root" class="app-main" aria-live="polite"></main>
 
     <nav class="bottom-nav" aria-label="Navegación principal">
       <button type="button" class="nav-tab" data-view="buenos-dias">
-        <span class="nav-icon" aria-hidden="true">☀</span>
+        <span class="nav-icon" aria-hidden="true">☀<span id="live-session-dot" class="nav-live-dot" hidden></span></span>
         <span class="nav-label">Buenos días</span>
       </button>
       <button type="button" class="nav-tab" data-view="timeline">
@@ -50,6 +54,8 @@
       </button>
     </nav>
   </div>
+
+  <div id="app-toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script type="module" src="./js/main.js"></script>
 </body>

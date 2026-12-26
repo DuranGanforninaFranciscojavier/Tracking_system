@@ -1,0 +1,217 @@
+/* Estilos específicos — Buenos días (TS-04) y Timeline (TS-05) */
+.sleep-summary {
+  padding: 0.42rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.checkin-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.checkin-btn {
+  appearance: none;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+  padding: 0.45rem 0.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.16rem;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.checkin-btn.is-done {
+  border-color: var(--status-ok);
+  background-color: var(--status-ok-soft);
+}
+
+.checkin-btn.is-open {
+  border-color: var(--accent);
+}
+
+.ck-label { font-size: 0.68rem; font-weight: 600; white-space: nowrap; }
+.ck-time { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-secondary); }
+
+.adaptive-panel {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-base);
+  border: 1px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mode-launcher-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.mode-btn {
+  appearance: none;
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--mode-color, var(--accent));
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  padding: 0.48rem 0.45rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.12rem;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.mode-btn-title { font-size: 0.76rem; font-weight: 700; }
+.mode-btn-sub { font-size: 0.64rem; color: var(--text-secondary); }
+
+.active-session-box {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--mode-color, var(--accent));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tope-bar {
+  padding: 0.48rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.tope-bar.is-overdue {
+  background-color: var(--status-danger-soft);
+  border-color: var(--status-danger);
+  color: var(--status-danger);
+}
+
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.task-item,
+.habit-item {
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.task-top,
+.habit-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.task-title,
+.habit-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex-wrap: wrap;
+}
+
+.habit-meta-box {
+  padding-top: 0.3rem;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+/* Vista Timeline (TS-05) */
+.axis-summary-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.blocks-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.block-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--mode-color, var(--accent));
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.layer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid rgba(47, 51, 62, 0.55);
+}
+
+.block-synthesis-drawer {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-base);
+  border: 1px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.global-coact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.global-coact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.38rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+}
+
+.global-coact-input {
+  width: 4.3rem;
+  padding: 0.22rem 0.38rem;
+  text-align: right;
+  font-family: var(--font-mono);
+}
