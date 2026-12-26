@@ -1,38 +1,71 @@
-# Pulso · Registro Personal (PWA v2)
+# Tracking System v3.0
 
-Interfaz móvil-primero desacoplada para captura diaria de baja fricción, hábitos evolutivos y seguimiento bidireccional de tareas sobre Google Sheets.
+PWA modular *mobile-first* de captura diaria de baja fricción, construida con HTML5, CSS3 y ES Modules nativos (sin *bundlers*) y preparada para sincronizar de forma bidireccional con Google Sheets vía Google Apps Script.
 
-> **Seguridad:** este repositorio público **no contiene datos personales, IDs de hojas privadas ni credenciales**. La URL del Web App y el `API_TOKEN` se guardan exclusivamente en el `localStorage` del navegador y en las **Propiedades del Script** de Google Apps Script.
+> **Seguridad:** este repositorio no contiene datos personales, IDs de hojas privadas ni credenciales. La URL `/exec` de `Code.gs` y el `API_TOKEN` viven exclusivamente en **Propiedades del Script** y en el `localStorage` del navegador.
 
-## Estructura del repositorio
-- `index.html`: estructura híbrida **Arquitectura C** (`En vivo` · `+ Nota` · `Ficha` en 5 acordeones + modales `bottom-sheet`).
-- `styles.css`: tema oscuro (`#121212`) adaptado al pulgar con navegación inferior fija y línea de tiempo visual.
-- `app.js`:
-  - Día lógico con corte a las **05:00** y migración automática retrocompatible desde v1 (`localStorage`).
-  - **Modelo de datos por composición (`BloqueTiempo`)**: 4 modos de sesión por intención (`Foco ★`, `Gestión`, `Social`, `Descanso`) + 5ª categoría interna `Cuidado` (autogenerada por hábitos con minutos), 5 coactividades en paralelo (`Trabajo móvil`, `Comunicación`, `Audio`, `Video`, `Feed/Scroll`), pureza (`Limpio` / `Con deriva` / `Deriva total`), intención semántica y vínculos a tareas o hábitos.
-  - **Regla Poka-Yoke de descanso excedido**: tope opcional configurable antes de vencer; si vence sin modificación previa, el exceso se proyecta automáticamente como `deriva` en `Eventos_Atomicos` y `Fichas_Diarias` sin perder el bloque único visual.
-  - **Hábitos evolutivos** (`Activos` / `Banco de sugerencias` / `Pausados`): tipos **Acción**, **Restricción** (`✓` / `✗` / `N/A` / `null`) y **Con metadatos** (minutos, %, intensidad, opciones discretas).
-  - **Sliders float** continuos (`step 0.01`, distinción estricta `null` vs `0.00`), selector de sueño 24h con zoom contextual y **Expresión Libre** con cuadrantes emocionales Russell/GEW.
-  - **Pendientes bidireccionales offline-first**: cola local para alta en inbox, cierre, reprogramación (`veces_postergada`) y arranque de sesión vinculada.
-- `manifest.json`, `sw.js`, `icon.svg`: capa PWA instalable (`network-first` con fallback offline en caché `pulso-registro-v3`).
-- `apps-script/Code.gs`: conector Vía A en Google Apps Script (solo API JSON, compatible con v1 añadiendo columnas nuevas a la derecha sin desplazar datos).
+## Qué cambió respecto a `Pulso v2` (`legacy-v2`)
 
-## Hojas autogeneradas por `apps-script/Code.gs`
-1. `Fichas_Diarias`: upsert idempotente por `dia_logico` + columnas consolidadas v2 + `raw_state_json`.
-2. `Eventos_Atomicos`: tabla larga analítica (reemplazo limpio por `dia_logico`), separando automáticamente `descanso_limpio` y `deriva` cuando vence el tope.
-3. `Config_Habitos`: catálogo vivo de hábitos (`activo`, `sugerencia`, `pausado`).
-4. `Pendientes` (16 columnas) y `Log_Pendientes` (append-only): viven en el Google Sheet indicado en `PENDIENTES_SHEET_ID` o, si se omite esa propiedad, en el mismo Sheet del conector.
+La versión monolítica anterior (`Pulso v2`, `app.js` de 4.890 líneas y `styles.css` de 2.004 líneas) queda respaldada intacta en la rama **`legacy-v2`**. En `main` arranca la **Ruta B (`v3.0`)**:
 
-## Despliegue rápido
-### 1. GitHub Pages (Interfaz PWA)
-1. En el repositorio GitHub: `Settings` → `Pages` → `Source: Deploy from a branch` → `main` / `/ (root)` → `Save`.
-2. Abre la URL HTTPS generada en el móvil y selecciona **Añadir a pantalla de inicio**.
+- **Arquitectura modular estricta:** ES Modules nativos con tope duro de `~300` líneas por archivo (`< 120` en el esqueleto `TS-01`) y separación entre `schema`, `store`, `sync`, `utils` y `views`.
+- **Modelo de 4 capas ortogonales (`L2`):** los bloques separan intención excluyente (`foco`, `gestion`, `cuidado`, `ocio`, `descanso`, `deriva`), compañía no aditiva (`solo`, `familia`, `amigos`, `conocidos`), objeto/micro-cierres y coactividad con curva no lineal (`5–25%` ampliado). Desaparece «Social» como categoría excluyente.
+- **Clima emocional blindado:** `valencia_m10_10`, `energia_0_10` y `cansancio_0_10` son estrictamente descriptivos y nunca afectan métricas ni economía futura.
+- **Reglas de datos (`L1`):** sufijos obligatorios (`_m`, `_d`, `_pct`, `_c`), floats de máx. 2 decimales y regla estricta de huecos (`null` / celda vacía ≠ `0` verificado).
+- **Frontera limpia Nivel 1 / Nivel 2:** `Pendientes Compartidos` (`A:I`) y la supervisión viven en Nivel 1 (`Meta-Gemini`); `Tracking System` opera sobre `Tracking System - Base de Datos` (`Fichas_Diarias`).
 
-### 2. Google Apps Script (Conector Vía A)
-1. Crea un Google Sheet vacío en tu carpeta privada de Drive (o reutiliza el de v1).
-2. Abre `Extensiones` → `Apps Script`, pega el contenido de `apps-script/Code.gs` y guarda.
-3. En `Configuración del proyecto` → `Propiedades del script`, define:
-   - `API_TOKEN` *(obligatorio)*: un token largo aleatorio.
-   - `PENDIENTES_SHEET_ID` *(opcional)*: ID de un Google Sheet externo para `Pendientes` y `Log_Pendientes`.
-4. `Implementar` → `Nueva implementación` → `Aplicación web` (`Ejecutar como: Yo`, `Acceso: Cualquier persona`).
-5. Copia la URL `/exec` y pégala junto a tu `API_TOKEN` en la app (`⚙` → `Drive`), pulsa **Guardar ajustes** y **Probar conexión**.
+Documentación rectora del repositorio:
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md): constitución técnica y resumen completo de `L1` y `L2`.
+- [`REPO_MAP.md`](./REPO_MAP.md): mapa vivo de archivos, líneas exactas y contratos exportados.
+- [`.agent/rules/tracking-system.md`](./.agent/rules/tracking-system.md): reglas obligatorias para desarrollo asistido.
+
+## Estructura Actual (`TS-01` — Esqueleto Navegable)
+
+```text
+.
+├── index.html                        # Cascarón oscuro + barra inferior de 5 pestañas
+├── manifest.json / sw.js / icon.svg  # Capa PWA (caché modular v3)
+├── css/
+│   ├── tokens.css                    # Variables de tema oscuro y colores de Capa 1
+│   ├── layout.css                    # Estructura móvil y navegación fija inferior
+│   └── components.css                # Tarjetas, badges y pestañas
+├── js/
+│   ├── main.js                       # Router hash mínimo + registro de Service Worker
+│   ├── schema.js                     # Contratos L1/L2 (sin DOM) — lógica en TS-02
+│   ├── store.js                      # Estado/offline-first (sin DOM) — lógica en TS-02
+│   ├── sync.js                       # Cliente Code.gs (sin DOM) — lógica en TS-03
+│   ├── utils/curves.js               # Curva no lineal y proyección — lógica en TS-02
+│   └── views/                        # 1 módulo por vista (TS-04 a TS-08)
+│       ├── buenos-dias.js
+│       ├── timeline.js
+│       ├── emocional.js
+│       ├── ficha.js
+│       └── ajustes.js
+└── apps-script/Code.gs               # Backend v2.3 conservado (se adapta en TS-02/TS-03)
+```
+
+## Ejecución Local
+
+No requiere instalación ni compilación. Desde la raíz del repositorio:
+
+```bash
+python3 -m http.server 8080
+```
+
+Abre `http://localhost:8080/` para navegar entre las 5 vistas (`#buenos-dias`, `#timeline`, `#emocional`, `#ficha`, `#ajustes`).
+
+## Despliegue
+
+1. **GitHub Pages (Frontend):** en `Settings` → `Pages`, selecciona rama `main` y carpeta `/ (root)`.
+2. **Google Apps Script (Backend, pendiente de adaptación v3.0 en `TS-02`/`TS-03`):**
+   - Abre `Tracking System - Base de Datos` → `Extensiones` → `Apps Script`.
+   - Pega `apps-script/Code.gs` y define `API_TOKEN` en **Propiedades del script**.
+   - Publica como aplicación web (`Ejecutar como: Yo`, `Acceso: Cualquier persona`).
+   - Guarda la URL `/exec` y el token únicamente en la vista `Ajustes` del dispositivo (`localStorage`).
+
+## Estado del Roadmap
+
+- **`TS-01` (Completado):** respaldo `legacy-v2`, docs núcleo, reglas del repo, esqueleto modular y `REPO_MAP.md`.
+- **`TS-02`–`TS-03` (Siguiente):** implementación de `L1` (`schema`, `store`, `sync`, `Code.gs` v3.0) y sync ida/vuelta.
+- **`TS-04`–`TS-08`:** implementación de las 5 vistas de `L2`.
+- **Hito 3:** 7 días de uso real estable desde móvil antes de abrir `L3`–`L6`.

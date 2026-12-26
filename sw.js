@@ -1,11 +1,22 @@
-const CACHE_NAME = 'pulso-registro-v6';
+const CACHE_NAME = 'tracking-system-v3-ts01';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './css/tokens.css',
+  './css/layout.css',
+  './css/components.css',
+  './js/main.js',
+  './js/schema.js',
+  './js/store.js',
+  './js/sync.js',
+  './js/utils/curves.js',
+  './js/views/buenos-dias.js',
+  './js/views/timeline.js',
+  './js/views/emocional.js',
+  './js/views/ficha.js',
+  './js/views/ajustes.js'
 ];
 
 self.addEventListener('install', (event) => {

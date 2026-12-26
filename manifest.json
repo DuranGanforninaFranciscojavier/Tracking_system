@@ -1,7 +1,7 @@
 {
-  "name": "Pulso · Registro Personal",
-  "short_name": "Pulso",
-  "description": "Registro personal diario de baja fricción sincronizado con Drive.",
+  "name": "Tracking System · Captura Diaria",
+  "short_name": "Tracking",
+  "description": "Captura diaria modular de baja fricción sincronizada con Google Sheets.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
