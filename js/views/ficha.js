@@ -18,8 +18,7 @@ import { el, showToast } from '../ui/dom.js';
 export const viewMeta = Object.freeze({
   id: 'ficha',
   title: 'Ficha del día',
-  subtitle: 'Resumen consolidado e inspector',
-  ticket: 'TS-07'
+  subtitle: 'Resumen consolidado e inspector'
 });
 
 const fmtVal = (v, suffix = '') => (v === null || v === undefined || v === '' ? '—' : `${v}${suffix}`);
@@ -91,9 +90,12 @@ export function renderView(container) {
           kv('🏠 Llegada', fmtVal(day.checkins?.llegada)),
           kv('🍽️ Comer', fmtVal(day.checkins?.comer)),
           kv('🚿 Ducha', fmtVal(day.checkins?.ducha)),
+          kv('🌙 Cenar', fmtVal(day.checkins?.cenar)),
+          kv('🛏️ Acostarse', fmtVal(day.checkins?.acostarse || row.hora_acostarse)),
           kv('Ducha momento', fmtVal(row.ducha_momento)),
           kv('Ducha % fría', fmtVal(row.ducha_fria_pct, '%')),
           kv('Comer sin móvil', fmtVal(row.comer_sin_movil)),
+          kv('Cenar sin móvil', fmtVal(row.cenar_sin_movil)),
           kv('Micro-victorias', `⭐ ${fmtVal(row.micro_victorias_n)}`)
         ])
       ])
@@ -147,10 +149,10 @@ export function renderView(container) {
       el('div', { className: 'ficha-acc-body' }, [
         el('div', { className: 'kv-grid' }, [
           kv('Valencia', fmtVal(row.valencia_m10_10)),
-          kv('Energía', fmtVal(row.energia_0_10)),
-          kv('Cansancio', fmtVal(row.cansancio_0_10)),
+          kv('Energía (-10..+10)', fmtVal(row.energia_m10_10)),
+          kv('Energía acostarse', fmtVal(row.acostarse_energia_m10_10)),
           kv('Lab. balance', fmtVal(row.lab_balance_m10_10)),
-          kv('Lab. desgaste', fmtVal(row.lab_desgaste_0_10)),
+          kv('Lab. energía', fmtVal(row.lab_energia_m10_10)),
           kv('Recepción hogar', fmtVal(row.recepcion_hogar_m10_10)),
           kv('Cierre día', fmtVal(row.cierre_dia_m10_10)),
           kv('Cierre ahora', fmtVal(row.cierre_ahora_m10_10))
@@ -200,7 +202,7 @@ export function renderView(container) {
           ])
         ]),
         el('div', { className: 'row-actions' }, [
-          [['csv', '📄 Fila CSV'], ['json', '{ } Eventos'], ['raw', '🧬 Raw v3']].map(([id, lbl]) =>
+          [['csv', '📄 CSV (43 cols)'], ['json', '{ } Eventos'], ['raw', '🧬 Raw v3.1']].map(([id, lbl]) =>
             el('button', {
               type: 'button',
               className: `btn-xs${techTab === id ? ' is-active' : ' btn-ghost'}`,

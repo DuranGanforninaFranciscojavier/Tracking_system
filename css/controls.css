@@ -145,7 +145,32 @@
 .nl-anchors span:first-child { left: 0%; transform: none; }
 .nl-anchors span:last-child { left: 100%; transform: translateX(-100%); }
 
-/* Rango doble punto */
+/* Rango doble punto + edición manual HH:MM */
+.dual-time-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.dual-time-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.22rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+}
+
+.dual-time-field {
+  width: auto;
+  border: 0;
+  background: transparent;
+  padding: 0.1rem 0.15rem;
+  font-size: 0.78rem;
+}
+
 .dual-range-input {
   pointer-events: none;
 }

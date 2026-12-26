@@ -31,8 +31,7 @@ import { renderHabitsConfigPanel } from '../ui/habits-config.js';
 export const viewMeta = Object.freeze({
   id: 'ajustes',
   title: 'Ajustes',
-  subtitle: 'Drive, hábitos, apariencia y respaldo',
-  ticket: 'TS-08'
+  subtitle: 'Drive, hábitos, apariencia y respaldo'
 });
 
 const SUBTABS = [
@@ -199,7 +198,7 @@ export function renderView(container) {
           const parsed = JSON.parse(await file.text());
           const res = importFullBackup(parsed);
           applyAppearanceToDom(getAppearance());
-          showToast(`Importadas ${res.imported_days} ficha(s) (migración v3.0 aplicada)`);
+          showToast(`Importadas ${res.imported_days} ficha(s) (migración v3.1 aplicada)`);
         } catch (err) {
           showToast(`Archivo inválido: ${err.message}`);
         }
@@ -208,7 +207,7 @@ export function renderView(container) {
 
     paneCard.replaceChildren(
       el('h2', { className: 'card-title', textContent: '💾 Respaldo JSON y mantenimiento' }),
-      el('p', { className: 'subtext', textContent: 'Exporta todas las fichas locales, hábitos, plantillas y apariencia. La importación migra automáticamente respaldos v2.x.' }),
+      el('p', { className: 'subtext', textContent: 'Exporta todas las fichas locales, hábitos, plantillas y apariencia. La importación migra automáticamente respaldos v2.x y v3.0.' }),
       el('button', {
         type: 'button',
         className: 'btn btn-primary',
@@ -222,7 +221,7 @@ export function renderView(container) {
           showToast('Respaldo JSON generado');
         }
       }),
-      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: '⬆️ Importar respaldo JSON (v2.x o v3.0)' }), fileIn]),
+      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: '⬆️ Importar respaldo JSON (v2.x, v3.0 o v3.1)' }), fileIn]),
       el('div', { className: 'danger-zone' }, [
         el('span', { className: 'subtext', textContent: `⚠️ Solo borra la ficha del día activo (${getActiveDateIso()})` }),
         el('button', {

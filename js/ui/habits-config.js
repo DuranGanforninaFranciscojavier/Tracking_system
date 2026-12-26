@@ -12,7 +12,7 @@ import {
 } from '../catalogs/habits.js';
 import { getHabitsCfg, saveHabitsCfg } from '../store.js';
 import { pushHabitsConfig } from '../sync.js';
-import { el, showToast } from './dom.js';
+import { el, setChildren, showToast } from './dom.js';
 
 function slugifyId(name) {
   return String(name || '')
@@ -169,7 +169,7 @@ export function renderHabitsConfigPanel(container) {
     const sugerencias = all.filter((h) => h.estado_vida === 'sugerencia');
     const pausados = all.filter((h) => h.estado_vida === 'pausado');
 
-    container.replaceChildren(
+    setChildren(container, [
       el('div', { className: 'card-header' }, [
         el('span', { className: 'subtext', textContent: 'Los hábitos evolucionan sin perder histórico.' }),
         el('button', {
@@ -186,7 +186,7 @@ export function renderHabitsConfigPanel(container) {
       renderSection('🟢 Activos', activos),
       renderSection('💡 Banco de sugerencias', sugerencias),
       renderSection('⏸️ Pausados', pausados)
-    );
+    ]);
   }
 
   render();

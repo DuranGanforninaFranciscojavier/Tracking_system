@@ -1,5 +1,5 @@
 /**
- * js/views/timeline.js — Vista 2: Línea temporal 24h, bloques 4 capas y coactividades (TS-05)
+ * js/views/timeline.js — Vista 2: Línea temporal dinámica (desde despertar), bloques 4 capas y coactividades
  */
 import { COACTIVIDAD_TIPOS, EJE_1_INTENCION, EJE_2_COMPANIA, createTimeBlock } from '../schema.js';
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META } from '../catalogs/axes-tags.js';
@@ -11,27 +11,26 @@ import {
   AFTERNOON_WINDOW_MIN_M,
   LOGICAL_DAY_CUTOFF_M,
   LOGICAL_DAY_END_M,
+  getTimelineAxisBounds,
+  minsToHHMM,
   nowLogicalMins
 } from '../utils/time.js';
-import { el, showToast } from '../ui/dom.js';
+import { el, setChildren, showToast } from '../ui/dom.js';
 import { createBlockCardElement } from '../ui/block-card.js';
 
 export const viewMeta = Object.freeze({
   id: 'timeline',
   title: 'Timeline',
-  subtitle: 'Bloques 4 capas y coactividades',
-  ticket: 'TS-05'
+  subtitle: 'Bloques 4 capas y coactividades'
 });
 
-const SPAN_24H = LOGICAL_DAY_END_M - LOGICAL_DAY_CUTOFF_M;
-
-function suggestStartM(blocks) {
+function suggestStartM(blocks, axisMinM = LOGICAL_DAY_CUTOFF_M) {
   if (!blocks.length) {
     const rounded = Math.round(nowLogicalMins() / 5) * 5;
-    return Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(LOGICAL_DAY_END_M - 30, rounded));
+    return Math.max(axisMinM, Math.min(LOGICAL_DAY_END_M - 30, rounded));
   }
-  const maxEnd = Math.max(...blocks.map((b) => Number(b.fin_m || LOGICAL_DAY_CUTOFF_M)));
-  return Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(LOGICAL_DAY_END_M - 5, maxEnd));
+  const maxEnd = Math.max(...blocks.map((b) => Number(b.fin_m || axisMinM)));
+  return Math.max(axisMinM, Math.min(LOGICAL_DAY_END_M - 5, maxEnd));
 }
 
 /**
@@ -48,6 +47,8 @@ export function renderView(container) {
   );
 
   const barHost = el('div', { className: 'timeline-24h' });
+  const axisHost = el('div', { className: 'timeline-axis' });
+  const axisMetaBadge = el('span', { className: 'subtext mono' });
   const summaryHost = el('div', { className: 'axis-summary-grid' });
   const gapBadge = el('span', { className: 'contract-meta mono' });
   const blocksHost = el('div', { className: 'blocks-list' });
@@ -67,26 +68,46 @@ export function renderView(container) {
 
   function paintSummary() {
     const m = computeDayMetrics(day, { habitsCfg: getHabitsCfg() });
-    const guideLeft = ((AFTERNOON_WINDOW_MIN_M - LOGICAL_DAY_CUTOFF_M) / SPAN_24H) * 100;
-    const guideWidth = ((AFTERNOON_WINDOW_MAX_M - AFTERNOON_WINDOW_MIN_M) / SPAN_24H) * 100;
+    const bounds = getTimelineAxisBounds(day);
+    const span = Math.max(60, bounds.hora_max - bounds.hora_min);
+
+    const gStart = Math.max(bounds.hora_min, AFTERNOON_WINDOW_MIN_M);
+    const gEnd = Math.min(bounds.hora_max, AFTERNOON_WINDOW_MAX_M);
+    const guideEl = gEnd > gStart
+      ? el('div', {
+        className: 'timeline-window-guide',
+        style: `left:${((gStart - bounds.hora_min) / span) * 100}%;width:${((gEnd - gStart) / span) * 100}%;`
+      })
+      : null;
+
     const segs = (day.bloques_tiempo || []).map((b) => {
-      const left = ((Math.max(LOGICAL_DAY_CUTOFF_M, b.inicio_m) - LOGICAL_DAY_CUTOFF_M) / SPAN_24H) * 100;
-      const width = ((Math.min(LOGICAL_DAY_END_M, b.fin_m) - Math.max(LOGICAL_DAY_CUTOFF_M, b.inicio_m)) / SPAN_24H) * 100;
+      const s = Math.max(bounds.hora_min, b.inicio_m);
+      const e = Math.min(bounds.hora_max, b.fin_m);
+      if (e <= s) return null;
+      const left = ((s - bounds.hora_min) / span) * 100;
+      const width = ((e - s) / span) * 100;
       const meta = EJE_1_META[b.eje_1_intencion] || EJE_1_META.gestion;
       return el('div', {
         className: 'timeline-seg',
-        title: `${meta.shortLabel} (${b.fin_m - b.inicio_m}m)`,
-        style: `left:${left}%;width:${Math.max(0.4, width)}%;background-color:var(${meta.tokenVar});`
+        title: `${meta.shortLabel} (${minsToHHMM(b.inicio_m)}–${minsToHHMM(b.fin_m)})`,
+        style: `left:${left}%;width:${Math.max(0.5, width)}%;background-color:var(${meta.tokenVar});`
       });
     });
 
-    barHost.replaceChildren(
-      el('div', { className: 'timeline-window-guide', style: `left:${guideLeft}%;width:${guideWidth}%;` }),
-      ...segs
-    );
+    setChildren(barHost, [guideEl, ...segs]);
+
+    const ticks = [minsToHHMM(bounds.hora_min)];
+    if (bounds.hora_min < 900) ticks.push('16:00');
+    if (bounds.hora_min < 1230) ticks.push('21:30');
+    ticks.push('05:00+1');
+    setChildren(axisHost, ticks.map((t) => el('span', { textContent: t })));
+
+    axisMetaBadge.textContent = bounds.isDynamic
+      ? `Eje dinámico desde despertar (${minsToHHMM(bounds.hora_min)} → 05:00+1)`
+      : 'Eje por defecto 05:00 → 05:00+1 (registra Despertar en Live para ajustarlo)';
 
     gapBadge.textContent = m.sin_dato_tarde_m === null
-      ? 'Hueco 16:00–21:30: — (sin bloques)'
+      ? 'Hueco 16:00–21:30: —'
       : `Hueco 16:00–21:30: ${m.sin_dato_tarde_m}m`;
 
     const pills = [];
@@ -107,12 +128,12 @@ export function renderView(container) {
         pills.push(el('span', { className: 'contract-meta mono', textContent: `${EJE_2_META[e2].icon} ${EJE_2_META[e2].label} ${val}m` }));
       }
     });
-    summaryHost.replaceChildren(...(pills.length ? pills : [el('span', { className: 'subtext', textContent: 'Día sin bloques registrados (columnas _m en null).' })]));
+    setChildren(summaryHost, pills.length ? pills : [el('span', { className: 'subtext', textContent: 'Día sin bloques registrados (columnas _m en null).' })]);
   }
 
   function paintGlobalCoact() {
     const m = computeDayMetrics(day, { habitsCfg: getHabitsCfg() });
-    globalCoactHost.replaceChildren(...COACTIVIDAD_TIPOS.map((tipo) => {
+    setChildren(globalCoactHost, COACTIVIDAD_TIPOS.map((tipo) => {
       const st = m.coact_stats[tipo];
       const cm = COACTIVIDAD_META[tipo];
       const ovIn = el('input', {
@@ -169,8 +190,11 @@ export function renderView(container) {
 
   function paintBlocks() {
     sortBlocks();
+    const bounds = getTimelineAxisBounds(day);
     const ctx = {
       day,
+      axisMinM: bounds.hora_min,
+      axisMaxM: bounds.hora_max,
       tasksCache: getTasksCache(),
       habitsCfg: getHabitsCfg(),
       openSynthSet,
@@ -183,9 +207,9 @@ export function renderView(container) {
       onMutateStructural: () => persist(true)
     };
     const cards = (day.bloques_tiempo || []).map((b) => createBlockCardElement(b, ctx));
-    blocksHost.replaceChildren(...(cards.length ? cards : [
-      el('div', { className: 'card empty-hint', textContent: 'Todavía no hay bloques en este día. Usa los botones "+ Añadir bloque" arriba o cierra un tramo desde Buenos días.' })
-    ]));
+    setChildren(blocksHost, cards.length ? cards : [
+      el('div', { className: 'card empty-hint', textContent: 'Todavía no hay bloques en este día. Usa los botones "+ Añadir bloque" arriba o cierra un tramo desde Live.' })
+    ]);
   }
 
   const addBar = el('div', { className: 'chip-row' }, EJE_1_INTENCION.map((e1) => {
@@ -196,7 +220,8 @@ export function renderView(container) {
       style: `border-color: var(${meta.tokenVar});`,
       textContent: `+ ${meta.icon} ${meta.shortLabel}`,
       onClick: () => {
-        const startM = suggestStartM(day.bloques_tiempo || []);
+        const bounds = getTimelineAxisBounds(day);
+        const startM = suggestStartM(day.bloques_tiempo || [], bounds.hora_min);
         const endM = Math.min(LOGICAL_DAY_END_M, startM + 30);
         const nb = createTimeBlock({ inicio_m: Math.min(startM, endM - 5), fin_m: endM, eje_1_intencion: e1, eje_2_compania: 'solo', origen: 'manual' });
         day.bloques_tiempo = [...(day.bloques_tiempo || []), nb];
@@ -208,16 +233,12 @@ export function renderView(container) {
 
   const overviewCard = el('section', { className: 'card' }, [
     el('div', { className: 'card-header' }, [
-      el('h2', { className: 'card-title', textContent: '◷ Línea temporal 24h' }),
+      el('h2', { className: 'card-title', textContent: '◷ Línea temporal' }),
       gapBadge
     ]),
+    axisMetaBadge,
     barHost,
-    el('div', { className: 'timeline-axis' }, [
-      el('span', { textContent: '05:00' }),
-      el('span', { textContent: '16:00' }),
-      el('span', { textContent: '21:30' }),
-      el('span', { textContent: '05:00+1' })
-    ]),
+    axisHost,
     summaryHost,
     el('span', { className: 'micro-label', textContent: 'Añadir bloque (Capa 1)' }),
     addBar

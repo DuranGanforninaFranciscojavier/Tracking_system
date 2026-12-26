@@ -1,6 +1,6 @@
-/* Estilos específicos — Buenos días (TS-04) y Timeline (TS-05) */
+/* Estilos específicos — Live y Timeline */
 .sleep-summary {
-  padding: 0.42rem 0.6rem;
+  padding: 0.45rem 0.65rem;
   border-radius: var(--radius-sm);
   background-color: var(--bg-base);
   border: 1px solid var(--border-subtle);
@@ -10,8 +10,8 @@
 
 .checkin-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.35rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.42rem;
 }
 
 .checkin-btn {
@@ -20,13 +20,14 @@
   background-color: var(--bg-elevated);
   color: var(--text-primary);
   border-radius: var(--radius-md);
-  padding: 0.45rem 0.25rem;
+  padding: 0.5rem 0.3rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.16rem;
   cursor: pointer;
   font-family: inherit;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .checkin-btn.is-done {
@@ -34,11 +35,16 @@
   background-color: var(--status-ok-soft);
 }
 
-.checkin-btn.is-open {
-  border-color: var(--accent);
+.checkin-btn.is-suggested:not(.is-done) {
+  border-color: rgba(129, 140, 248, 0.55);
 }
 
-.ck-label { font-size: 0.68rem; font-weight: 600; white-space: nowrap; }
+.checkin-btn.is-open {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.ck-label { font-size: 0.7rem; font-weight: 600; white-space: nowrap; }
 .ck-time { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-secondary); }
 
 .adaptive-panel {

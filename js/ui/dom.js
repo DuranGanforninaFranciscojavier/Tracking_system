@@ -48,6 +48,22 @@ export function el(tag, attrs = {}, children = []) {
 }
 
 /**
+ * Reemplaza los hijos de un nodo filtrando null, undefined y false (evita texto "null").
+ * @param {HTMLElement} parent
+ * @param {Array<Node|string|null|undefined|false>} children
+ */
+export function setChildren(parent, children) {
+  const flat = [];
+  const collect = (item) => {
+    if (item === null || item === undefined || item === false) return;
+    if (Array.isArray(item)) { item.forEach(collect); return; }
+    flat.push(item instanceof Node ? item : document.createTextNode(String(item)));
+  };
+  collect(children);
+  parent.replaceChildren(...flat);
+}
+
+/**
  * Muestra una notificación breve flotante sobre la navegación inferior.
  * @param {string} msg
  * @param {number} [durationMs]

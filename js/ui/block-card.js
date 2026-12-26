@@ -61,10 +61,12 @@ export function createBlockCardElement(block, ctx) {
   );
   const showSynth = openSynthSet.has(block.id);
 
-  // Rango horario doble punto
+  // Rango horario doble punto + inputs manuales HH:MM
   const dualRange = createDualTimeRange({
     inicioM: block.inicio_m,
     finM: block.fin_m,
+    minM: ctx.axisMinM ?? 300,
+    maxM: ctx.axisMaxM ?? 1740,
     colorVar: meta1.tokenVar,
     onChange: (startM, endM) => {
       block.inicio_m = startM;

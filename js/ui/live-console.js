@@ -1,13 +1,12 @@
 /**
- * js/ui/live-console.js — Consola en vivo de 4 capas con tope Poka-Yoke (TS-04)
+ * js/ui/live-console.js — Consola Live de 4 ejes con tope Poka-Yoke (tarjeta separada)
  */
 import { COACTIVIDAD_TIPOS, EJE_2_COMPANIA, createActiveSession, finalizeActiveSession } from '../schema.js';
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META, getSuggestedObjectTags } from '../catalogs/axes-tags.js';
 import { ensureDayRecord, getActiveDateIso, getTasksCache, saveDayPatch, saveDayRecord } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
 import { inferDaySegment, minsToHHMM, nowLogicalMins } from '../utils/time.js';
-import { CHECKIN_META, buildAdaptiveCheckinPanel } from './checkins-panel.js';
-import { el, showToast } from './dom.js';
+import { el, setChildren, showToast } from './dom.js';
 import { createNonlinearPctSlider } from './nonlinear-slider.js';
 
 const LAUNCH_MODES = ['foco', 'gestion', 'cuidado', 'ocio', 'descanso'];
@@ -35,12 +34,11 @@ export function startLinkedLiveSession(task) {
 }
 
 /**
- * Monta hitos adaptativos y consola de sesión en vivo de 4 ejes dentro de container.
+ * Monta la consola de inicio y control de tramos en vivo de 4 ejes dentro de container.
  * @param {HTMLElement} container
  * @param {{ onBlocksCreated?: () => void }} [opts]
  */
 export function renderLiveConsole(container, opts = {}) {
-  let openCheckin = null;
   const host = el('section', { className: 'card' });
   container.replaceChildren(host);
 
@@ -55,39 +53,15 @@ export function renderLiveConsole(container, opts = {}) {
     const day = ensureDayRecord(fechaIso);
     const active = day.checkins?.active_session || null;
 
-    const ckButtons = CHECKIN_META.map((ck) => {
-      const val = day.checkins?.[ck.id] || (ck.id === 'despertar' ? day.sueno?.hora_despertar : null);
-      return el('button', {
-        type: 'button',
-        className: `checkin-btn${val ? ' is-done' : ''}${openCheckin === ck.id ? ' is-open' : ''}`,
-        onClick: () => {
-          if (!val) {
-            const hhmm = minsToHHMM(nowLogicalMins());
-            const patch = { checkins: { [ck.id]: hhmm } };
-            if (ck.id === 'despertar') patch.sueno = { hora_despertar: hhmm };
-            saveDayPatch(fechaIso, patch);
-            scheduleAutoSync();
-          }
-          openCheckin = openCheckin === ck.id ? null : ck.id;
-          render();
-        }
-      }, [
-        el('span', { className: 'ck-label', textContent: `${ck.icon} ${ck.label}` }),
-        el('span', { className: 'ck-time', textContent: val || '--:--' })
-      ]);
-    });
-
     const nodes = [
       el('div', { className: 'card-header' }, [
-        el('h2', { className: 'card-title', textContent: '🎛️ Hitos y Consola en vivo' }),
-        el('span', { className: 'contract-meta', textContent: inferDaySegment() })
-      ]),
-      el('div', { className: 'checkin-grid' }, ckButtons),
-      openCheckin ? buildAdaptiveCheckinPanel(openCheckin, () => { openCheckin = null; render(); }, render) : null
+        el('h2', { className: 'card-title', textContent: '🎛️ Consola Live · Tramos' }),
+        el('span', { className: 'contract-meta', textContent: active ? 'En curso' : inferDaySegment() })
+      ])
     ];
 
     if (!active) {
-      nodes.push(el('span', { className: 'micro-label', textContent: 'Iniciar tramo en vivo (Capa 1)' }));
+      nodes.push(el('span', { className: 'micro-label', textContent: 'Iniciar tramo en vivo (Capa 1 · Intención)' }));
       nodes.push(el('div', { className: 'mode-launcher-grid' }, LAUNCH_MODES.map((m) => {
         const meta = EJE_1_META[m];
         return el('button', {
@@ -196,7 +170,7 @@ export function renderLiveConsole(container, opts = {}) {
       liveTickTimer = setInterval(() => { if (!host.isConnected) { stopLiveTicker(); return; } paintClock(); }, 20000);
     }
 
-    host.replaceChildren(...nodes.filter(Boolean));
+    setChildren(host, nodes);
   }
 
   render();

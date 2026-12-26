@@ -1,7 +1,7 @@
 /**
  * js/main.js — Router hash, arranque de apariencia/cabecera y registro PWA
  */
-import * as buenosDiasView from './views/buenos-dias.js';
+import * as liveView from './views/live.js';
 import * as timelineView from './views/timeline.js';
 import * as emocionalView from './views/emocional.js';
 import * as fichaView from './views/ficha.js';
@@ -11,18 +11,19 @@ import { applyAppearanceToDom } from './ui/dom.js';
 import { initHeaderBar } from './ui/header-bar.js';
 
 const VIEWS = Object.freeze({
-  'buenos-dias': buenosDiasView,
+  live: liveView,
   timeline: timelineView,
   emocional: emocionalView,
   ficha: fichaView,
   ajustes: ajustesView
 });
 
-const DEFAULT_VIEW = 'buenos-dias';
+const DEFAULT_VIEW = 'live';
 let currentViewId = DEFAULT_VIEW;
 
 function resolveViewId(rawHash) {
   const cleaned = String(rawHash || '').replace(/^#\/?/, '').trim();
+  if (cleaned === 'buenos-dias') return 'live';
   return Object.prototype.hasOwnProperty.call(VIEWS, cleaned) ? cleaned : DEFAULT_VIEW;
 }
 

@@ -1,19 +1,39 @@
 /**
- * js/ui/checkins-panel.js — Hitos adaptativos rápidos (despertar/llegada/comer/ducha)
+ * js/ui/checkins-panel.js — 6 hitos fijos de 1 toque + pestaña inferior adaptativa
  */
 import { createEmotionalRecord } from '../schema.js';
 import { ensureDayRecord, getActiveDateIso, saveDayPatch } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
-import { minsToHHMM, nowLogicalMins } from '../utils/time.js';
-import { el } from './dom.js';
+import { hhmmToLogicalMins, inferSmartMilestone, minsToHHMM, nowLogicalMins } from '../utils/time.js';
+import { el, setChildren } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
+import { buildAcostarseAdaptiveBody, buildDespertarAdaptiveBody } from './sleep-panel.js';
 
 export const CHECKIN_META = Object.freeze([
   Object.freeze({ id: 'despertar', icon: '☀️', label: 'Despertar' }),
   Object.freeze({ id: 'llegada', icon: '🏠', label: 'Llegada' }),
   Object.freeze({ id: 'comer', icon: '🍽️', label: 'Comer' }),
-  Object.freeze({ id: 'ducha', icon: '🚿', label: 'Ducha' })
+  Object.freeze({ id: 'ducha', icon: '🚿', label: 'Ducha' }),
+  Object.freeze({ id: 'cenar', icon: '🌙', label: 'Cenar' }),
+  Object.freeze({ id: 'acostarse', icon: '🛏️', label: 'Acostarse' })
 ]);
+
+function getCheckinTime(day, evId) {
+  if (evId === 'despertar') return day.checkins?.despertar || day.sueno?.hora_despertar || null;
+  if (evId === 'acostarse') {
+    if (day.checkins?.acostarse) return day.checkins.acostarse;
+    const m = day.sueno?.hora_acostarse_m;
+    return m !== null && m !== undefined ? minsToHHMM(m) : null;
+  }
+  return day.checkins?.[evId] || null;
+}
+
+function buildCheckinTimePatch(evId, hhmmOrNull) {
+  const patch = { checkins: { [evId]: hhmmOrNull } };
+  if (evId === 'despertar') patch.sueno = { hora_despertar: hhmmOrNull };
+  if (evId === 'acostarse') patch.sueno = { hora_acostarse_m: hhmmToLogicalMins(hhmmOrNull) };
+  return patch;
+}
 
 function upsertRecepcionHogar(climaVal) {
   const fechaIso = getActiveDateIso();
@@ -33,66 +53,91 @@ function upsertRecepcionHogar(climaVal) {
   scheduleAutoSync();
 }
 
+function buildRestrictionToggle(fechaIso, day, habitId, label, repaintFn) {
+  const curState = day.registros_habito?.[habitId]?.estado || null;
+  const setStatus = (estado) => {
+    saveDayPatch(fechaIso, {
+      registros_habito: {
+        [habitId]: {
+          habito_id: habitId,
+          estado,
+          metadatos: {},
+          bloque_id: null,
+          updated_at_iso: new Date().toISOString()
+        }
+      }
+    });
+    scheduleAutoSync();
+    repaintFn();
+  };
+  return el('div', { className: 'row-actions' }, [
+    el('span', { className: 'subtext', textContent: label }),
+    [['cumplido', '✓ Sí'], ['fallado', '✗ No'], ['na', 'N/A']].map(([st, txt]) =>
+      el('button', {
+        type: 'button',
+        className: `btn-xs${curState === st ? ' is-active' : ''}`,
+        textContent: txt,
+        onClick: () => setStatus(curState === st ? null : st)
+      })
+    )
+  ]);
+}
+
 /**
- * Construye el panel adaptativo contextual para el hito seleccionado.
+ * Construye la pestaña inferior adaptativa para el hito seleccionado (o sugerido).
+ * Incluye edición manual de hora para TODOS los hitos.
  * @param {string} evId
- * @param {() => void} closeFn
- * @param {() => void} repaintFn
+ * @param {{ isSuggested?: boolean, onRefresh: () => void }} opts
  * @returns {HTMLElement}
  */
-export function buildAdaptiveCheckinPanel(evId, closeFn, repaintFn) {
+export function buildAdaptiveCheckinPanel(evId, { isSuggested = false, onRefresh }) {
   const fechaIso = getActiveDateIso();
   const day = ensureDayRecord(fechaIso);
-  const curTime = day.checkins?.[evId] || (evId === 'despertar' ? day.sueno?.hora_despertar : null) || '';
+  const meta = CHECKIN_META.find((m) => m.id === evId) || CHECKIN_META[0];
+  const curTime = getCheckinTime(day, evId) || '';
+
+  const saveTime = (val) => {
+    saveDayPatch(fechaIso, buildCheckinTimePatch(evId, val || null));
+    scheduleAutoSync();
+    onRefresh();
+  };
+
   const timeIn = el('input', {
     type: 'time',
     value: curTime,
     style: 'width:auto;',
-    onChange: () => {
-      const val = timeIn.value || null;
-      const patch = { checkins: { [evId]: val } };
-      if (evId === 'despertar') patch.sueno = { hora_despertar: val };
-      saveDayPatch(fechaIso, patch);
-      scheduleAutoSync();
-      repaintFn();
-    }
+    'aria-label': `Hora manual de ${meta.label}`,
+    onChange: () => saveTime(timeIn.value)
   });
 
   const bodyNodes = [
     el('div', { className: 'field-head' }, [
-      el('span', { className: 'micro-label', textContent: `Hito ${evId}` }),
+      el('div', { className: 'row-actions' }, [
+        el('span', { className: 'field-label', textContent: `${meta.icon} ${meta.label}` }),
+        isSuggested ? el('span', { className: 'pill', textContent: 'Siguiente' }) : null
+      ]),
       el('div', { className: 'row-actions' }, [
         timeIn,
         el('button', {
           type: 'button',
           className: 'btn-xs',
           textContent: '↻ Ahora',
-          onClick: () => {
-            const hhmm = minsToHHMM(nowLogicalMins());
-            const patch = { checkins: { [evId]: hhmm } };
-            if (evId === 'despertar') patch.sueno = { hora_despertar: hhmm };
-            saveDayPatch(fechaIso, patch);
-            scheduleAutoSync();
-            repaintFn();
-          }
+          onClick: () => saveTime(minsToHHMM(nowLogicalMins()))
         }),
         el('button', {
           type: 'button',
           className: 'btn-xs btn-ghost',
+          title: 'Limpiar hora (null)',
           textContent: '×',
-          onClick: () => {
-            const patch = { checkins: { [evId]: null } };
-            if (evId === 'despertar') patch.sueno = { hora_despertar: null };
-            saveDayPatch(fechaIso, patch);
-            scheduleAutoSync();
-            closeFn();
-          }
+          onClick: () => saveTime(null)
         })
       ])
     ])
   ];
 
-  if (evId === 'llegada') {
+  if (evId === 'despertar') {
+    bodyNodes.push(...buildDespertarAdaptiveBody(day, fechaIso, onRefresh));
+  } else if (evId === 'llegada') {
     const rec = (day.registros_emocionales || []).find((r) => r.plantilla_id === 'recepcion_hogar');
     bodyNodes.push(createFloatSlider({
       label: '❤️ Recepción del hogar (blindado)',
@@ -102,32 +147,14 @@ export function buildAdaptiveCheckinPanel(evId, closeFn, repaintFn) {
       onChange: (v) => upsertRecepcionHogar(v)
     }).element);
   } else if (evId === 'comer') {
-    const csm = day.registros_habito?.comer_sin_movil?.estado || null;
-    const setCsm = (estado) => {
-      saveDayPatch(fechaIso, {
-        registros_habito: {
-          comer_sin_movil: { habito_id: 'comer_sin_movil', estado, metadatos: {}, bloque_id: null, updated_at_iso: new Date().toISOString() }
-        }
-      });
-      scheduleAutoSync();
-      repaintFn();
-    };
-    bodyNodes.push(el('div', { className: 'row-actions' }, [
-      el('span', { className: 'subtext', textContent: '📵 Comer sin móvil:' }),
-      [['cumplido', '✓ Sí'], ['fallado', '✗ No'], ['na', 'N/A']].map(([st, lbl]) =>
-        el('button', {
-          type: 'button',
-          className: `btn-xs${csm === st ? ' is-active' : ''}`,
-          textContent: lbl,
-          onClick: () => setCsm(csm === st ? null : st)
-        })
-      )
-    ]));
+    bodyNodes.push(buildRestrictionToggle(fechaIso, day, 'comer_sin_movil', '📵 Comer sin móvil:', onRefresh));
   } else if (evId === 'ducha') {
     const reg = day.registros_habito?.ducha || { habito_id: 'ducha', estado: null, metadatos: {} };
-    const saveDucha = (estado, meta) => {
+    const saveDucha = (estado, metaObj) => {
       saveDayPatch(fechaIso, {
-        registros_habito: { ducha: { ...reg, habito_id: 'ducha', estado, metadatos: meta, updated_at_iso: new Date().toISOString() } }
+        registros_habito: {
+          ducha: { ...reg, habito_id: 'ducha', estado, metadatos: metaObj, updated_at_iso: new Date().toISOString() }
+        }
       });
       scheduleAutoSync();
     };
@@ -139,7 +166,7 @@ export function buildAdaptiveCheckinPanel(evId, closeFn, repaintFn) {
           textContent: lbl,
           onClick: () => {
             saveDucha(m === 'sin_ducha' ? 'fallado' : 'cumplido', { ...(reg.metadatos || {}), momento: m });
-            repaintFn();
+            onRefresh();
           }
         })
       )
@@ -150,6 +177,69 @@ export function buildAdaptiveCheckinPanel(evId, closeFn, repaintFn) {
       value: reg.metadatos?.fria_pct ?? null, leftLabel: '0%', rightLabel: '100%',
       onChange: (v) => saveDucha(reg.estado || 'cumplido', { ...(reg.metadatos || {}), fria_pct: v })
     }).element);
+  } else if (evId === 'cenar') {
+    bodyNodes.push(buildRestrictionToggle(fechaIso, day, 'cenar_sin_movil', '📵 Cenar sin móvil:', onRefresh));
+  } else if (evId === 'acostarse') {
+    bodyNodes.push(...buildAcostarseAdaptiveBody(day, fechaIso, onRefresh));
   }
+
   return el('div', { className: 'adaptive-panel' }, bodyNodes);
+}
+
+/**
+ * Monta la tarjeta independiente de 6 hitos fijos + pestaña inferior adaptativa.
+ * @param {HTMLElement} container
+ * @param {{ onDayMutated?: () => void }} [opts]
+ */
+export function renderCheckinsCard(container, opts = {}) {
+  let manualSelection = null;
+  const host = el('section', { className: 'card' });
+  container.replaceChildren(host);
+
+  function render() {
+    const fechaIso = getActiveDateIso();
+    const day = ensureDayRecord(fechaIso);
+    const smartId = inferSmartMilestone(day);
+    const activeId = manualSelection || smartId;
+    const smartMeta = CHECKIN_META.find((m) => m.id === smartId) || CHECKIN_META[0];
+
+    const buttons = CHECKIN_META.map((ck) => {
+      const val = getCheckinTime(day, ck.id);
+      const isActive = activeId === ck.id;
+      const isSmart = !val && smartId === ck.id;
+      return el('button', {
+        type: 'button',
+        className: `checkin-btn${val ? ' is-done' : ''}${isActive ? ' is-open' : ''}${isSmart ? ' is-suggested' : ''}`,
+        dataset: { checkinId: ck.id },
+        onClick: () => {
+          if (!val) {
+            const hhmm = minsToHHMM(nowLogicalMins());
+            saveDayPatch(fechaIso, buildCheckinTimePatch(ck.id, hhmm));
+            scheduleAutoSync();
+            opts.onDayMutated?.();
+          }
+          manualSelection = ck.id;
+          render();
+        }
+      }, [
+        el('span', { className: 'ck-label', textContent: `${ck.icon} ${ck.label}` }),
+        el('span', { className: 'ck-time', textContent: val || '--:--' })
+      ]);
+    });
+
+    setChildren(host, [
+      el('div', { className: 'card-header' }, [
+        el('h2', { className: 'card-title', textContent: '📍 Hitos del día' }),
+        el('span', { className: 'contract-meta', textContent: `Sugerido: ${smartMeta.icon} ${smartMeta.label}` })
+      ]),
+      el('div', { className: 'checkin-grid' }, buttons),
+      buildAdaptiveCheckinPanel(activeId, {
+        isSuggested: activeId === smartId,
+        onRefresh: () => { render(); opts.onDayMutated?.(); }
+      })
+    ]);
+  }
+
+  render();
+  return { refresh: render };
 }
