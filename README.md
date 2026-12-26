@@ -1,71 +1,41 @@
 # Tracking System v3.0
 
-PWA modular *mobile-first* de captura diaria de baja fricción, construida con HTML5, CSS3 y ES Modules nativos (sin *bundlers*) y preparada para sincronizar de forma bidireccional con Google Sheets vía Google Apps Script.
+PWA modular *mobile-first* de captura diaria de baja fricción (HTML5, CSS3 y ES Modules nativos, sin *bundlers*) con sincronización bidireccional offline-first hacia Google Sheets vía `apps-script/Code.gs`.
 
-> **Seguridad:** este repositorio no contiene datos personales, IDs de hojas privadas ni credenciales. La URL `/exec` de `Code.gs` y el `API_TOKEN` viven exclusivamente en **Propiedades del Script** y en el `localStorage` del navegador.
+> **Seguridad:** este repositorio público no contiene datos personales, IDs de hojas privadas ni credenciales. La URL `/exec` y `API_TOKEN` viven únicamente en **Propiedades del Script** y `localStorage`.
 
-## Qué cambió respecto a `Pulso v2` (`legacy-v2`)
+## Qué hay en `main` ahora (Entrega 1 completada)
 
-La versión monolítica anterior (`Pulso v2`, `app.js` de 4.890 líneas y `styles.css` de 2.004 líneas) queda respaldada intacta en la rama **`legacy-v2`**. En `main` arranca la **Ruta B (`v3.0`)**:
+La versión monolítica anterior (`Pulso v2.3`) queda intacta en la rama **`legacy-v2`** (`51026bd`). En **`main`** se está construyendo `v3.0` en 3 entregas para usarla a diario y continuar `L3`–`L6` después en una rama aparte (`next`/`feat/*`):
 
-- **Arquitectura modular estricta:** ES Modules nativos con tope duro de `~300` líneas por archivo (`< 120` en el esqueleto `TS-01`) y separación entre `schema`, `store`, `sync`, `utils` y `views`.
-- **Modelo de 4 capas ortogonales (`L2`):** los bloques separan intención excluyente (`foco`, `gestion`, `cuidado`, `ocio`, `descanso`, `deriva`), compañía no aditiva (`solo`, `familia`, `amigos`, `conocidos`), objeto/micro-cierres y coactividad con curva no lineal (`5–25%` ampliado). Desaparece «Social» como categoría excluyente.
-- **Clima emocional blindado:** `valencia_m10_10`, `energia_0_10` y `cansancio_0_10` son estrictamente descriptivos y nunca afectan métricas ni economía futura.
-- **Reglas de datos (`L1`):** sufijos obligatorios (`_m`, `_d`, `_pct`, `_c`), floats de máx. 2 decimales y regla estricta de huecos (`null` / celda vacía ≠ `0` verificado).
-- **Frontera limpia Nivel 1 / Nivel 2:** `Pendientes Compartidos` (`A:I`) y la supervisión viven en Nivel 1 (`Meta-Gemini`); `Tracking System` opera sobre `Tracking System - Base de Datos` (`Fichas_Diarias`).
+- **Entrega 1 (Completada — `TS-02` + `TS-03`):** núcleo puro completo (`L1` + `L2` + `Sección 7.0`), catálogos rescatados de `v2.3` (15 hábitos evolutivos, plantillas propuestas/libres/síntesis, factores en familias y 4 cuadrantes Russell/GEW), migrador `v2.x → v3.0`, `store.js` offline-first, `sync.js`, `apps-script/Code.gs` v3.0 (`43` columnas en `Fichas_Diarias` + `Pendientes A:I` intacto) y suite automática `tests/verify-core.mjs`.
+- **Entrega 2 (`TS-04` + `TS-05`, siguiente):** controles táctiles y vistas `buenos-dias` (sueño zoom, hitos, consola en vivo 4 ejes con tope Poka-Yoke, `Pendientes` y `Hábitos`) + `timeline` (barra 24h, bloques 4 capas y coactividades no lineales).
+- **Entrega 3 (`TS-06` + `TS-07` + `TS-08`):** vistas `emocional`, `ficha` (4 acordeones + inspector CSV/JSON/Raw) y `ajustes` (Drive, CRUD hábitos, plantillas, apariencia `16–20.5 px` y respaldo JSON).
 
-Documentación rectora del repositorio:
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md): constitución técnica y resumen completo de `L1` y `L2`.
-- [`REPO_MAP.md`](./REPO_MAP.md): mapa vivo de archivos, líneas exactas y contratos exportados.
-- [`.agent/rules/tracking-system.md`](./.agent/rules/tracking-system.md): reglas obligatorias para desarrollo asistido.
+Documentación del repositorio:
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md): constitución técnica, reconciliación `v2.3` → `v3.0` y contrato de 43 columnas.
+- [`REPO_MAP.md`](./REPO_MAP.md): árbol completo, `wc -l` exacto y símbolos exportados.
+- [`.agent/rules/tracking-system.md`](./.agent/rules/tracking-system.md): reglas obligatorias de ingeniería.
 
-## Estructura Actual (`TS-01` — Esqueleto Navegable)
+## Verificación y Ejecución Local
 
-```text
-.
-├── index.html                        # Cascarón oscuro + barra inferior de 5 pestañas
-├── manifest.json / sw.js / icon.svg  # Capa PWA (caché modular v3)
-├── css/
-│   ├── tokens.css                    # Variables de tema oscuro y colores de Capa 1
-│   ├── layout.css                    # Estructura móvil y navegación fija inferior
-│   └── components.css                # Tarjetas, badges y pestañas
-├── js/
-│   ├── main.js                       # Router hash mínimo + registro de Service Worker
-│   ├── schema.js                     # Contratos L1/L2 (sin DOM) — lógica en TS-02
-│   ├── store.js                      # Estado/offline-first (sin DOM) — lógica en TS-02
-│   ├── sync.js                       # Cliente Code.gs (sin DOM) — lógica en TS-03
-│   ├── utils/curves.js               # Curva no lineal y proyección — lógica en TS-02
-│   └── views/                        # 1 módulo por vista (TS-04 a TS-08)
-│       ├── buenos-dias.js
-│       ├── timeline.js
-│       ├── emocional.js
-│       ├── ficha.js
-│       └── ajustes.js
-└── apps-script/Code.gs               # Backend v2.3 conservado (se adapta en TS-02/TS-03)
+Validar el núcleo (sin dependencias externas, requiere Node 18+):
+
+```bash
+node tests/verify-core.mjs
 ```
 
-## Ejecución Local
-
-No requiere instalación ni compilación. Desde la raíz del repositorio:
+Servir la PWA localmente (no requiere compilación):
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Abre `http://localhost:8080/` para navegar entre las 5 vistas (`#buenos-dias`, `#timeline`, `#emocional`, `#ficha`, `#ajustes`).
-
 ## Despliegue
 
-1. **GitHub Pages (Frontend):** en `Settings` → `Pages`, selecciona rama `main` y carpeta `/ (root)`.
-2. **Google Apps Script (Backend, pendiente de adaptación v3.0 en `TS-02`/`TS-03`):**
+1. **GitHub Pages:** `Settings` → `Pages` → rama `main`, carpeta `/ (root)` *(mientras completamos las Entregas 2 y 3, puede apuntarse temporalmente a `legacy-v2` si se prefiere usar la interfaz `v2.3` a diario)*.
+2. **Google Apps Script (`apps-script/Code.gs` v3.0):**
    - Abre `Tracking System - Base de Datos` → `Extensiones` → `Apps Script`.
-   - Pega `apps-script/Code.gs` y define `API_TOKEN` en **Propiedades del script**.
+   - Pega `apps-script/Code.gs` y define `API_TOKEN` (y opcionalmente `PENDIENTES_SHEET_ID`) en **Propiedades del script**.
    - Publica como aplicación web (`Ejecutar como: Yo`, `Acceso: Cualquier persona`).
-   - Guarda la URL `/exec` y el token únicamente en la vista `Ajustes` del dispositivo (`localStorage`).
-
-## Estado del Roadmap
-
-- **`TS-01` (Completado):** respaldo `legacy-v2`, docs núcleo, reglas del repo, esqueleto modular y `REPO_MAP.md`.
-- **`TS-02`–`TS-03` (Siguiente):** implementación de `L1` (`schema`, `store`, `sync`, `Code.gs` v3.0) y sync ida/vuelta.
-- **`TS-04`–`TS-08`:** implementación de las 5 vistas de `L2`.
-- **Hito 3:** 7 días de uso real estable desde móvil antes de abrir `L3`–`L6`.
+   - Guarda la URL `/exec` y el token únicamente en `Ajustes` del dispositivo (`localStorage`).

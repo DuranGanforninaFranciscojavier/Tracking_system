@@ -1,78 +1,63 @@
 # Arquitectura — Tracking System v3.0 (Constitución Técnica)
 
-Actualizado: 2026-12-26 · Estado: `TS-01` (Hito 0, Ruta B)
+Actualizado: 2026-12-26 · Entrega 1 completada (`TS-02` + `TS-03`: Núcleo `L1`/`L2`/`7.0`, catálogos rescatados de `v2.3`, migrador y `Code.gs` v3.0).
 
-Este documento resume las bases vigentes (`L1` y `L2`) que sustituyen a `Pulso v2` (respaldado íntegro en la rama `legacy-v2`).
+## 1. Modelo de Ramas y Plan de Entregas
 
-## 1. Transición `legacy-v2` → `v3.0` y Frontera de Niveles
+- **`legacy-v2` (`51026bd`):** respaldo congelado de `Pulso v2.3` monolítico.
+- **`main`:** aplicación `v3.0` estable para uso diario en GitHub Pages (incluyendo los 7 días de contraste real).
+- **`next` / `feat/*`:** una vez cerrada la Entrega 3 en `main`, el desarrollo futuro (`L3`–`L6`) continúa inmediatamente en una rama separada sin congelar trabajo ni romper el uso diario.
+- **3 Entregas modulares en `main`:**
+  - **Entrega 1 (Hecho — `TS-02` + `TS-03`):** núcleo puro (`utils`, `catalogs`, `schema`, `projections`, `migrate`, `store-io`, `store`, `sync`), `Code.gs` v3.0, `sw.js` y `tests/verify-core.mjs`.
+  - **Entrega 2 (`TS-04` + `TS-05`):** controles táctiles reutilizables (`float-slider`, `nonlinear-slider`, `dual-range`, barra superior de fecha/estado), vista `buenos-dias` (sueño 24h con zoom, hitos adaptativos, consola en vivo 4 ejes con tope Poka-Yoke, `Pendientes A:I` y `Hábitos de hoy`) y vista `timeline` (barra 24h, división/edición 4 capas y coactividades globales).
+  - **Entrega 3 (`TS-06` + `TS-07` + `TS-08`):** vista `emocional` (clima base + plantillas propuestas/libres/síntesis, factores y Russell/GEW), vista `ficha` (4 acordeones, navegador de fechas e inspector CSV/JSON/Raw) y vista `ajustes` (Drive, CRUD hábitos con aviso `> 5` activos, plantillas, apariencia `16–20.5 px` y respaldo JSON).
 
-- **Fin del monolito (Ruta B):** se retiran `app.js` (4.890 líneas), `styles.css` (2.004 líneas) y el `index.html` previo. El frontend se reconstruye como módulos ES nativos sobre `Tracking System - Base de Datos` limpia (coste cero de migración).
-- **Nivel 1 — Bitutoría (Google Drive):** cogobernanza, supervisión vespertina, `00 - Dashboard`, `02 - Mesa de Coordinación`, `03 - Perfil Operativo` y `Pendientes Compartidos` (rango caliente `A:I` intacto para Muse). `Eventos diarios` queda retirado.
-- **Nivel 2 — Tracking System (Drive + GitHub):** documentación funcional en `01 - Biblia/` (`L1`–`L6`) bajo el principio de **Ley Consolidada** (sobrescritura única por dominio). El código fuente vive exclusivamente en GitHub.
-- **Control de vigencia:**
-  - `[VIGENTE]`: `L1` (Núcleo, Filosofía y Datos) y `L2` (Captura Diaria y 4 Ejes). Únicos dominios en alcance de v3.0.
-  - `[PENDIENTE]`: `L3` (UX/Insights), `L4` (Planificación Anti-H6), `L5` (Economía/Constitución) y `L6` (Satélite Android). Prohibido programarlos antes de superar la **Puerta de Realidad** (Hito 3: 7 días seguidos de uso real móvil sin tocar arquitectura).
-  - `[BORRADOR]`: ideas en exploración; no son norma hasta consolidarse.
+## 2. Reconciliación `Pulso v2.3` + `L1`/`L2` + `Sección 7.0`
 
-## 2. Primeros Principios y Reglas de Datos (`L1`)
+- **Donde había conflicto, manda `v3.0` (`L1`/`L2`/`7.0`):**
+  - Desaparecen las categorías planas con «Social» y la pureza separada; rige el bloque de **4 capas ortogonales**.
+  - En `Tracking System` y `Fichas_Diarias` rigen sufijos `_m` (minutos), `_d` (días), `_pct` (`0–100`), `_c` (monedas reservadas `L5`). `min`/`max` se reservan solo para extremos de rango (`hora_min`, `hora_max`).
+  - `Eventos diarios` queda retirado; `Pendientes Compartidos` (Nivel 1) mantiene intactas sus **16 columnas actuales** (`A:I` calientes para Muse + `J:P` extendidas, `Hechas`, `Log_Pendientes`).
+- **Todo lo rescatado de `v2.3` sin conflicto:**
+  - Día lógico con corte a las **`05:00`** (`300..1740` m lógicos), zoom contextual de sueño (`21:30–01:00` laborable, `22:00–04:30` finde, `Ver 24h`) y cálculo cruzado `sueno_m = despertar(hoy) − acostarse(ayer)` (`60..960` m).
+  - Consola de sesión en vivo con cronómetro, 4 ejes y **tope Poka-Yoke** en `descanso`/`ocio` (al vencer sin ampliarse antes, divide automáticamente en bloque limpio hasta `tope_m` + bloque `deriva` por el exceso).
+  - Hitos adaptativos rápidos (`llegada` con recepción del hogar, `comer` sin móvil, `ducha` con momento y `% fría`).
+  - Bandeja offline-first de `Pendientes Compartidos` (`create`/`complete`/`postpone`, remapeo `local_* -> P-XXX` y `minutos_acumulados`).
+  - 15 hábitos evolutivos (Tipos A `accion`, B `restriccion`, C `con_datos`; grupos `cuidado`/`gestion`/`foco`; estados `activo`/`sugerencia`/`pausado`; micro-victorias `⭐`; aviso si `> 5` activos).
+  - `RegistroEmocional` unificado blindado (clima base + `cierre_laboral`, `recepcion_hogar`, `cierre_nocturno`, `nota_libre`, `friccion`, `satisfaccion`, `bloqueo`, `idea_captura`, `sintesis_bloque`, factores en familias máx. 4 y cuadrícula Russell/GEW máx. 3).
+  - Coactividades globales con override manual opcional `_m`, hueco vespertino `sin_dato_tarde_m` (`16:00–21:30`), apariencia (`16–20.5 px`, 5 fuentes), inspector CSV/JSON/Raw, respaldo JSON y migración transparente `v2.x → v3.0`.
 
-- **Cero fricción antes que riqueza teórica:** los valores por defecto cubren el caso habitual con 0 toques. Registrar un bloque estándar exige 2–3 toques.
-- **Invariante blindado (hechos vs. percepción):** las métricas observables de tiempo y conducta jamás se mezclan con sliders subjetivos. Ningún dato emocional bonifica ni penaliza métricas de disciplina ni la futura economía de `L5`.
-- **Sufijos de unidad obligatorios en esquemas y columnas:**
-  - `_m`: minutos (ej. `sueno_m`, `foco_m`).
-  - `_d`: días (ej. `racha_d`).
-  - `_pct`: porcentaje de 0 a 100 (ej. `trabajo_movil_pct`).
-  - `_c`: monedas (reservado para `L5`).
-  - `min` y `max` se reservan exclusivamente para extremos de rango (ej. `hora_min`, `hora_max`), nunca como abreviatura de minutos.
-- **Precisión numérica:** sliders continuos en formato `float` con máximo 2 decimales (ej. `7.25`, `-3.50`).
-- **Regla estricta de huecos:** cualquier apartado no rellenado o día sin registro se guarda como `null` en JSON y celda vacía en Google Sheets. Nunca se escribe `0` falso; `0` significa exclusivamente ausencia verificada.
+## 3. Reglas de Datos (`L1`) e Invariante Blindado
 
-## 3. Modelo de Captura Diaria (`L2`)
+- **Regla estricta de huecos (3 precisiones):**
+  1. Dato ausente o no registrado = `null` en JSON y celda vacía en Sheets; nunca `0` falso (`0` = ausencia verificada). Un día sin bloques (`bloques_tiempo.length === 0`) proyecta `null` en columnas `_m` de Capa 1/2/`sin_dato_tarde_m`.
+  2. `nota_breve` es acumulativa separada por `' | '` (`appendAccumulativeNote`), sin sobrescribir ni duplicar.
+  3. Ante corrección humana directa posterior, prevalece el dato humano dejando rastro en `nota_breve`.
+- **Precisión numérica:** sliders continuos en `float` con máx. 2 decimales (`roundFloat2` preserva `null` y evita `-0`).
+- **Invariante emocional blindado:** ningún slider ni etiqueta emocional (`valencia_m10_10`, `energia_0_10`, `cansancio_0_10`, plantillas, Russell/GEW) altera métricas de tiempo, hábitos, `micro_victorias_n` ni la futura economía de `L5`.
 
-### 3.1 Las 5 Vistas Activas (Mobile-First, Tema Oscuro `#121212`)
+## 4. Modelo de 4 Capas Ortogonales (`L2` / `Sección 7.0`)
 
-1. **`buenos-dias`:** selector visual de sueño 24h con zoom, slider continuo `descanso_0_10` (`0.00`–`10.00`), `jornada_tipo` (`laborable` | `finde` | `festivo` | `atipico`) y nota breve opcional.
-2. **`timeline`:** línea temporal editable/divisible con slider de doble punto y bloques de 4 capas ortogonales.
-3. **`emocional`:** captura unificada con `valencia_m10_10` (`-10.00` a `+10.00`), `energia_0_10` (`0.00`–`10.00`), `cansancio_0_10` (`0.00`–`10.00`), chips de emoción y contexto breve. Puramente descriptiva y blindada.
-4. **`ficha`:** consolidado en 4 apartados (Sueño y Jornada, Bloques 4 Ejes/Coactividades, Clima Emocional, Estado de Sincronización) con selector bidireccional para revisar o corregir cualquier `fecha_iso`.
-5. **`ajustes`:** URL WebApp `Code.gs` y token personal en `localStorage`, estado de cola offline, reintento manual y exportación JSON.
+- **Capa 1 — `eje_1_intencion` (excluyente, suma 100% del tiempo libre):** `foco` | `gestion` | `cuidado` | `ocio` | `descanso` | `deriva`.
+- **Capa 2 — `eje_2_compania` (ortogonal, no aditiva):** `solo` (defecto) | `familia` | `amigos` | `conocidos`.
+- **Capa 3 — Objeto y micro-cierres (opcional):** `objeto_ref_tipo` (`tarea`|`habito`|`null`), `objeto_ref_id`, `vinculos`, `objeto_tags` (filtrados dinámicamente por `eje_1 × eje_2`), `objeto_texto`, `micro_cierres_ids`.
+- **Capa 4 — `coactividad_dispersion` (opcional):** `{ tipo, pct_0_100 }` en `trabajo_movil` | `comunicacion` | `audio_fondo` | `video` | `feed_scroll` | `dispersion`. Curva no lineal biyectiva con 45% del recorrido dedicado a `5–25%` y `100%` separado. Proyección: `round(duracion_bloque_m * pct_0_100 / 100)`.
 
-### 3.2 Bloques de Tiempo: 4 Capas Ortogonales
+## 5. Contrato `apps-script/Code.gs` v3.0 (43 Columnas)
 
-Separa dimensiones independientes para no enfrentar categorías incompatibles (como «Social» frente a «Ocio» o «Gestión»):
+- **`Fichas_Diarias`** (upsert único por `fecha_iso`; paridad exacta validada con `tests/verify-core.mjs`):
+  - Base (7): `fecha_iso`, `schema_version`, `jornada_tipo`, `sueno_m`, `descanso_0_10`, `hora_acostarse`, `hora_despertar`.
+  - Capa 1 + hueco (7): `foco_m`, `gestion_m`, `cuidado_m`, `ocio_m`, `descanso_m`, `deriva_m`, `sin_dato_tarde_m`.
+  - Capa 2 (4): `comp_solo_m`, `comp_familia_m`, `comp_amigos_m`, `comp_conocidos_m`.
+  - Capa 4 (6): `coact_trabajo_movil_m`, `coact_comunicacion_m`, `coact_audio_fondo_m`, `coact_video_m`, `coact_feed_scroll_m`, `coact_dispersion_m`.
+  - Hábitos y tareas (6): `ducha_momento`, `ducha_fria_pct`, `comer_sin_movil`, `habitos_cumplidos_n`, `micro_victorias_n`, `tareas_vinculadas`.
+  - Clima y plantillas (10): `valencia_m10_10`, `energia_0_10`, `cansancio_0_10`, `lab_balance_m10_10`, `lab_desgaste_0_10`, `recepcion_hogar_m10_10`, `cierre_dia_m10_10`, `cierre_ahora_m10_10`, `emociones_tags`, `registros_emocionales_n`.
+  - Respaldo (3): `nota_breve`, `raw_state_json`, `updated_at_iso`.
+- **Otras pestañas:** `Eventos_Atomicos`, `Config_Habitos`, `Config_Plantillas`; y en `PENDIENTES_SHEET_ID` (opcional): `Pendientes` (`A:I` + `J:P`), `Hechas` y `Log_Pendientes`.
+- **Endpoints:** `doGet` (`ping`, `getDay`, `getPendientes`, `getBootstrap`) y `doPost` con `API_TOKEN` + `LockService` (`upsertDay`, `saveHabitsCfg`, `saveTemplatesCfg`, `mutatePendientes`).
 
-- **Capa 1 — `eje_1_intencion` (excluyente; suma 100% del tiempo libre):** `foco` | `gestion` | `cuidado` | `ocio` | `descanso` | `deriva`.
-- **Capa 2 — `eje_2_compania` (ortogonal; no suma horas al reloj):** `solo` (por defecto, 0 toques) | `familia` | `amigos` | `conocidos`.
-- **Capa 3 — Objeto y micro-cierres (opcional):** `objeto_ref_id` (tarea `P-XXX` o hábito), `objeto_tags` / `objeto_texto` (chips filtrados por cruce `eje_1` + `eje_2`) y `micro_cierres_ids`.
-- **Capa 4 — `coactividad_dispersion` (opcional):** lista `{ tipo, pct_0_100 }` con `tipo` en `trabajo_movil` | `comunicacion` | `audio_fondo` | `video` | `feed_scroll` | `dispersion`. El slider usa **curva no lineal** (alta resolución en `5–25%` y `100%` separado). Proyección efectiva: `round(duracion_bloque_m * pct_0_100 / 100)`.
+## 6. Reglas Modulares y Seguridad
 
-## 4. Persistencia Offline-First y Contrato `Code.gs`
-
-- **Identidad y estado:** `schema_version: "3.0"`, clave primaria única `fecha_iso` (`YYYY-MM-DD`). Cada edición se guarda al instante en `localStorage`, entra en cola offline con reintento automático y admite lectura/edición bidireccional de fechas pasadas.
-- **Upsert en pestaña `Fichas_Diarias` (`Tracking System - Base de Datos`):**
-  - Base: `fecha_iso`, `schema_version`, `sueno_m`, `descanso_0_10`, `jornada_tipo`.
-  - Capa 1: `foco_m`, `gestion_m`, `cuidado_m`, `ocio_m`, `descanso_m`, `deriva_m`.
-  - Capa 2 (informativa, no aditiva): `comp_solo_m`, `comp_familia_m`, `comp_amigos_m`, `comp_conocidos_m`.
-  - Capa 4 (minutos efectivos): `coact_trabajo_movil_m`, `coact_comunicacion_m`, `coact_audio_fondo_m`, `coact_video_m`, `coact_feed_scroll_m`, `coact_dispersion_m`.
-  - Clima emocional: `valencia_m10_10`, `energia_0_10`, `cansancio_0_10`, `emociones_tags`.
-  - Respaldo: `raw_state_json`, `updated_at_iso`.
-
-## 5. Constitución Modular del Código y Puente Drive ↔ GitHub
-
-- **Stack sin fricción:** HTML5 + CSS3 + JavaScript ES Modules nativos (`<script type="module">`), sin bundlers ni compilación; 100% compatible con GitHub Pages.
-- **Límite duro anti-monolito:** ningún archivo `.js` o `.css` supera `~300` líneas (en `TS-01`, `< 120` líneas por archivo nuevo). Si un módulo se acerca al límite, se divide antes de añadir funcionalidad.
-- **Separación estricta de responsabilidades:**
-  - `index.html`: cascarón de navegación, `#view-root` y carga de `js/main.js`.
-  - `css/`: `tokens.css`, `layout.css`, `components.css`.
-  - `js/schema.js`, `js/store.js`, `js/sync.js`, `js/utils/`: lógica pura de datos, estado, red y utilidades (**prohibido tocar el DOM**).
-  - `js/views/`: un archivo independiente por vista (`buenos-dias.js`, `timeline.js`, `emocional.js`, `ficha.js`, `ajustes.js`).
-  - `apps-script/Code.gs`: backend aislado (v2.3 conservado intacto en `TS-01`; adaptación a v3.0 en `TS-02`/`TS-03`).
-- **Seguridad y sincronía:** cero código fuente en Drive; cero secretos, tokens o IDs privados en GitHub. Al cerrar cada ticket se actualiza obligatoriamente `REPO_MAP.md` (árbol, líneas exactas y símbolos exportados, sin código fuente).
-
-## 6. Roadmap Resumido
-
-- **Hito 0 (`TS-01`, actual):** respaldo `legacy-v2`, reglas/docs núcleo y esqueleto ES Modules + `REPO_MAP.md`.
-- **Hito 1 (`TS-02`–`TS-03`):** núcleo `L1` (`schema`, `store`, `sync`, `Code.gs` v3.0) y prueba ida/vuelta con 1 ficha real.
-- **Hito 2 (`TS-04`–`TS-08`):** vistas `L2` (1 vista por ticket).
-- **Hito 3:** Puerta de Realidad (7 días de uso real móvil sin cambios estructurales).
-- **Hito 4+:** destilar y construir `L6`, `L4`, `L5` y `L3` de forma secuencial.
+- Stack nativo HTML5 + CSS3 + ES Modules sin bundler, tope duro `~300` L por archivo `.js`/`.css`/`.gs`, **cero acceso al DOM** fuera de `js/main.js` y `js/views/*`.
+- Cero secretos en GitHub (`API_TOKEN` y URL `/exec` solo en Script Properties y `localStorage`); cero código fuente en Drive; `REPO_MAP.md` actualizado en cada ticket.
+- Verificación automática del núcleo: `node tests/verify-core.mjs`.
