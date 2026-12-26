@@ -87,8 +87,8 @@ export const DEFAULT_TEMPLATES_CATALOG = Object.freeze([
     cardinalidad: 'unica_dia', alcance: 'sintesis', ventana_tipo: 'jornada_laboral',
     cadencia: 'laborables', estado_vida: 'activo',
     sliders: Object.freeze([
-      { key: 'balance_m10_10', label: 'Balance emocional de jornada', hora_min: -10, hora_max: 10, bipolar: true },
-      { key: 'desgaste_0_10', label: 'Desgaste físico / mental', hora_min: 0, hora_max: 10, bipolar: false }
+      { key: 'balance_m10_10', label: '⚖️ Balance emocional de jornada', hora_min: -10, hora_max: 10, bipolar: true },
+      { key: 'lab_energia_m10_10', label: '⚡ Energía tras jornada (-10 muy cansado · +10 hiperactivo)', hora_min: -10, hora_max: 10, bipolar: true }
     ]),
     factores_catalogo: 'laboral', positivo: true, texto_modo: 'off', emociones: false
   }),
@@ -97,7 +97,7 @@ export const DEFAULT_TEMPLATES_CATALOG = Object.freeze([
     cardinalidad: 'unica_dia', alcance: 'instante', ventana_tipo: 'ninguna',
     cadencia: 'diario', estado_vida: 'activo',
     sliders: Object.freeze([
-      { key: 'clima_m10_10', label: 'Recepción del hogar', hora_min: -10, hora_max: 10, bipolar: true }
+      { key: 'clima_m10_10', label: '❤️ Recepción del hogar', hora_min: -10, hora_max: 10, bipolar: true }
     ]),
     factores_catalogo: null, positivo: false, texto_modo: '1_linea', emociones: true
   }),
@@ -106,8 +106,8 @@ export const DEFAULT_TEMPLATES_CATALOG = Object.freeze([
     cardinalidad: 'unica_dia', alcance: 'mixto', ventana_tipo: 'dia_completo',
     cadencia: 'diario', estado_vida: 'activo',
     sliders: Object.freeze([
-      { key: 'percepcion_dia_m10_10', label: 'Percepción global del día', hora_min: -10, hora_max: 10, bipolar: true },
-      { key: 'sensacion_acostarse_m10_10', label: 'Sensación al acostarme', hora_min: -10, hora_max: 10, bipolar: true }
+      { key: 'percepcion_dia_m10_10', label: '🌙 Percepción global del día', hora_min: -10, hora_max: 10, bipolar: true },
+      { key: 'sensacion_acostarse_m10_10', label: '🛏️ Sensación al acostarme', hora_min: -10, hora_max: 10, bipolar: true }
     ]),
     factores_catalogo: null, positivo: false, texto_modo: 'libre', emociones: true
   }),
@@ -116,9 +116,8 @@ export const DEFAULT_TEMPLATES_CATALOG = Object.freeze([
     cardinalidad: 'multiple', alcance: 'instante', ventana_tipo: 'ninguna',
     estado_vida: 'activo', fija: true,
     sliders: Object.freeze([
-      { key: 'valencia_m10_10', label: 'Valencia emocional', hora_min: -10, hora_max: 10, bipolar: true },
-      { key: 'energia_0_10', label: 'Energía / activación', hora_min: 0, hora_max: 10, bipolar: false },
-      { key: 'cansancio_0_10', label: 'Cansancio', hora_min: 0, hora_max: 10, bipolar: false }
+      { key: 'valencia_m10_10', label: '⚖️ Valencia emocional', hora_min: -10, hora_max: 10, bipolar: true },
+      { key: 'energia_m10_10', label: '⚡ Energía (-10 muy cansado · +10 hiperactivo)', hora_min: -10, hora_max: 10, bipolar: true }
     ]),
     factores_catalogo: null, positivo: false, texto_modo: 'libre', emociones: true
   }),

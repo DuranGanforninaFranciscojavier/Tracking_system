@@ -1,5 +1,5 @@
 /**
- * js/utils/time.js — Día lógico (corte 05:00), rangos horarios y cálculo de sueño
+ * js/utils/time.js — Día lógico (corte 05:00), rangos horarios, sueño e hito inteligente
  * PROHIBIDO tocar el DOM desde este módulo.
  *
  * Convenciones:
@@ -181,4 +181,61 @@ export function computeUncoveredWindowMinutes(
     }
   }
   return Math.max(0, Math.round((safeMax - safeMin) - covered));
+}
+
+/**
+ * Determina el siguiente hito inteligente rescatando el criterio contextual de legacy-v2
+ * adaptado a los 6 hitos fijos (despertar, llegada, comer, ducha, cenar, acostarse).
+ * @param {object} day
+ * @param {Date} [date]
+ * @returns {'despertar'|'llegada'|'comer'|'ducha'|'cenar'|'acostarse'}
+ */
+export function inferSmartMilestone(day, date = new Date()) {
+  const ck = day?.checkins || {};
+  const isLab = (day?.jornada_tipo || 'laborable') === 'laborable';
+  const wakeDone = Boolean(ck.despertar || day?.sueno?.hora_despertar);
+  const bedDone = Boolean(ck.acostarse || (day?.sueno?.hora_acostarse_m !== null && day?.sueno?.hora_acostarse_m !== undefined));
+  const seg = inferDaySegment(date);
+  const nowM = nowLogicalMins(date);
+
+  if (!wakeDone && (seg === 'manana' || (!isLab && seg === 'trabajo' && !ck.comer) || nowM < 900)) {
+    return 'despertar';
+  }
+  if (isLab && !ck.llegada && nowM >= 930 && nowM < 1170) return 'llegada';
+  if (!ck.comer && nowM >= 780 && nowM < 1140) return 'comer';
+  if (!ck.ducha && nowM >= 900 && nowM < 1320) return 'ducha';
+  if (!ck.cenar && nowM >= 1200 && nowM < 1440) return 'cenar';
+  if (!bedDone && (seg === 'noche' || nowM >= 1290)) return 'acostarse';
+
+  const order = ['despertar', ...(isLab ? ['llegada'] : []), 'comer', 'ducha', 'cenar', 'acostarse'];
+  const doneMap = {
+    despertar: wakeDone,
+    llegada: Boolean(ck.llegada),
+    comer: Boolean(ck.comer),
+    ducha: Boolean(ck.ducha),
+    cenar: Boolean(ck.cenar),
+    acostarse: bedDone
+  };
+  return order.find((id) => !doneMap[id]) || (seg === 'noche' ? 'acostarse' : 'despertar');
+}
+
+/**
+ * Calcula los extremos visuales del eje Timeline arrancando en hora_despertar
+ * (o fallback 05:00 si es null, manteniendo el corte lógico interno en 300..1740).
+ * @param {object} day
+ * @returns {{ hora_min: number, hora_max: number, isDynamic: boolean }}
+ */
+export function getTimelineAxisBounds(day) {
+  const wakeStr = day?.sueno?.hora_despertar || day?.checkins?.despertar || null;
+  const wakeM = hhmmToLogicalMins(wakeStr);
+  if (wakeM === null) {
+    return { hora_min: LOGICAL_DAY_CUTOFF_M, hora_max: LOGICAL_DAY_END_M, isDynamic: false };
+  }
+  const roundedWake = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(LOGICAL_DAY_END_M - 60, Math.floor(wakeM / 5) * 5));
+  const blocks = Array.isArray(day?.bloques_tiempo) ? day.bloques_tiempo : [];
+  const earliestBlock = blocks.length
+    ? Math.min(...blocks.map((b) => Number(b.inicio_m ?? roundedWake)))
+    : roundedWake;
+  const startM = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(roundedWake, Math.floor(earliestBlock / 5) * 5));
+  return { hora_min: startM, hora_max: LOGICAL_DAY_END_M, isDynamic: true };
 }

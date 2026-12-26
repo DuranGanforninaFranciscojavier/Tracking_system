@@ -46,6 +46,11 @@ export const DEFAULT_HABITS_CATALOG = Object.freeze([
     franja: 'sobremesa', categoria_default: '', micro_victoria: true, meta_schema: {}
   }),
   rawHabit({
+    id: 'cenar_sin_movil', icono: '🌙', nombre: 'Cenar sin móvil', tipo: 'restriccion', grupo: 'foco',
+    vinculable: false, estado_vida: 'activo', cadencia: 'diario', semanal_n: 0,
+    franja: 'noche', categoria_default: '', micro_victoria: true, meta_schema: {}
+  }),
+  rawHabit({
     id: 'deporte', icono: '🏋️', nombre: 'Deporte / Entreno', tipo: 'con_datos', grupo: 'cuidado',
     vinculable: true, estado_vida: 'sugerencia', cadencia: 'semanal_n', semanal_n: 3,
     franja: 'tarde', categoria_default: 'cuidado', micro_victoria: true,
@@ -120,7 +125,7 @@ const DEFAULT_HABIT_MAP = Object.freeze(
   Object.fromEntries(DEFAULT_HABITS_CATALOG.map((h) => [h.id, h]))
 );
 
-const NON_LINKABLE_IDS = new Set(['ducha', 'comer_sin_movil', 'alimentacion_kefir']);
+const NON_LINKABLE_IDS = new Set(['ducha', 'comer_sin_movil', 'cenar_sin_movil', 'alimentacion_kefir']);
 
 /**
  * Normaliza una definición de hábito v2.x/v3.0 garantizando sufijos _m/_pct/_0_10 en meta_schema.

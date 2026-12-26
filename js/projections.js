@@ -25,10 +25,10 @@ export const FICHAS_DIARIAS_HEADERS = Object.freeze([
   'comp_solo_m', 'comp_familia_m', 'comp_amigos_m', 'comp_conocidos_m',
   'coact_trabajo_movil_m', 'coact_comunicacion_m', 'coact_audio_fondo_m',
   'coact_video_m', 'coact_feed_scroll_m', 'coact_dispersion_m',
-  'ducha_momento', 'ducha_fria_pct', 'comer_sin_movil',
+  'ducha_momento', 'ducha_fria_pct', 'comer_sin_movil', 'cenar_sin_movil',
   'habitos_cumplidos_n', 'micro_victorias_n', 'tareas_vinculadas',
-  'valencia_m10_10', 'energia_0_10', 'cansancio_0_10',
-  'lab_balance_m10_10', 'lab_desgaste_0_10', 'recepcion_hogar_m10_10',
+  'valencia_m10_10', 'energia_m10_10', 'acostarse_energia_m10_10',
+  'lab_balance_m10_10', 'lab_energia_m10_10', 'recepcion_hogar_m10_10',
   'cierre_dia_m10_10', 'cierre_ahora_m10_10',
   'emociones_tags', 'registros_emocionales_n',
   'nota_breve', 'raw_state_json', 'updated_at_iso'
@@ -160,6 +160,7 @@ export function projectDayToSheetRow(record, options = {}) {
   const m = computeDayMetrics(record, options);
   const duchaReg = record?.registros_habito?.ducha || null;
   const csmReg = record?.registros_habito?.comer_sin_movil || null;
+  const cenarReg = record?.registros_habito?.cenar_sin_movil || null;
   const labRec = findProposed(record, 'cierre_laboral');
   const hogarRec = findProposed(record, 'recepcion_hogar');
   const noctRec = findProposed(record, 'cierre_nocturno');
@@ -171,7 +172,7 @@ export function projectDayToSheetRow(record, options = {}) {
   const wakeHHMM = record?.sueno?.hora_despertar || record?.checkins?.despertar || null;
   const bedHHMM = record?.sueno?.hora_acostarse_m !== null && record?.sueno?.hora_acostarse_m !== undefined
     ? minsToHHMM(record.sueno.hora_acostarse_m)
-    : null;
+    : (record?.checkins?.acostarse || null);
   const duchasPct = roundFloat2(duchaReg?.metadatos?.fria_pct ?? duchaReg?.metadatos?.porcentaje_pct);
 
   return {
@@ -202,14 +203,15 @@ export function projectDayToSheetRow(record, options = {}) {
     ducha_momento: duchaReg?.metadatos?.momento || (duchaReg?.estado === 'fallado' ? 'sin_ducha' : null),
     ducha_fria_pct: duchasPct,
     comer_sin_movil: csmReg?.estado || null,
+    cenar_sin_movil: cenarReg?.estado || null,
     habitos_cumplidos_n: m.habitos_cumplidos_n,
     micro_victorias_n: m.micro_victorias_n,
     tareas_vinculadas: tareasStr || null,
     valencia_m10_10: roundFloat2(clima.valencia_m10_10),
-    energia_0_10: roundFloat2(clima.energia_0_10),
-    cansancio_0_10: roundFloat2(clima.cansancio_0_10),
+    energia_m10_10: roundFloat2(clima.energia_m10_10),
+    acostarse_energia_m10_10: roundFloat2(record?.sueno?.acostarse_energia_m10_10),
     lab_balance_m10_10: roundFloat2(labRec?.metricas?.balance_m10_10 ?? labRec?.metricas?.balance),
-    lab_desgaste_0_10: roundFloat2(labRec?.metricas?.desgaste_0_10 ?? labRec?.metricas?.desgaste),
+    lab_energia_m10_10: roundFloat2(labRec?.metricas?.lab_energia_m10_10 ?? labRec?.metricas?.energia_m10_10),
     recepcion_hogar_m10_10: roundFloat2(hogarRec?.metricas?.clima_m10_10 ?? hogarRec?.metricas?.clima),
     cierre_dia_m10_10: roundFloat2(noctRec?.metricas?.percepcion_dia_m10_10 ?? noctRec?.metricas?.percepcion_dia),
     cierre_ahora_m10_10: roundFloat2(noctRec?.metricas?.sensacion_acostarse_m10_10 ?? noctRec?.metricas?.sensacion_acostarse),

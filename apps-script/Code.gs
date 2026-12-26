@@ -1,5 +1,5 @@
 /**
- * Tracking System v3.0 · Conector Google Apps Script (Vía A)
+ * Tracking System v3.1 · Conector Google Apps Script (Vía A)
  * Propiedades del Script:
  *   - API_TOKEN           (obligatorio): clave secreta personal.
  *   - PENDIENTES_SHEET_ID (opcional): ID de "Pendientes Compartidos" (rango A:I intacto).
@@ -20,10 +20,10 @@ const FICHAS_DIARIAS_HEADERS = [
   'comp_solo_m', 'comp_familia_m', 'comp_amigos_m', 'comp_conocidos_m',
   'coact_trabajo_movil_m', 'coact_comunicacion_m', 'coact_audio_fondo_m',
   'coact_video_m', 'coact_feed_scroll_m', 'coact_dispersion_m',
-  'ducha_momento', 'ducha_fria_pct', 'comer_sin_movil',
+  'ducha_momento', 'ducha_fria_pct', 'comer_sin_movil', 'cenar_sin_movil',
   'habitos_cumplidos_n', 'micro_victorias_n', 'tareas_vinculadas',
-  'valencia_m10_10', 'energia_0_10', 'cansancio_0_10',
-  'lab_balance_m10_10', 'lab_desgaste_0_10', 'recepcion_hogar_m10_10',
+  'valencia_m10_10', 'energia_m10_10', 'acostarse_energia_m10_10',
+  'lab_balance_m10_10', 'lab_energia_m10_10', 'recepcion_hogar_m10_10',
   'cierre_dia_m10_10', 'cierre_ahora_m10_10',
   'emociones_tags', 'registros_emocionales_n',
   'nota_breve', 'raw_state_json', 'updated_at_iso'
@@ -235,7 +235,7 @@ function doGet(e) {
   if (!auth.ok) return jsonResponse_(auth);
   const action = p.action || 'ping', fecha = p.fecha_iso || p.dia_logico;
   try {
-    if (action === 'ping') return jsonResponse_({ ok: true, status: 'Tracking System conector v3.0 activo' });
+    if (action === 'ping') return jsonResponse_({ ok: true, status: 'Tracking System conector v3.1 activo' });
     if (action === 'getDay') { if (!fecha) return jsonResponse_({ ok: false, error: 'Falta fecha_iso' }); const r = readDayRaw_(fecha); return jsonResponse_({ ok: true, found: r.found, raw_state: r.raw_state }); }
     if (action === 'getPendientes') return jsonResponse_({ ok: true, pendientes: readPendientes_() });
     if (action === 'getBootstrap') {

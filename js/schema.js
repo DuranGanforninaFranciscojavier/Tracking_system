@@ -12,8 +12,9 @@ import {
 } from './utils/time.js';
 import { MAX_EMOTIONS_PER_RECORD, MAX_FACTORS_PER_RECORD, getTemplateById } from './catalogs/templates.js';
 
-export const SCHEMA_VERSION = '3.0';
-export const VIEW_IDS = Object.freeze(['buenos-dias', 'timeline', 'emocional', 'ficha', 'ajustes']);
+export const SCHEMA_VERSION = '3.1';
+export const VIEW_IDS = Object.freeze(['live', 'timeline', 'emocional', 'ficha', 'ajustes']);
+export const CHECKIN_IDS = Object.freeze(['despertar', 'llegada', 'comer', 'ducha', 'cenar', 'acostarse']);
 export const JORNADA_TIPOS = Object.freeze(['laborable', 'finde', 'festivo', 'atipico']);
 export const EJE_1_INTENCION = Object.freeze(['foco', 'gestion', 'cuidado', 'ocio', 'descanso', 'deriva']);
 export const EJE_2_COMPANIA = Object.freeze(['solo', 'familia', 'amigos', 'conocidos']);
@@ -220,12 +221,19 @@ export function createEmptyDayRecord(fechaIso = computeLogicalDayIso()) {
     fecha_iso: safeDate,
     jornada_tipo: isWeekendIso(safeDate) ? 'finde' : 'laborable',
     updated_at_iso: new Date().toISOString(),
-    sueno: { hora_acostarse_m: null, hora_despertar: null, sueno_manual_m: null, descanso_0_10: null, nota_breve: null },
-    checkins: { despertar: null, llegada: null, comer: null, ducha: null, active_session: null },
+    sueno: {
+      hora_acostarse_m: null,
+      hora_despertar: null,
+      sueno_manual_m: null,
+      descanso_0_10: null,
+      acostarse_energia_m10_10: null,
+      nota_breve: null
+    },
+    checkins: { despertar: null, llegada: null, comer: null, ducha: null, cenar: null, acostarse: null, active_session: null },
     bloques_tiempo: [],
     coactividades_override_m: {},
     registros_habito: {},
-    clima_emocional: { valencia_m10_10: null, energia_0_10: null, cansancio_0_10: null, emociones_tags: [], contexto_breve: null },
+    clima_emocional: { valencia_m10_10: null, energia_m10_10: null, emociones_tags: [], contexto_breve: null },
     registros_emocionales: [],
     nota_breve: null
   };
@@ -247,9 +255,9 @@ export function validateDayRecord(record) {
   };
 
   checkFloatRange(record.sueno?.descanso_0_10, 0, 10, 'sueno.descanso_0_10');
+  checkFloatRange(record.sueno?.acostarse_energia_m10_10, -10, 10, 'sueno.acostarse_energia_m10_10');
   checkFloatRange(record.clima_emocional?.valencia_m10_10, -10, 10, 'clima_emocional.valencia_m10_10');
-  checkFloatRange(record.clima_emocional?.energia_0_10, 0, 10, 'clima_emocional.energia_0_10');
-  checkFloatRange(record.clima_emocional?.cansancio_0_10, 0, 10, 'clima_emocional.cansancio_0_10');
+  checkFloatRange(record.clima_emocional?.energia_m10_10, -10, 10, 'clima_emocional.energia_m10_10');
 
   if (!Array.isArray(record.bloques_tiempo)) {
     errors.push('bloques_tiempo debe ser un array.');

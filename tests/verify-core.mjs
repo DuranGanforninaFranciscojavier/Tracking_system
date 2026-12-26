@@ -11,7 +11,9 @@ import {
   computeAutoSleepMinutes,
   computeLogicalDayIso,
   computeUncoveredWindowMinutes,
+  getTimelineAxisBounds,
   hhmmToLogicalMins,
+  inferSmartMilestone,
   isWeekendIso,
   minsToHHMM,
   shiftIsoDate
@@ -26,6 +28,9 @@ import {
 import { getSuggestedObjectTags } from '../js/catalogs/axes-tags.js';
 import { DEFAULT_HABITS_CATALOG } from '../js/catalogs/habits.js';
 import {
+  CHECKIN_IDS,
+  SCHEMA_VERSION,
+  VIEW_IDS,
   createActiveSession,
   createEmptyDayRecord,
   createTimeBlock,
@@ -52,7 +57,7 @@ import {
   saveDayRecord
 } from '../js/store.js';
 
-// 1. time.js — corte 05:00, sueño cruzando medianoche y hueco vespertino
+// 1. time.js — corte 05:00, sueño cruzando medianoche, hito inteligente y eje Timeline dinámico
 assert.equal(computeLogicalDayIso(new Date(2026, 11, 27, 2, 30)), '2026-12-26');
 assert.equal(computeLogicalDayIso(new Date(2026, 11, 27, 5, 0)), '2026-12-27');
 assert.equal(shiftIsoDate('2026-12-31', 1), '2027-01-01');
@@ -63,6 +68,22 @@ const sleep = computeAutoSleepMinutes('07:30', hhmmToLogicalMins('23:30'));
 assert.equal(sleep?.sueno_m, 480);
 assert.equal(computeAutoSleepMinutes('07:30', null), null);
 assert.equal(computeUncoveredWindowMinutes([[960, 1080], [1020, 1140]]), 150);
+
+const emptyDayForAxis = createEmptyDayRecord('2026-12-26');
+assert.deepEqual(getTimelineAxisBounds(emptyDayForAxis), { hora_min: 300, hora_max: 1740, isDynamic: false });
+const wakeDay = createEmptyDayRecord('2026-12-26');
+wakeDay.sueno.hora_despertar = '07:33';
+assert.deepEqual(getTimelineAxisBounds(wakeDay), { hora_min: 450, hora_max: 1740, isDynamic: true });
+assert.equal(inferSmartMilestone(emptyDayForAxis, new Date(2026, 11, 26, 8, 0)), 'despertar');
+wakeDay.checkins.despertar = '07:33';
+wakeDay.jornada_tipo = 'laborable';
+assert.equal(inferSmartMilestone(wakeDay, new Date(2026, 11, 26, 16, 10)), 'llegada');
+wakeDay.checkins.llegada = '16:15';
+wakeDay.checkins.comer = '14:30';
+wakeDay.checkins.ducha = '16:30';
+assert.equal(inferSmartMilestone(wakeDay, new Date(2026, 11, 26, 21, 15)), 'cenar');
+wakeDay.checkins.cenar = '21:15';
+assert.equal(inferSmartMilestone(wakeDay, new Date(2026, 11, 26, 23, 0)), 'acostarse');
 
 // 2. curves.js — biyección, zoom 5–25%, huecos y nota acumulativa
 assert.ok(pctToSliderPos(25) - pctToSliderPos(5) > 0.4, 'El tramo 5–25% debe ocupar >40% del recorrido');
@@ -79,11 +100,16 @@ assert.equal(projectCoactivityMinutes(60, null), null);
 assert.equal(appendAccumulativeNote('A', 'B'), 'A | B');
 assert.equal(appendAccumulativeNote('A | B', 'B'), 'A | B');
 
-// 3. Catálogos de chips (ejemplo L2 ocio + amigos)
+// 3. Catálogos de chips y constantes v3.1
+assert.equal(SCHEMA_VERSION, '3.1');
+assert.equal(VIEW_IDS[0], 'live');
+assert.equal(CHECKIN_IDS.length, 6);
+assert.ok(DEFAULT_HABITS_CATALOG.some((h) => h.id === 'cenar_sin_movil'));
 const ocioAmigos = getSuggestedObjectTags('ocio', 'amigos');
 assert.ok(ocioAmigos.includes('cochera') && ocioAmigos.includes('cine'));
 
-// 4. Día vacío — regla estricta de huecos (cero falsos ceros)
+// 4. Día vacío — regla estricta de huecos (cero falsos ceros) y 44 columnas / 43 CSV
+assert.equal(FICHAS_DIARIAS_HEADERS.length, 44);
 const empty = createEmptyDayRecord('2026-12-26');
 assert.equal(validateDayRecord(empty).ok, true);
 const emptyRow = projectDayToSheetRow(empty, { habitsCfg: DEFAULT_HABITS_CATALOG });
@@ -91,7 +117,13 @@ assert.equal(emptyRow.sueno_m, null);
 assert.equal(emptyRow.foco_m, null);
 assert.equal(emptyRow.comp_amigos_m, null);
 assert.equal(emptyRow.valencia_m10_10, null);
+assert.equal(emptyRow.energia_m10_10, null);
+assert.equal(emptyRow.acostarse_energia_m10_10, null);
+assert.equal(emptyRow.lab_energia_m10_10, null);
+assert.equal(emptyRow.cenar_sin_movil, null);
 assert.equal(emptyRow.sin_dato_tarde_m, null);
+const emptyCsvLines = buildDailyCsv(empty, { habitsCfg: DEFAULT_HABITS_CATALOG }).split('\n');
+assert.equal(emptyCsvLines[0].split(',').length, 43);
 
 // 5. Ejemplos canónicos L2 + sesión con tope vencido (Poka-Yoke) + invariante emocional
 const day = createEmptyDayRecord('2026-12-26');
@@ -104,6 +136,7 @@ assert.equal(overdue.length, 2);
 assert.equal(overdue[0].eje_1_intencion, 'descanso');
 assert.equal(overdue[1].eje_1_intencion, 'deriva');
 day.bloques_tiempo = [b1, b2, b3, b4, ...overdue];
+day.registros_habito.cenar_sin_movil = { habito_id: 'cenar_sin_movil', estado: 'cumplido', metadatos: {} };
 assert.equal(splitTimeBlockAtMidpoint(b1).length, 2);
 
 const metricsBase = computeDayMetrics(day, { habitsCfg: DEFAULT_HABITS_CATALOG });
@@ -118,18 +151,30 @@ assert.equal(metricsBase.coact_stats.audio_fondo.efectivo_m, 80);
 assert.equal(metricsBase.coact_stats.trabajo_movil.efectivo_m, 12);
 assert.equal(metricsBase.task_mins.CutPlanner, 60);
 
-// Blindaje emocional: +9.5 vs -9.5 no cambian micro_victorias_n ni foco_m
-const dayPos = { ...day, clima_emocional: { ...day.clima_emocional, valencia_m10_10: 9.5 } };
-const dayNeg = { ...day, clima_emocional: { ...day.clima_emocional, valencia_m10_10: -9.5 } };
+// Blindaje emocional: valores extremos en valencia, energia y acostarse_energia no cambian micro_victorias_n ni foco_m
+const dayPos = {
+  ...day,
+  sueno: { ...day.sueno, acostarse_energia_m10_10: 8.5 },
+  clima_emocional: { ...day.clima_emocional, valencia_m10_10: 9.5, energia_m10_10: 9.25 }
+};
+const dayNeg = {
+  ...day,
+  sueno: { ...day.sueno, acostarse_energia_m10_10: -8.5 },
+  clima_emocional: { ...day.clima_emocional, valencia_m10_10: -9.5, energia_m10_10: -9.25 }
+};
 const mPos = computeDayMetrics(dayPos, { habitsCfg: DEFAULT_HABITS_CATALOG });
 const mNeg = computeDayMetrics(dayNeg, { habitsCfg: DEFAULT_HABITS_CATALOG });
 assert.equal(mPos.micro_victorias_n, mNeg.micro_victorias_n);
 assert.equal(mPos.habitos_cumplidos_n, mNeg.habitos_cumplidos_n);
 assert.equal(mPos.eje_1.foco, mNeg.eje_1.foco);
+const rowPos = projectDayToSheetRow(dayPos, { habitsCfg: DEFAULT_HABITS_CATALOG });
+assert.equal(rowPos.cenar_sin_movil, 'cumplido');
+assert.equal(rowPos.energia_m10_10, 9.25);
+assert.equal(rowPos.acostarse_energia_m10_10, 8.5);
 assert.ok(buildAtomicEvents(dayPos).length >= 6);
-assert.ok(buildDailyCsv(dayPos).includes('fecha_iso'));
+assert.ok(buildDailyCsv(dayPos).includes('cenar_sin_movil'));
 
-// 6. Migración real v2.3 -> v3.0 + store + remapeo + backup
+// 6. Migración v2.3 -> v3.1 y v3.0 -> v3.1 (preservando null) + store + remapeo + backup
 const legacyV2 = {
   schema_version: 2.3,
   dia_logico: '2026-12-24',
@@ -144,13 +189,39 @@ const legacyV2 = {
   registros_habito: { ducha: { estado: 'cumplido', metadatos: { momento: 'antes_comer', fria_pct: 40 } } }
 };
 const mig = migrateRecordToV3(legacyV2);
-assert.equal(mig.schema_version, '3.0');
+assert.equal(mig.schema_version, '3.1');
+assert.equal(mig.checkins.acostarse, '23:30');
 assert.equal(mig.bloques_tiempo[0].eje_1_intencion, 'ocio');
 assert.equal(mig.bloques_tiempo[0].eje_2_compania, 'amigos');
 assert.equal(mig.bloques_tiempo[0].coactividad_dispersion[0].tipo, 'audio_fondo');
-assert.equal(mig.bloques_tiempo.length, 3); // descanso excedido dividido en descanso + deriva
+assert.equal(mig.bloques_tiempo.length, 3);
 assert.equal(mig.bloques_tiempo[2].eje_1_intencion, 'deriva');
-assert.ok(mig.registros_emocionales.some((r) => r.plantilla_id === 'cierre_laboral'));
+const migLab = mig.registros_emocionales.find((r) => r.plantilla_id === 'cierre_laboral');
+assert.equal(migLab?.metricas?.lab_energia_m10_10, -6.25);
+
+const v30Pop = {
+  schema_version: '3.0',
+  fecha_iso: '2026-12-25',
+  clima_emocional: { valencia_m10_10: 3, energia_0_10: 8, cansancio_0_10: 2.5, emociones_tags: [] },
+  registros_emocionales: [
+    { id: 'e1', plantilla_id: 'cierre_laboral', metricas: { balance_m10_10: 2, desgaste_0_10: 4.5 } }
+  ]
+};
+const mig30Pop = migrateRecordToV3(v30Pop);
+assert.equal(mig30Pop.schema_version, '3.1');
+assert.equal(mig30Pop.clima_emocional.energia_m10_10, 5.5);
+assert.equal(mig30Pop.registros_emocionales[0].metricas.lab_energia_m10_10, -4.5);
+
+const v30Null = {
+  schema_version: '3.0',
+  fecha_iso: '2026-12-23',
+  clima_emocional: { valencia_m10_10: null, energia_0_10: null, cansancio_0_10: null, emociones_tags: [] },
+  registros_emocionales: [{ id: 'e2', plantilla_id: 'cierre_laboral', metricas: { balance_m10_10: null, desgaste_0_10: null } }]
+};
+const mig30Null = migrateRecordToV3(v30Null);
+assert.equal(mig30Null.clima_emocional.energia_m10_10, null);
+assert.equal(mig30Null.sueno.acostarse_energia_m10_10, null);
+assert.equal(mig30Null.registros_emocionales[0].metricas.lab_energia_m10_10, undefined);
 
 saveDayRecord(mig);
 saveDayPatch('2026-12-24', { nota_breve: 'ok' });
@@ -161,12 +232,13 @@ assert.equal(getDayRecord('2026-12-24').bloques_tiempo[0].objeto_ref_id, 'P-042'
 const backup = exportFullBackup();
 assert.equal(importFullBackup(backup).imported_days >= 1, true);
 
-// 7. Code.gs — sintaxis y paridad exacta de FICHAS_DIARIAS_HEADERS
+// 7. Code.gs — sintaxis y paridad exacta de FICHAS_DIARIAS_HEADERS (44 cols)
 const codeGs = fs.readFileSync(path.resolve('apps-script/Code.gs'), 'utf8');
 new vm.Script(codeGs, { filename: 'apps-script/Code.gs' });
 const hdrMatch = codeGs.match(/const FICHAS_DIARIAS_HEADERS = (\[[\s\S]*?\]);/);
 assert.ok(hdrMatch, 'No se encontró FICHAS_DIARIAS_HEADERS en Code.gs');
 const gsHeaders = Array.from(vm.runInNewContext(hdrMatch[1]));
+assert.equal(gsHeaders.length, 44);
 assert.deepEqual(gsHeaders, [...FICHAS_DIARIAS_HEADERS]);
 
 // 8. Fronteras arquitectónicas: 0 DOM en núcleo y tope <= 300 L en todo .js/.css/.gs
@@ -213,4 +285,4 @@ const pulled = await pullDayRecord('2026-12-26');
 assert.equal(pulled.fecha_iso, '2026-12-26');
 assert.equal(pulled.bloques_tiempo.length, dayPos.bloques_tiempo.length);
 
-console.log(`OK — Todos los tests L1/L2/7.0, migración v2.3, sync roundtrip, paridad Code.gs (${gsHeaders.length} columnas) y límites <= 300 L superados.`);
+console.log(`OK — Todos los tests v3.1 (L1/L2/7.0), migración v2.3/v3.0->v3.1, sync roundtrip, paridad Code.gs (${gsHeaders.length} columnas) y límites <= 300 L superados.`);

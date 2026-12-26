@@ -123,7 +123,11 @@ export function resetDayRecord(fechaIso) {
 
 export function getHabitsCfg() {
   const saved = readJson(STORE_KEYS.HABITS_CFG, null) || readJson(STORE_KEYS.LEGACY_HABITS_CFG, null);
-  const src = Array.isArray(saved) && saved.length > 0 ? saved : DEFAULT_HABITS_CATALOG;
+  const src = Array.isArray(saved) && saved.length > 0 ? [...saved] : [...DEFAULT_HABITS_CATALOG];
+  if (!src.some((h) => h && h.id === 'cenar_sin_movil')) {
+    const def = DEFAULT_HABITS_CATALOG.find((h) => h.id === 'cenar_sin_movil');
+    if (def) src.push(def);
+  }
   return src.map(normalizeHabitDefinition).filter(Boolean);
 }
 
