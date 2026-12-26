@@ -1,0 +1,206 @@
+/* Estilos específicos — Emocional (TS-06), Ficha (TS-07) y Ajustes (TS-08) */
+.block-card,
+.card,
+.btn-xs,
+.btn-sm {
+  scroll-margin-top: 76px;
+}
+
+/* Cuadrícula Russell / GEW y factores (TS-06) */
+.emo-quad-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.emo-quad {
+  padding: 0.45rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.emo-quad-title {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.factor-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-top: 0.25rem;
+}
+
+.record-item {
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.shield-banner {
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-soft);
+  border: 1px solid rgba(94, 234, 212, 0.3);
+  font-size: 0.72rem;
+  color: var(--accent);
+}
+
+/* Acordeones Ficha del día (TS-07) */
+.ficha-acc {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.ficha-acc > summary {
+  list-style: none;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.ficha-acc > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ficha-acc-body {
+  padding: 0 var(--space-4) var(--space-4);
+  border-top: 1px solid rgba(47, 51, 62, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.kv-box {
+  padding: 0.42rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.kv-label {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+
+.kv-val {
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+.code-box {
+  margin: 0;
+  padding: 0.6rem;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Sub-pestañas y paneles Ajustes (TS-08) */
+.subtabs-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.28rem;
+}
+
+.subtab-btn {
+  appearance: none;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  padding: 0.38rem 0.2rem;
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.subtab-btn.is-active {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.warn-banner {
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--status-warn-soft);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: var(--status-warn);
+  font-size: 0.74rem;
+}
+
+.appearance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.appearance-opt {
+  appearance: none;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+  padding: 0.55rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.14rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.appearance-opt.is-active {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.danger-zone {
+  padding: 0.65rem;
+  border-radius: var(--radius-md);
+  background-color: var(--status-danger-soft);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tracking-system-v3-ts05';
+const CACHE_NAME = 'tracking-system-v3-0';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './css/components.css',
   './css/controls.css',
   './css/views.css',
+  './css/views-extra.css',
   './js/main.js',
   './js/schema.js',
   './js/projections.js',
@@ -30,6 +31,8 @@ const ASSETS = [
   './js/ui/live-console.js',
   './js/ui/tasks-habits-panel.js',
   './js/ui/block-card.js',
+  './js/ui/emotion-editor.js',
+  './js/ui/habits-config.js',
   './js/views/buenos-dias.js',
   './js/views/timeline.js',
   './js/views/emocional.js',

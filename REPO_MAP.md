@@ -1,6 +1,6 @@
 # REPO_MAP — Tracking System v3.0
 
-Actualizado: 2026-12-26 · Entrega 2 completada (`TS-04` + `TS-05`) · Respaldo v2.3: rama `legacy-v2` (`51026bd`)
+Actualizado: 2026-12-26 · **`v3.0` completa en `main`** (Entregas 1–3 cerradas: `TS-01` a `TS-08`) · Respaldo v2.3: rama `legacy-v2` (`51026bd`)
 
 > Regenerar obligatoriamente al cerrar cada entrega/ticket. Solo árbol, conteo exacto de líneas (`wc -l`) y contratos exportados (sin código fuente).
 
@@ -15,6 +15,7 @@ Actualizado: 2026-12-26 · Entrega 2 completada (`TS-04` + `TS-05`) · Respaldo 
 │   ├── controls.css                (201 L) — Float slider, curva no lineal, dual-range, barra 24h
 │   ├── layout.css                  (175 L) — Cascarón móvil, daybar, nav fija y toast
 │   ├── tokens.css                  (48 L)  — Tokens tema oscuro, estados y colores Capa 1
+│   ├── views-extra.css             (206 L) — Estilos emocional, ficha (acordeones) y ajustes
 │   └── views.css                   (217 L) — Estilos buenos-dias (TS-04) y timeline (TS-05)
 ├── js/
 │   ├── catalogs/
@@ -26,7 +27,9 @@ Actualizado: 2026-12-26 · Entrega 2 completada (`TS-04` + `TS-05`) · Respaldo 
 │   │   ├── checkins-panel.js       (155 L) — Hitos adaptativos (despertar/llegada/comer/ducha)
 │   │   ├── dom.js                  (77 L)  — Helper seguro el(), showToast y apariencia DOM
 │   │   ├── dual-range.js           (107 L) — Slider doble punto 05:00–05:00+1 (paso 5m)
+│   │   ├── emotion-editor.js       (170 L) — Cuadrícula Russell/GEW y factores por familias
 │   │   ├── float-slider.js         (142 L) — Slider float Poka-Yoke null ('—') vs 0.00 / ×
+│   │   ├── habits-config.js        (193 L) — CRUD hábitos evolutivos + aviso >5 activos
 │   │   ├── header-bar.js           (144 L) — Daybar fecha_iso, jornada, ⭐, sync y live dot
 │   │   ├── live-console.js         (204 L) — Consola en vivo 4 capas con tope Poka-Yoke
 │   │   ├── nonlinear-slider.js     (109 L) — Slider no lineal Capa 4 (zoom 5–25%)
@@ -35,10 +38,10 @@ Actualizado: 2026-12-26 · Entrega 2 completada (`TS-04` + `TS-05`) · Respaldo 
 │   │   ├── curves.js               (103 L) — Curva no lineal 5–25%, roundFloat2, nota '|' (sin DOM)
 │   │   └── time.js                 (184 L) — Día lógico 05:00, zoom sueño, hueco tarde (sin DOM)
 │   ├── views/
-│   │   ├── ajustes.js              (51 L)  — Stub vista Ajustes (Entrega 3 / TS-08)
+│   │   ├── ajustes.js              (254 L) — Vista Ajustes completa (TS-08)
 │   │   ├── buenos-dias.js          (206 L) — Vista Buenos días completa (TS-04)
-│   │   ├── emocional.js            (52 L)  — Stub vista Emocional (Entrega 3 / TS-06)
-│   │   ├── ficha.js                (52 L)  — Stub vista Ficha (Entrega 3 / TS-07)
+│   │   ├── emocional.js            (295 L) — Vista Emocional blindada completa (TS-06)
+│   │   ├── ficha.js                (233 L) — Vista Ficha 4 acordeones e inspector (TS-07)
 │   │   └── timeline.js             (238 L) — Vista Timeline 4 capas completa (TS-05)
 │   ├── main.js                     (92 L)  — Router hash, apariencia, daybar y registro SW
 │   ├── migrate.js                  (278 L) — Migrador v1/v2.x -> v3.0 sin pérdida (sin DOM)
@@ -52,11 +55,11 @@ Actualizado: 2026-12-26 · Entrega 2 completada (`TS-04` + `TS-05`) · Respaldo 
 ├── .gitignore                      (3 L)   — Exclusiones Git
 ├── ARCHITECTURE.md                 (63 L)  — Constitución técnica y reconciliación v2.3/v3.0
 ├── icon.svg                        (9 L)   — Icono SVG PWA
-├── index.html                      (62 L)  — Cascarón HTML5 ES Modules + daybar + toast
+├── index.html                      (63 L)  — Cascarón HTML5 ES Modules + daybar + toast
 ├── manifest.json                   (19 L)  — Manifiesto PWA
 ├── README.md                       (41 L)  — Guía v3.0, verificación y 3 entregas
-├── REPO_MAP.md                     (93 L)  — Este mapa del repositorio
-└── sw.js                           (72 L)  — Service Worker caché tracking-system-v3-ts05
+├── REPO_MAP.md                     (98 L)  — Este mapa del repositorio
+└── sw.js                           (75 L)  — Service Worker caché tracking-system-v3-0
 ```
 
 ## Contratos y Símbolos Exportados
@@ -83,11 +86,13 @@ Actualizado: 2026-12-26 · Entrega 2 completada (`TS-04` + `TS-05`) · Respaldo 
   - `js/ui/live-console.js`: `startLinkedLiveSession`, `renderLiveConsole`.
   - `js/ui/tasks-habits-panel.js`: `renderTasksAndHabits`.
   - `js/ui/block-card.js`: `createBlockCardElement`.
+  - `js/ui/emotion-editor.js`: `buildEmotionGrid`, `buildFactorSelector`.
+  - `js/ui/habits-config.js`: `renderHabitsConfigPanel`.
   - `js/main.js`: `navigateTo`, `initApp`.
   - `js/views/*`: `viewMeta` (`{ id, title, subtitle, ticket }`) y `renderView(container)`.
 
-## Verificación (`Entrega 2`)
+## Verificación (`v3.0` Completa)
 
-- Todos los archivos `.js`, `.css` y `.gs` están en **≤ 281 líneas**.
+- Todos los archivos `.js`, `.css` y `.gs` están en **≤ 295 líneas** (`js/views/emocional.js` máx. `295 L`).
 - Cero referencias a `document.` fuera de `js/main.js`, `js/ui/*` y `js/views/*`.
-- `node tests/verify-core.mjs`: **OK** · Navegador local E2E (`buenos-dias` + `timeline` + persistencia tras recarga): **PASS** (`0` errores de consola).
+- `node tests/verify-core.mjs`: **OK** · Navegador local E2E (las 5 vistas + persistencia tras recarga): **PASS** (`0` errores de consola).

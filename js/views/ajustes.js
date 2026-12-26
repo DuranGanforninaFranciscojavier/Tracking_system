@@ -1,51 +1,254 @@
 /**
- * js/views/ajustes.js — Vista 5: Configuración local y cola offline
- * Contrato L1/L2 (implementación prevista en TS-08).
+ * js/views/ajustes.js — Vista 5: Drive, Hábitos, Plantillas, Apariencia y Respaldo (TS-08)
  */
+import { VALID_FONT_SIZES } from '../schema.js';
+import { DEFAULT_TEMPLATES_CATALOG, getTemplateById } from '../catalogs/templates.js';
+import {
+  exportFullBackup,
+  getActiveDateIso,
+  getAppearance,
+  getSyncQueue,
+  getTasksQueue,
+  getTemplatesCfg,
+  importFullBackup,
+  resetDayRecord,
+  saveAppearance,
+  saveTemplatesCfg
+} from '../store.js';
+import {
+  flushSyncQueue,
+  getSyncConfig,
+  isSyncConfigured,
+  pingSync,
+  pullBootstrap,
+  pullPendientes,
+  pushTemplatesConfig,
+  setSyncConfig
+} from '../sync.js';
+import { applyAppearanceToDom, el, showToast } from '../ui/dom.js';
+import { renderHabitsConfigPanel } from '../ui/habits-config.js';
 
 export const viewMeta = Object.freeze({
   id: 'ajustes',
   title: 'Ajustes',
-  subtitle: 'Conexión local y respaldo JSON',
+  subtitle: 'Drive, hábitos, apariencia y respaldo',
   ticket: 'TS-08'
 });
 
-const CONTRACT_ITEMS = [
-  'URL WebApp de Code.gs y token guardados únicamente en localStorage.',
-  'Estado de cola offline y botón de reintento manual vía sync.js.',
-  'Exportación JSON local de respaldo sin exponer credenciales en GitHub.'
+const SUBTABS = [
+  ['drive', '☁️ Drive'],
+  ['habitos', '🌱 Hábitos'],
+  ['plantillas', '✍️ Plantillas'],
+  ['apariencia', '🎨 Estilo'],
+  ['respaldo', '💾 Backup']
 ];
 
+const FONT_OPTIONS = [
+  ['system', 'Sistema', 'Plus Jakarta · Limpia'],
+  ['hyperlegible', 'Hiperlegible', 'Atkinson · Alta claridad'],
+  ['rounded', 'Redondeada', 'Nunito · Suave'],
+  ['serif', 'Editorial', 'Literata · Pausada'],
+  ['mono', 'Técnica', 'JetBrains · 16:15–21:30']
+];
+
+const SIZE_LABELS = { '16': 'Compacto', '17.5': 'Estándar', '19': 'Cómodo', '20.5': 'Grande' };
+
 /**
- * Renderiza el cascarón de la vista Ajustes dentro de container.
+ * Renderiza la vista completa Ajustes dentro de container.
  * @param {HTMLElement} container
  */
 export function renderView(container) {
-  const card = document.createElement('section');
-  card.className = 'card';
+  let activeTab = 'drive';
+  let armedReset = false;
 
-  const header = document.createElement('div');
-  header.className = 'card-header';
-  const title = document.createElement('h2');
-  title.className = 'card-title';
-  title.textContent = viewMeta.title;
-  const badge = document.createElement('span');
-  badge.className = 'contract-meta';
-  badge.textContent = viewMeta.ticket;
-  header.append(title, badge);
+  const tabsBar = el('div', { className: 'subtabs-bar' });
+  const paneCard = el('section', { className: 'card' });
+  container.append(tabsBar, paneCard);
 
-  const desc = document.createElement('p');
-  desc.className = 'card-text';
-  desc.textContent = 'Esqueleto modular para configuración local segura y sincronización.';
+  function renderTabs() {
+    tabsBar.replaceChildren(...SUBTABS.map(([id, lbl]) => el('button', {
+      type: 'button',
+      className: `subtab-btn${activeTab === id ? ' is-active' : ''}`,
+      textContent: lbl,
+      onClick: () => { activeTab = id; armedReset = false; renderTabs(); renderPane(); }
+    })));
+  }
 
-  const list = document.createElement('ul');
-  list.className = 'contract-list';
-  CONTRACT_ITEMS.forEach((text) => {
-    const li = document.createElement('li');
-    li.textContent = text;
-    list.append(li);
-  });
+  function renderDrivePane() {
+    const cfg = getSyncConfig();
+    const inUrl = el('input', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec', value: cfg.endpointUrl || '' });
+    const inToken = el('input', { type: 'password', placeholder: 'API_TOKEN de Propiedades del Script', value: cfg.token || '' });
+    const qDays = getSyncQueue().length;
+    const qTasks = getTasksQueue().length;
+    const statusEl = el('div', {
+      className: 'subtext mono',
+      textContent: isSyncConfigured()
+        ? `Configurado · cola pendiente: ${qDays} ficha(s), ${qTasks} tarea(s)`
+        : 'Sin configurar (operando 100% local offline).'
+    });
 
-  card.append(header, desc, list);
-  container.append(card);
+    paneCard.replaceChildren(
+      el('h2', { className: 'card-title', textContent: '☁️ Conexión Google Apps Script (Vía A)' }),
+      el('p', { className: 'subtext', textContent: '🔐 La URL /exec y el API_TOKEN se guardan solo en localStorage de este dispositivo; nunca en GitHub.' }),
+      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: 'URL Web App (/exec)' }), inUrl]),
+      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: 'Token secreto (API_TOKEN)' }), inToken]),
+      statusEl,
+      el('div', { className: 'row-actions' }, [
+        el('button', { type: 'button', className: 'btn-sm btn-primary', textContent: '💾 Guardar', onClick: () => { setSyncConfig({ endpointUrl: inUrl.value, token: inToken.value }); showToast('Ajustes de Drive guardados'); renderPane(); } }),
+        el('button', { type: 'button', className: 'btn-sm', textContent: '🔌 Probar', onClick: async () => {
+          setSyncConfig({ endpointUrl: inUrl.value, token: inToken.value });
+          const res = await pingSync();
+          showToast(res.ok ? `OK: ${res.status}` : `Error: ${res.error}`);
+        } }),
+        el('button', { type: 'button', className: 'btn-sm', textContent: '☁️ Sync cola', onClick: async () => {
+          const res = await flushSyncQueue();
+          showToast(`Subidas: ${res.flushed} · pendientes: ${res.remaining}`);
+          renderPane();
+        } }),
+        el('button', { type: 'button', className: 'btn-sm', textContent: '⬇️ Bootstrap', onClick: async () => {
+          try { await pullBootstrap(getActiveDateIso()); showToast('Bootstrap completo descargado'); renderPane(); }
+          catch (err) { showToast(`Error: ${err.message}`); }
+        } }),
+        el('button', { type: 'button', className: 'btn-sm', textContent: '📌 Pendientes', onClick: async () => {
+          try { const list = await pullPendientes(); showToast(`${list.length} pendientes actualizados`); }
+          catch (err) { showToast(`Error: ${err.message}`); }
+        } })
+      ])
+    );
+  }
+
+  function renderTemplatesPane() {
+    const cfg = getTemplatesCfg();
+    const setTplState = (id, nextState) => {
+      const next = DEFAULT_TEMPLATES_CATALOG.map((t) => {
+        const cur = getTemplateById(t.id, cfg);
+        return { id: t.id, nombre: t.nombre, rol: t.rol, estado_vida: t.id === id ? nextState : cur.estado_vida };
+      });
+      saveTemplatesCfg(next);
+      pushTemplatesConfig();
+      showToast(`Plantilla actualizada (${nextState})`);
+      renderPane();
+    };
+
+    const rows = DEFAULT_TEMPLATES_CATALOG.map((base) => {
+      const cur = getTemplateById(base.id, cfg);
+      return el('div', { className: 'habit-item' }, [
+        el('div', { className: 'habit-top' }, [
+          el('div', {}, [
+            el('div', { className: 'habit-title', textContent: `${base.icono} ${base.nombre}` }),
+            el('div', { className: 'subtext', textContent: `${base.rol}${base.fija ? ' · fija' : ''}` })
+          ]),
+          base.fija
+            ? el('span', { className: 'pill pill-ok', textContent: 'Activa (fija)' })
+            : el('div', { className: 'row-actions' }, ['activo', 'sugerencia', 'pausado'].map((st) => el('button', {
+              type: 'button',
+              className: `btn-xs${cur.estado_vida === st ? ' is-active' : ' btn-ghost'}`,
+              textContent: st === 'activo' ? '🟢' : (st === 'sugerencia' ? '💡' : '⏸️'),
+              onClick: () => setTplState(base.id, st)
+            })))
+        ])
+      ]);
+    });
+
+    paneCard.replaceChildren(
+      el('h2', { className: 'card-title', textContent: '✍️ Plantillas de Registro Emocional' }),
+      el('p', { className: 'subtext', textContent: 'Activa o pausa plantillas propuestas (1/día) y libres sin borrar registros pasados.' }),
+      el('div', { className: 'item-list' }, rows)
+    );
+  }
+
+  function renderAppearancePane() {
+    const cur = getAppearance();
+    const updateApp = (patch) => {
+      const next = saveAppearance(patch);
+      applyAppearanceToDom(next);
+      renderPane();
+    };
+
+    paneCard.replaceChildren(
+      el('h2', { className: 'card-title', textContent: '🎨 Apariencia y legibilidad' }),
+      el('span', { className: 'micro-label', textContent: 'Tamaño de interfaz (px)' }),
+      el('div', { className: 'appearance-grid' }, VALID_FONT_SIZES.map((sz) => el('button', {
+        type: 'button',
+        className: `appearance-opt${cur.fontSize === sz ? ' is-active' : ''}`,
+        onClick: () => updateApp({ fontSize: sz })
+      }, [
+        el('span', { className: 'field-label', textContent: `${SIZE_LABELS[sz] || sz} (${sz} px)` }),
+        el('span', { className: 'subtext', textContent: 'Escala móvil' })
+      ]))),
+      el('span', { className: 'micro-label', textContent: 'Familia tipográfica' }),
+      el('div', { className: 'appearance-grid' }, FONT_OPTIONS.map(([key, title, sample]) => el('button', {
+        type: 'button',
+        className: `appearance-opt${cur.fontFamily === key ? ' is-active' : ''}`,
+        onClick: () => updateApp({ fontFamily: key })
+      }, [
+        el('span', { className: 'field-label', textContent: title }),
+        el('span', { className: 'subtext', textContent: sample })
+      ])))
+    );
+  }
+
+  function renderBackupPane() {
+    const fileIn = el('input', {
+      type: 'file',
+      accept: 'application/json,.json',
+      onChange: async () => {
+        const file = fileIn.files?.[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          const res = importFullBackup(parsed);
+          applyAppearanceToDom(getAppearance());
+          showToast(`Importadas ${res.imported_days} ficha(s) (migración v3.0 aplicada)`);
+        } catch (err) {
+          showToast(`Archivo inválido: ${err.message}`);
+        }
+      }
+    });
+
+    paneCard.replaceChildren(
+      el('h2', { className: 'card-title', textContent: '💾 Respaldo JSON y mantenimiento' }),
+      el('p', { className: 'subtext', textContent: 'Exporta todas las fichas locales, hábitos, plantillas y apariencia. La importación migra automáticamente respaldos v2.x.' }),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-primary',
+        textContent: '⬇️ Descargar respaldo JSON',
+        onClick: () => {
+          const blob = new Blob([JSON.stringify(exportFullBackup(), null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = el('a', { href: url, download: `tracking-system-backup-${getActiveDateIso()}.json` });
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('Respaldo JSON generado');
+        }
+      }),
+      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: '⬆️ Importar respaldo JSON (v2.x o v3.0)' }), fileIn]),
+      el('div', { className: 'danger-zone' }, [
+        el('span', { className: 'subtext', textContent: `⚠️ Solo borra la ficha del día activo (${getActiveDateIso()})` }),
+        el('button', {
+          type: 'button',
+          className: 'btn-xs btn-danger',
+          textContent: armedReset ? 'Confirmar reset del día' : '🗑️ Reset ficha actual',
+          onClick: () => {
+            if (!armedReset) { armedReset = true; renderPane(); return; }
+            resetDayRecord(getActiveDateIso());
+            armedReset = false;
+            showToast(`Ficha ${getActiveDateIso()} reiniciada a null`);
+            renderPane();
+          }
+        })
+      ])
+    );
+  }
+
+  function renderPane() {
+    if (activeTab === 'drive') renderDrivePane();
+    else if (activeTab === 'habitos') renderHabitsConfigPanel(paneCard);
+    else if (activeTab === 'plantillas') renderTemplatesPane();
+    else if (activeTab === 'apariencia') renderAppearancePane();
+    else renderBackupPane();
+  }
+
+  renderTabs();
+  renderPane();
 }

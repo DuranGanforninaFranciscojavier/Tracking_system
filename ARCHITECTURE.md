@@ -1,16 +1,16 @@
 # Arquitectura — Tracking System v3.0 (Constitución Técnica)
 
-Actualizado: 2026-12-26 · Entrega 1 completada (`TS-02` + `TS-03`: Núcleo `L1`/`L2`/`7.0`, catálogos rescatados de `v2.3`, migrador y `Code.gs` v3.0).
+Actualizado: 2026-12-26 · **`v3.0` completa en `main`** (Entregas 1–3 cerradas y verificadas E2E).
 
 ## 1. Modelo de Ramas y Plan de Entregas
 
 - **`legacy-v2` (`51026bd`):** respaldo congelado de `Pulso v2.3` monolítico.
-- **`main`:** aplicación `v3.0` estable para uso diario en GitHub Pages (incluyendo los 7 días de contraste real).
-- **`next` / `feat/*`:** una vez cerrada la Entrega 3 en `main`, el desarrollo futuro (`L3`–`L6`) continúa inmediatamente en una rama separada sin congelar trabajo ni romper el uso diario.
-- **3 Entregas modulares en `main`:**
+- **`main`:** aplicación `v3.0` estable para uso diario en GitHub Pages.
+- **`next` / `feat/*`:** desarrollo futuro (`L3`–`L6`) en rama separada sin romper el uso diario en `main`.
+- **3 Entregas modulares en `main` (completadas):**
   - **Entrega 1 (Hecho — `TS-02` + `TS-03`):** núcleo puro (`utils`, `catalogs`, `schema`, `projections`, `migrate`, `store-io`, `store`, `sync`), `Code.gs` v3.0, `sw.js` y `tests/verify-core.mjs`.
-  - **Entrega 2 (`TS-04` + `TS-05`):** controles táctiles reutilizables (`float-slider`, `nonlinear-slider`, `dual-range`, barra superior de fecha/estado), vista `buenos-dias` (sueño 24h con zoom, hitos adaptativos, consola en vivo 4 ejes con tope Poka-Yoke, `Pendientes A:I` y `Hábitos de hoy`) y vista `timeline` (barra 24h, división/edición 4 capas y coactividades globales).
-  - **Entrega 3 (`TS-06` + `TS-07` + `TS-08`):** vista `emocional` (clima base + plantillas propuestas/libres/síntesis, factores y Russell/GEW), vista `ficha` (4 acordeones, navegador de fechas e inspector CSV/JSON/Raw) y vista `ajustes` (Drive, CRUD hábitos con aviso `> 5` activos, plantillas, apariencia `16–20.5 px` y respaldo JSON).
+  - **Entrega 2 (Hecho — `TS-04` + `TS-05`):** controles táctiles reutilizables (`float-slider`, `nonlinear-slider`, `dual-range`, `header-bar`), vista `buenos-dias` y vista `timeline` (4 capas ortogonales y coactividades globales).
+  - **Entrega 3 (Hecho — `TS-06` + `TS-07` + `TS-08`):** vista `emocional` (clima base + plantillas propuestas/libres/síntesis, factores y Russell/GEW), vista `ficha` (4 acordeones e inspector CSV/JSON/Raw) y vista `ajustes` (Drive, CRUD hábitos, plantillas, apariencia `16–20.5 px` y respaldo JSON).
 
 ## 2. Reconciliación `Pulso v2.3` + `L1`/`L2` + `Sección 7.0`
 
