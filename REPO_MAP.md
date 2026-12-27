@@ -41,7 +41,7 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-12`) en `main`** (arquitectura 3 capas:
 │   │   ├── live-console.js         (183 L) — Consola Live limpia con tareas legibles y tope automático
 │   │   ├── nonlinear-slider.js     (109 L) — Slider no lineal paralelo (zoom 5–25%)
 │   │   ├── sleep-panel.js          (158 L) — Despertar limpio (Descanso bipolar + sueño) y Acostarse
-│   │   ├── tasks-habits-panel.js   (270 L) — Tareas (≤3 palabras, sin IDs) y Hábitos de hoy
+│   │   ├── tasks-habits-panel.js   (298 L) — Tareas (≤3 palabras, sin IDs) y Hábitos colapsables a la derecha
 │   │   └── view-help.js            (61 L)  — Tarjetas de ayuda contextual visibles solo con ⓘ
 │   ├── utils/
 │   │   ├── curves.js               (103 L) — Curva no lineal 5–25%, roundFloat2, nota '|' (sin DOM)
@@ -72,7 +72,7 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-12`) en `main`** (arquitectura 3 capas:
 ├── manifest.json                   (19 L)  — Manifiesto PWA
 ├── README.md                       (47 L)  — Guía de uso, verificación y despliegue 3 capas (.gs)
 ├── REPO_MAP.md                     (120 L) — Este mapa del repositorio
-└── sw.js                           (104 L) — Service Worker v3-1-7 (no-cache revalidation + Google Fonts SWR)
+└── sw.js                           (104 L) — Service Worker v3-1-8 (no-cache revalidation + Google Fonts SWR)
 ```
 
 ## Contratos y Símbolos Exportados

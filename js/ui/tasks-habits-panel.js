@@ -66,6 +66,8 @@ function syncHabitAutoBlock(day, habit, reg) {
  */
 export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
   let showInboxForm = false;
+  let tasksCollapsed = false;
+  let habitsCollapsed = false;
   const expandedMeta = new Set();
 
   function renderTasks() {
@@ -74,9 +76,9 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
     const metrics = computeDayMetrics(day, { habitsCfg: getHabitsCfg() });
     const focusTasks = getTasksCache().filter((t) => ['hoy', 'semana', 'inbox'].includes(t.estado));
 
-    const form = showInboxForm ? buildInboxForm(() => { showInboxForm = false; renderTasks(); }) : null;
+    const form = !tasksCollapsed && showInboxForm ? buildInboxForm(() => { showInboxForm = false; renderTasks(); }) : null;
 
-    const listEl = focusTasks.length
+    const listEl = tasksCollapsed ? null : (focusTasks.length
       ? el('div', { className: 'item-list' }, focusTasks.slice(0, 12).map((t) => {
         const totalM = Number(t.minutos_acumulados || 0) + Number(metrics.task_mins[t.id] || 0);
         return el('div', { className: 'task-item' }, [
@@ -96,7 +98,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
           ])
         ]);
       }))
-      : el('div', { className: 'empty-hint', textContent: 'Sin tareas' });
+      : el('div', { className: 'empty-hint', textContent: 'Sin tareas' }));
 
     setChildren(tasksHost, [el('section', { className: 'card' }, [
       el('div', { className: 'card-header' }, [
@@ -104,12 +106,27 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
           '📌 Tareas ',
           el('span', { className: 'pill', textContent: String(focusTasks.length) })
         ]),
-        el('button', {
-          type: 'button',
-          className: `btn-xs${showInboxForm ? ' is-active' : ''}`,
-          textContent: showInboxForm ? '✕ Cerrar' : '➕ Nueva',
-          onClick: () => { showInboxForm = !showInboxForm; renderTasks(); }
-        })
+        el('div', { className: 'row-actions' }, [
+          el('button', {
+            type: 'button',
+            className: `btn-xs${showInboxForm && !tasksCollapsed ? ' is-active' : ''}`,
+            textContent: showInboxForm && !tasksCollapsed ? '✕ Cerrar' : '➕ Nueva',
+            onClick: () => {
+              if (tasksCollapsed) { tasksCollapsed = false; showInboxForm = true; }
+              else showInboxForm = !showInboxForm;
+              renderTasks();
+            }
+          }),
+          el('button', {
+            type: 'button',
+            className: 'block-toggle-btn',
+            title: 'Colapsar / desplegar Tareas',
+            'aria-label': 'Colapsar o desplegar Tareas',
+            'aria-expanded': String(!tasksCollapsed),
+            textContent: tasksCollapsed ? '▸' : '▾',
+            onClick: () => { tasksCollapsed = !tasksCollapsed; renderTasks(); }
+          })
+        ])
       ]),
       form,
       listEl
@@ -258,9 +275,20 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
     setChildren(habitsHost, [el('section', { className: 'card' }, [
       el('div', { className: 'card-header' }, [
         el('h2', { className: 'card-title' }, ['🌱 Hábitos ', el('span', { className: 'pill', textContent: `${metrics.habitos_cumplidos_n ?? 0}/${habits.length}` })]),
-        el('span', { className: 'contract-meta', textContent: day.jornada_tipo })
+        el('div', { className: 'row-actions' }, [
+          el('span', { className: 'contract-meta', textContent: day.jornada_tipo }),
+          el('button', {
+            type: 'button',
+            className: 'block-toggle-btn',
+            title: 'Colapsar / desplegar Hábitos',
+            'aria-label': 'Colapsar o desplegar Hábitos',
+            'aria-expanded': String(!habitsCollapsed),
+            textContent: habitsCollapsed ? '▸' : '▾',
+            onClick: () => { habitsCollapsed = !habitsCollapsed; renderHabits(); }
+          })
+        ])
       ]),
-      rows.length ? el('div', { className: 'item-list' }, rows) : el('div', { className: 'empty-hint', textContent: 'Sin hábitos' })
+      habitsCollapsed ? null : (rows.length ? el('div', { className: 'item-list' }, rows) : el('div', { className: 'empty-hint', textContent: 'Sin hábitos' }))
     ])]);
   }
 
