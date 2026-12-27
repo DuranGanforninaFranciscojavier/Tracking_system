@@ -22,9 +22,17 @@ export const COACTIVIDAD_TIPOS = Object.freeze([
   'trabajo_movil', 'comunicacion', 'audio_fondo', 'video', 'feed_scroll', 'dispersion'
 ]);
 export const HABIT_RECORD_STATES = Object.freeze(['cumplido', 'fallado', 'na']);
-export const VALID_FONT_SIZES = Object.freeze(['16', '17.5', '19', '20.5']);
+export const VALID_FONT_SIZES = Object.freeze(['16.5', '17', '17.5', '18', '18.5', '19', '19.5']);
+export function normalizeFontSize(raw) {
+  const str = String(raw ?? '').trim();
+  if (VALID_FONT_SIZES.includes(str)) return str;
+  const n = Number(str);
+  if (!str || !Number.isFinite(n)) return '17.5';
+  const rounded = Math.round(Math.max(16.5, Math.min(19.5, n)) * 2) / 2;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
 export const FONT_FAMILIES = Object.freeze({
-  system: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  system: '"Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   hyperlegible: '"Atkinson Hyperlegible", Verdana, Geneva, sans-serif',
   rounded: '"Nunito", "Segoe UI", Roboto, sans-serif',
   serif: '"Literata", Georgia, "Times New Roman", serif',
@@ -225,7 +233,7 @@ export function createEmptyDayRecord(fechaIso = computeLogicalDayIso()) {
       hora_acostarse_m: null,
       hora_despertar: null,
       sueno_manual_m: null,
-      descanso_0_10: null,
+      descanso_m10_10: null,
       acostarse_energia_m10_10: null,
       nota_breve: null
     },
@@ -254,7 +262,7 @@ export function validateDayRecord(record) {
     else if (roundFloat2(val) !== val) errors.push(`${label} excede 2 decimales.`);
   };
 
-  checkFloatRange(record.sueno?.descanso_0_10, 0, 10, 'sueno.descanso_0_10');
+  checkFloatRange(record.sueno?.descanso_m10_10, -10, 10, 'sueno.descanso_m10_10');
   checkFloatRange(record.sueno?.acostarse_energia_m10_10, -10, 10, 'sueno.acostarse_energia_m10_10');
   checkFloatRange(record.clima_emocional?.valencia_m10_10, -10, 10, 'clima_emocional.valencia_m10_10');
   checkFloatRange(record.clima_emocional?.energia_m10_10, -10, 10, 'clima_emocional.energia_m10_10');

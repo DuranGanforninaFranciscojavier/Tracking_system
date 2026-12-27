@@ -28,15 +28,9 @@ import {
 import { getSuggestedObjectTags } from '../js/catalogs/axes-tags.js';
 import { DEFAULT_HABITS_CATALOG } from '../js/catalogs/habits.js';
 import {
-  CHECKIN_IDS,
-  SCHEMA_VERSION,
-  VIEW_IDS,
-  createActiveSession,
-  createEmptyDayRecord,
-  createTimeBlock,
-  finalizeActiveSession,
-  splitTimeBlockAtMidpoint,
-  validateDayRecord
+  CHECKIN_IDS, SCHEMA_VERSION, VALID_FONT_SIZES, VIEW_IDS,
+  createActiveSession, createEmptyDayRecord, createTimeBlock,
+  finalizeActiveSession, normalizeFontSize, splitTimeBlockAtMidpoint, validateDayRecord
 } from '../js/schema.js';
 import {
   FICHAS_DIARIAS_HEADERS,
@@ -70,17 +64,24 @@ assert.equal(computeAutoSleepMinutes('07:30', null), null);
 assert.equal(computeUncoveredWindowMinutes([[960, 1080], [1020, 1140]]), 150);
 
 const emptyDayForAxis = createEmptyDayRecord('2026-12-26');
-assert.deepEqual(getTimelineAxisBounds(emptyDayForAxis), { hora_min: 300, hora_max: 1740, isDynamic: false });
+assert.deepEqual(getTimelineAxisBounds(emptyDayForAxis), { hora_min: 300, hora_max: 1740, isDynamicStart: false, isDynamicEnd: false, isDynamic: false });
 const wakeDay = createEmptyDayRecord('2026-12-26');
 wakeDay.sueno.hora_despertar = '07:33';
-assert.deepEqual(getTimelineAxisBounds(wakeDay), { hora_min: 450, hora_max: 1740, isDynamic: true });
+assert.deepEqual(getTimelineAxisBounds(wakeDay), { hora_min: 450, hora_max: 1740, isDynamicStart: true, isDynamicEnd: false, isDynamic: true });
+wakeDay.sueno.hora_acostarse_m = 1410;
+assert.deepEqual(getTimelineAxisBounds(wakeDay), { hora_min: 450, hora_max: 1410, isDynamicStart: true, isDynamicEnd: true, isDynamic: true });
+wakeDay.bloques_tiempo = [createTimeBlock({ inicio_m: 1400, fin_m: 1470 })];
+assert.equal(getTimelineAxisBounds(wakeDay).hora_max, 1470);
+wakeDay.bloques_tiempo = [];
 assert.equal(inferSmartMilestone(emptyDayForAxis, new Date(2026, 11, 26, 8, 0)), 'despertar');
 wakeDay.checkins.despertar = '07:33';
+for (const jt of ['finde', 'festivo', 'atipico']) {
+  wakeDay.jornada_tipo = jt;
+  assert.notEqual(inferSmartMilestone(wakeDay, new Date(2026, 11, 26, 16, 10)), 'llegada');
+}
 wakeDay.jornada_tipo = 'laborable';
 assert.equal(inferSmartMilestone(wakeDay, new Date(2026, 11, 26, 16, 10)), 'llegada');
-wakeDay.checkins.llegada = '16:15';
-wakeDay.checkins.comer = '14:30';
-wakeDay.checkins.ducha = '16:30';
+wakeDay.checkins.llegada = '16:15'; wakeDay.checkins.comer = '14:30'; wakeDay.checkins.ducha = '16:30';
 assert.equal(inferSmartMilestone(wakeDay, new Date(2026, 11, 26, 21, 15)), 'cenar');
 wakeDay.checkins.cenar = '21:15';
 assert.equal(inferSmartMilestone(wakeDay, new Date(2026, 11, 26, 23, 0)), 'acostarse');
@@ -104,26 +105,29 @@ assert.equal(appendAccumulativeNote('A | B', 'B'), 'A | B');
 assert.equal(SCHEMA_VERSION, '3.1');
 assert.equal(VIEW_IDS[0], 'live');
 assert.equal(CHECKIN_IDS.length, 6);
+assert.deepEqual([...VALID_FONT_SIZES], ['16.5', '17', '17.5', '18', '18.5', '19', '19.5']);
+assert.equal(normalizeFontSize('16'), '16.5'); assert.equal(normalizeFontSize('20.5'), '19.5');
+assert.equal(normalizeFontSize('18'), '18'); assert.equal(normalizeFontSize(null), '17.5');
 assert.ok(DEFAULT_HABITS_CATALOG.some((h) => h.id === 'cenar_sin_movil'));
 const ocioAmigos = getSuggestedObjectTags('ocio', 'amigos');
 assert.ok(ocioAmigos.includes('cochera') && ocioAmigos.includes('cine'));
 
 // 4. Día vacío — regla estricta de huecos (cero falsos ceros) y 44 columnas / 43 CSV
 assert.equal(FICHAS_DIARIAS_HEADERS.length, 44);
+assert.ok(FICHAS_DIARIAS_HEADERS.includes('descanso_m10_10') && !FICHAS_DIARIAS_HEADERS.includes('descanso_0_10'));
 const empty = createEmptyDayRecord('2026-12-26');
 assert.equal(validateDayRecord(empty).ok, true);
+assert.equal(validateDayRecord({ ...empty, sueno: { ...empty.sueno, descanso_m10_10: -6.5 } }).ok, true);
+assert.equal(validateDayRecord({ ...empty, sueno: { ...empty.sueno, descanso_m10_10: 12 } }).ok, false);
 const emptyRow = projectDayToSheetRow(empty, { habitsCfg: DEFAULT_HABITS_CATALOG });
-assert.equal(emptyRow.sueno_m, null);
-assert.equal(emptyRow.foco_m, null);
-assert.equal(emptyRow.comp_amigos_m, null);
-assert.equal(emptyRow.valencia_m10_10, null);
-assert.equal(emptyRow.energia_m10_10, null);
-assert.equal(emptyRow.acostarse_energia_m10_10, null);
-assert.equal(emptyRow.lab_energia_m10_10, null);
-assert.equal(emptyRow.cenar_sin_movil, null);
-assert.equal(emptyRow.sin_dato_tarde_m, null);
+assert.equal(emptyRow.sueno_m, null); assert.equal(emptyRow.descanso_m10_10, null);
+assert.equal(emptyRow.foco_m, null); assert.equal(emptyRow.comp_amigos_m, null);
+assert.equal(emptyRow.valencia_m10_10, null); assert.equal(emptyRow.energia_m10_10, null);
+assert.equal(emptyRow.acostarse_energia_m10_10, null); assert.equal(emptyRow.lab_energia_m10_10, null);
+assert.equal(emptyRow.cenar_sin_movil, null); assert.equal(emptyRow.sin_dato_tarde_m, null);
 const emptyCsvLines = buildDailyCsv(empty, { habitsCfg: DEFAULT_HABITS_CATALOG }).split('\n');
 assert.equal(emptyCsvLines[0].split(',').length, 43);
+assert.ok(emptyCsvLines[0].includes('descanso_m10_10'));
 
 // 5. Ejemplos canónicos L2 + sesión con tope vencido (Poka-Yoke) + invariante emocional
 const day = createEmptyDayRecord('2026-12-26');
@@ -202,6 +206,7 @@ assert.equal(migLab?.metricas?.lab_energia_m10_10, -6.25);
 const v30Pop = {
   schema_version: '3.0',
   fecha_iso: '2026-12-25',
+  sueno: { descanso_0_10: 7.5 },
   clima_emocional: { valencia_m10_10: 3, energia_0_10: 8, cansancio_0_10: 2.5, emociones_tags: [] },
   registros_emocionales: [
     { id: 'e1', plantilla_id: 'cierre_laboral', metricas: { balance_m10_10: 2, desgaste_0_10: 4.5 } }
@@ -209,16 +214,19 @@ const v30Pop = {
 };
 const mig30Pop = migrateRecordToV3(v30Pop);
 assert.equal(mig30Pop.schema_version, '3.1');
+assert.equal(mig30Pop.sueno.descanso_m10_10, 5);
 assert.equal(mig30Pop.clima_emocional.energia_m10_10, 5.5);
 assert.equal(mig30Pop.registros_emocionales[0].metricas.lab_energia_m10_10, -4.5);
 
 const v30Null = {
   schema_version: '3.0',
   fecha_iso: '2026-12-23',
+  sueno: { descanso_0_10: null },
   clima_emocional: { valencia_m10_10: null, energia_0_10: null, cansancio_0_10: null, emociones_tags: [] },
   registros_emocionales: [{ id: 'e2', plantilla_id: 'cierre_laboral', metricas: { balance_m10_10: null, desgaste_0_10: null } }]
 };
 const mig30Null = migrateRecordToV3(v30Null);
+assert.equal(mig30Null.sueno.descanso_m10_10, null);
 assert.equal(mig30Null.clima_emocional.energia_m10_10, null);
 assert.equal(mig30Null.sueno.acostarse_energia_m10_10, null);
 assert.equal(mig30Null.registros_emocionales[0].metricas.lab_energia_m10_10, undefined);

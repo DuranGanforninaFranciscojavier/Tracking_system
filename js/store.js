@@ -5,8 +5,8 @@
 import {
   FONT_FAMILIES,
   SCHEMA_VERSION,
-  VALID_FONT_SIZES,
-  createEmptyDayRecord
+  createEmptyDayRecord,
+  normalizeFontSize
 } from './schema.js';
 import { DEFAULT_HABITS_CATALOG, normalizeHabitDefinition } from './catalogs/habits.js';
 import { DEFAULT_TEMPLATES_CATALOG } from './catalogs/templates.js';
@@ -166,7 +166,7 @@ export function saveCustomCatalog(catalogObj) {
 export function getAppearance() {
   const saved = readJson(STORE_KEYS.APPEARANCE, null);
   return {
-    fontSize: VALID_FONT_SIZES.includes(String(saved?.fontSize)) ? String(saved.fontSize) : '17.5',
+    fontSize: normalizeFontSize(saved?.fontSize),
     fontFamily: FONT_FAMILIES[saved?.fontFamily] ? saved.fontFamily : 'system'
   };
 }
@@ -174,7 +174,7 @@ export function getAppearance() {
 export function saveAppearance(appearanceObj) {
   const cur = getAppearance();
   const next = {
-    fontSize: VALID_FONT_SIZES.includes(String(appearanceObj?.fontSize)) ? String(appearanceObj.fontSize) : cur.fontSize,
+    fontSize: appearanceObj?.fontSize !== undefined ? normalizeFontSize(appearanceObj.fontSize) : cur.fontSize,
     fontFamily: FONT_FAMILIES[appearanceObj?.fontFamily] ? appearanceObj.fontFamily : cur.fontFamily
   };
   writeJson(STORE_KEYS.APPEARANCE, next);

@@ -14,7 +14,7 @@ const SHEET_HECHAS = 'Hechas';
 const SHEET_PENDIENTES_LOG = 'Log_Pendientes';
 
 const FICHAS_DIARIAS_HEADERS = [
-  'fecha_iso', 'schema_version', 'jornada_tipo', 'sueno_m', 'descanso_0_10',
+  'fecha_iso', 'schema_version', 'jornada_tipo', 'sueno_m', 'descanso_m10_10',
   'hora_acostarse', 'hora_despertar',
   'foco_m', 'gestion_m', 'cuidado_m', 'ocio_m', 'descanso_m', 'deriva_m', 'sin_dato_tarde_m',
   'comp_solo_m', 'comp_familia_m', 'comp_amigos_m', 'comp_conocidos_m',

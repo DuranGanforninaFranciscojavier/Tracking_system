@@ -221,21 +221,41 @@ export function inferSmartMilestone(day, date = new Date()) {
 
 /**
  * Calcula los extremos visuales del eje Timeline arrancando en hora_despertar
- * (o fallback 05:00 si es null, manteniendo el corte lógico interno en 300..1740).
+ * y terminando en hora_acostarse (expandiendo si algún bloque supera esos límites).
  * @param {object} day
- * @returns {{ hora_min: number, hora_max: number, isDynamic: boolean }}
+ * @returns {{ hora_min: number, hora_max: number, isDynamicStart: boolean, isDynamicEnd: boolean, isDynamic: boolean }}
  */
 export function getTimelineAxisBounds(day) {
   const wakeStr = day?.sueno?.hora_despertar || day?.checkins?.despertar || null;
   const wakeM = hhmmToLogicalMins(wakeStr);
-  if (wakeM === null) {
-    return { hora_min: LOGICAL_DAY_CUTOFF_M, hora_max: LOGICAL_DAY_END_M, isDynamic: false };
-  }
-  const roundedWake = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(LOGICAL_DAY_END_M - 60, Math.floor(wakeM / 5) * 5));
+  const bedRaw = day?.sueno?.hora_acostarse_m ?? hhmmToLogicalMins(day?.checkins?.acostarse);
+  const bedM = bedRaw !== null && bedRaw !== undefined && Number.isFinite(Number(bedRaw))
+    ? Math.round(Number(bedRaw))
+    : null;
+
   const blocks = Array.isArray(day?.bloques_tiempo) ? day.bloques_tiempo : [];
+  const baseStart = wakeM !== null
+    ? Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(LOGICAL_DAY_END_M - 60, Math.floor(wakeM / 5) * 5))
+    : LOGICAL_DAY_CUTOFF_M;
   const earliestBlock = blocks.length
-    ? Math.min(...blocks.map((b) => Number(b.inicio_m ?? roundedWake)))
-    : roundedWake;
-  const startM = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(roundedWake, Math.floor(earliestBlock / 5) * 5));
-  return { hora_min: startM, hora_max: LOGICAL_DAY_END_M, isDynamic: true };
+    ? Math.min(...blocks.map((b) => Number(b.inicio_m ?? baseStart)))
+    : baseStart;
+  const startM = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(baseStart, Math.floor(earliestBlock / 5) * 5));
+
+  const baseEnd = bedM !== null
+    ? Math.max(startM + 60, Math.min(LOGICAL_DAY_END_M, Math.ceil(bedM / 5) * 5))
+    : LOGICAL_DAY_END_M;
+  const latestBlock = blocks.length
+    ? Math.max(...blocks.map((b) => Number(b.fin_m ?? baseEnd)))
+    : baseEnd;
+  const minAllowedEnd = Math.min(LOGICAL_DAY_END_M, startM + 60);
+  const endM = Math.max(minAllowedEnd, Math.min(LOGICAL_DAY_END_M, Math.max(baseEnd, Math.ceil(latestBlock / 5) * 5)));
+
+  return {
+    hora_min: startM,
+    hora_max: endM,
+    isDynamicStart: wakeM !== null,
+    isDynamicEnd: bedM !== null,
+    isDynamic: wakeM !== null || bedM !== null
+  };
 }

@@ -50,6 +50,14 @@ function migrateUnifiedEnergy(src) {
   return null;
 }
 
+function migrateDescanso(suenoRaw) {
+  if (!suenoRaw || typeof suenoRaw !== 'object') return null;
+  const direct = roundFloat2(suenoRaw.descanso_m10_10);
+  if (direct !== null) return Math.max(-10, Math.min(10, direct));
+  const legacy = roundFloat2(suenoRaw.descanso_0_10);
+  return legacy !== null ? roundFloat2(Math.max(-10, Math.min(10, (legacy - 5) * 2))) : null;
+}
+
 function mapLegacyCategory(rawCat, pureza) {
   if (pureza === 'deriva_total') return { eje1: 'deriva', eje2: 'solo' };
   const c = String(rawCat || '').trim();
@@ -196,7 +204,7 @@ export function migrateRecordToV3(raw, fallbackFechaIso = computeLogicalDayIso()
     hora_acostarse_m: bedM,
     hora_despertar: wake && hhmmToLogicalMins(wake) !== null ? String(wake) : null,
     sueno_manual_m: roundFloat2(raw.sueno?.sueno_manual_m),
-    descanso_0_10: roundFloat2(raw.sueno?.descanso_0_10),
+    descanso_m10_10: migrateDescanso(raw.sueno),
     acostarse_energia_m10_10: roundFloat2(raw.sueno?.acostarse_energia_m10_10),
     nota_breve: raw.sueno?.nota_breve || null
   };

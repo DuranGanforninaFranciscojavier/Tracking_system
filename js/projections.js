@@ -15,11 +15,12 @@ import {
   AFTERNOON_WINDOW_MIN_M,
   computeAutoSleepMinutes,
   computeUncoveredWindowMinutes,
+  hhmmToLogicalMins,
   minsToHHMM
 } from './utils/time.js';
 
 export const FICHAS_DIARIAS_HEADERS = Object.freeze([
-  'fecha_iso', 'schema_version', 'jornada_tipo', 'sueno_m', 'descanso_0_10',
+  'fecha_iso', 'schema_version', 'jornada_tipo', 'sueno_m', 'descanso_m10_10',
   'hora_acostarse', 'hora_despertar',
   'foco_m', 'gestion_m', 'cuidado_m', 'ocio_m', 'descanso_m', 'deriva_m', 'sin_dato_tarde_m',
   'comp_solo_m', 'comp_familia_m', 'comp_amigos_m', 'comp_conocidos_m',
@@ -99,7 +100,8 @@ export function computeDayMetrics(record, options = {}) {
     : null;
 
   const wakeHHMM = record?.sueno?.hora_despertar || record?.checkins?.despertar || null;
-  const prevBedM = options.prevDayRecord?.sueno?.hora_acostarse_m ?? null;
+  const prevBedM = options.prevDayRecord?.sueno?.hora_acostarse_m
+    ?? hhmmToLogicalMins(options.prevDayRecord?.checkins?.acostarse);
   const autoSleep = computeAutoSleepMinutes(wakeHHMM, prevBedM);
   const manualSleepM = numOrNull(record?.sueno?.sueno_manual_m);
   const suenoM = manualSleepM !== null ? Math.round(manualSleepM) : (autoSleep ? autoSleep.sueno_m : null);
@@ -180,7 +182,7 @@ export function projectDayToSheetRow(record, options = {}) {
     schema_version: record.schema_version || SCHEMA_VERSION,
     jornada_tipo: record.jornada_tipo || null,
     sueno_m: m.sueno_m,
-    descanso_0_10: roundFloat2(record?.sueno?.descanso_0_10),
+    descanso_m10_10: roundFloat2(record?.sueno?.descanso_m10_10),
     hora_acostarse: bedHHMM,
     hora_despertar: wakeHHMM,
     foco_m: m.eje_1.foco,
