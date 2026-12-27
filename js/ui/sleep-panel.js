@@ -51,9 +51,9 @@ export function buildDespertarAdaptiveBody(day, fechaIso) {
     max: 10,
     bipolar: true,
     value: day.sueno?.descanso_m10_10 ?? null,
-    leftLabel: '-10 · Fatal',
-    midLabel: '0 · Neutro',
-    rightLabel: '+10 · Reparador',
+    leftLabel: '-10',
+    midLabel: '0',
+    rightLabel: '+10',
     onChange: (v) => {
       saveDayPatch(fechaIso, { sueno: { descanso_m10_10: v } });
       scheduleAutoSync();
@@ -77,12 +77,12 @@ export function buildAcostarseAdaptiveBody(day, fechaIso, onRefresh) {
   const zoom = isFinde ? SUENO_ZOOM_FINDE : SUENO_ZOOM_LAB;
 
   const bedValBadge = el('span', { className: 'val-badge is-null mono', textContent: '—' });
-  const bedRange = el('input', { className: 'range-input is-null', type: 'range', step: '5', 'aria-label': 'Ajuste visual acostarse' });
+  const bedRange = el('input', { className: 'range-input is-null', type: 'range', step: '5', 'aria-label': 'Hora' });
   const bedFill = el('div', { className: 'slider-fill' });
   const bedMinLbl = el('span');
   const bedModeLbl = el('span');
   const bedMaxLbl = el('span');
-  const zoomBtn = el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: 'Ver 24h' });
+  const zoomBtn = el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: '24h' });
 
   const paintBed = (curDay) => {
     const val = curDay.sueno?.hora_acostarse_m ?? hhmmToLogicalMins(curDay.checkins?.acostarse);
@@ -95,8 +95,8 @@ export function buildAcostarseAdaptiveBody(day, fechaIso, onRefresh) {
     bedRange.max = String(max);
     bedMinLbl.textContent = minsToHHMM(min);
     bedMaxLbl.textContent = minsToHHMM(max);
-    bedModeLbl.textContent = useFull ? 'Rango 24h' : zoom.label;
-    zoomBtn.textContent = useFull ? 'Zoom' : 'Ver 24h';
+    bedModeLbl.textContent = useFull ? '24h' : zoom.label;
+    zoomBtn.textContent = useFull ? 'Zoom' : '24h';
 
     if (val === null) {
       bedValBadge.textContent = '—';
@@ -131,14 +131,14 @@ export function buildAcostarseAdaptiveBody(day, fechaIso, onRefresh) {
   paintBed(day);
 
   const energiaSlider = createFloatSlider({
-    label: '⚡ Energía al acostarse (-10.00 a +10.00)',
+    label: '⚡ Energía',
     min: -10,
     max: 10,
     bipolar: true,
     value: day.sueno?.acostarse_energia_m10_10 ?? null,
-    leftLabel: '-10 · Muy cansado',
-    midLabel: '0 · Neutro',
-    rightLabel: '+10 · Hiperactivo',
+    leftLabel: '-10',
+    midLabel: '0',
+    rightLabel: '+10',
     onChange: (v) => {
       saveDayPatch(fechaIso, { sueno: { acostarse_energia_m10_10: v } });
       scheduleAutoSync();
@@ -147,7 +147,7 @@ export function buildAcostarseAdaptiveBody(day, fechaIso, onRefresh) {
 
   const bedSliderBox = el('div', { className: 'float-slider' }, [
     el('div', { className: 'field-head' }, [
-      el('span', { className: 'micro-label', textContent: 'Ajuste visual de hora' }),
+      el('span', { className: 'micro-label', textContent: 'Hora' }),
       el('div', { className: 'slider-controls' }, [bedValBadge, zoomBtn])
     ]),
     el('div', { className: 'slider-wrap' }, [el('div', { className: 'slider-track' }, [bedFill]), bedRange]),

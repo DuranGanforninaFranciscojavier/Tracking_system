@@ -1,5 +1,5 @@
 /**
- * js/ui/inspector-panel.js — Inspector técnico (CSV 43 cols, Eventos_Atomicos y Raw JSON)
+ * js/ui/inspector-panel.js — Inspector técnico (CSV 41 cols, Eventos_Atomicos y Raw JSON)
  */
 import { buildAtomicEvents, buildDailyCsv } from '../projections.js';
 import { ensureDayRecord, getActiveDateIso, getDayRecord, getHabitsCfg } from '../store.js';
@@ -30,11 +30,11 @@ export function renderInspectorPanel(container) {
         el('span', { className: 'contract-meta mono', textContent: fechaIso })
       ]),
       el('p', {
-        className: 'subtext',
-        textContent: 'Vista de solo lectura de la proyección actual: CSV (43 columnas), Eventos_Atomicos y raw_state_json.'
+        className: 'subtext info-only',
+        textContent: 'Proyección de solo lectura: CSV (41 cols), Eventos_Atomicos y raw_state_json.'
       }),
       el('div', { className: 'row-actions' }, [
-        [['csv', '📄 CSV (43 cols)'], ['json', '{ } Eventos'], ['raw', '🧬 Raw v3.1']].map(([id, lbl]) =>
+        [['csv', '📄 CSV (41 cols)'], ['json', '{ } Eventos'], ['raw', '🧬 Raw v3.1']].map(([id, lbl]) =>
           el('button', {
             type: 'button',
             className: `btn-xs${techTab === id ? ' is-active' : ' btn-ghost'}`,

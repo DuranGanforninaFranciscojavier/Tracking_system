@@ -1,5 +1,5 @@
 /**
- * js/views/ficha.js — Vista 4: Ficha consolidada en 4 acordeones (sin Inspector técnico)
+ * js/views/ficha.js — Vista 4: Ficha consolidada en 4 acordeones
  */
 import { EJE_1_META, EJE_2_META } from '../catalogs/axes-tags.js';
 import { projectDayToSheetRow } from '../projections.js';
@@ -8,17 +8,19 @@ import {
   getActiveDateIso,
   getDayRecord,
   getHabitsCfg,
+  getTasksCache,
   saveDayPatch
 } from '../store.js';
 import { isSyncConfigured, pullDayRecord, scheduleAutoSync } from '../sync.js';
 import { appendAccumulativeNote } from '../utils/curves.js';
+import { resolveTaskShortLabel } from '../utils/tasks.js';
 import { formatDurationHM, minsToHHMM, shiftIsoDate } from '../utils/time.js';
 import { el, setChildren, showToast } from '../ui/dom.js';
 
 export const viewMeta = Object.freeze({
   id: 'ficha',
   title: 'Ficha del día',
-  subtitle: 'Resumen consolidado del día'
+  subtitle: 'Resumen'
 });
 
 const fmtVal = (v, suffix = '') => (v === null || v === undefined || v === '' ? '—' : `${v}${suffix}`);
@@ -50,27 +52,28 @@ export function renderView(container) {
   function render() {
     const day = ensureDayRecord(fechaIso);
     const habitsCfg = getHabitsCfg();
+    const tasksCache = getTasksCache();
     const prevDay = getDayRecord(shiftIsoDate(fechaIso, -1));
     const row = projectDayToSheetRow(day, { habitsCfg, prevDayRecord: prevDay, includeRawJson: false });
 
     const topBar = el('section', { className: 'card' }, [
       el('div', { className: 'card-header' }, [
         el('div', {}, [
-          el('h2', { className: 'card-title', textContent: `▤ Ficha ${day.fecha_iso}` }),
-          el('p', { className: 'subtext mono', textContent: `v${day.schema_version} · ${day.jornada_tipo} · editado ${String(day.updated_at_iso || '').slice(11, 16) || '—'}` })
+          el('h2', { className: 'card-title', textContent: `▤ ${day.fecha_iso}` }),
+          el('p', { className: 'subtext mono', textContent: `${day.jornada_tipo} · ${String(day.updated_at_iso || '').slice(11, 16) || '—'}` })
         ]),
         el('button', {
           type: 'button',
           className: 'btn-xs',
-          textContent: '⬇️ Cargar remoto',
+          textContent: '⬇️ Cargar',
           onClick: async () => {
-            if (!isSyncConfigured()) { showToast('Configura Drive en Ajustes primero'); return; }
+            if (!isSyncConfigured()) { showToast('Configura Drive en Ajustes'); return; }
             try {
               const remote = await pullDayRecord(fechaIso);
-              showToast(remote ? `Ficha ${fechaIso} cargada de Drive` : 'No existe ficha remota para esta fecha');
+              showToast(remote ? `Ficha ${fechaIso} cargada` : 'Sin ficha remota');
               render();
             } catch (err) {
-              showToast(`Error al cargar: ${err.message}`);
+              showToast(`Error: ${err.message}`);
             }
           }
         })
@@ -86,7 +89,7 @@ export function renderView(container) {
       kv('🌙 Cenar', fmtVal(day.checkins?.cenar)),
       kv('🛏️ Acostarse', fmtVal(day.checkins?.acostarse || row.hora_acostarse)),
       kv('Ducha momento', fmtVal(row.ducha_momento)),
-      kv('Ducha % fría', fmtVal(row.ducha_fria_pct, '%')),
+      kv('Ducha fría', fmtVal(row.ducha_fria_pct, '%')),
       kv('Comer sin móvil', fmtVal(row.comer_sin_movil)),
       kv('Cenar sin móvil', fmtVal(row.cenar_sin_movil)),
       kv('Micro-victorias', `⭐ ${fmtVal(row.micro_victorias_n)}`)
@@ -95,22 +98,40 @@ export function renderView(container) {
     const acc1 = el('details', accProps('hitos'), [
       el('summary', {}, [
         el('span', { textContent: '🏠 Hitos y Hábitos' }),
-        el('span', { className: 'contract-meta mono', textContent: `⭐ ${fmtVal(row.micro_victorias_n)} · ${fmtVal(row.habitos_cumplidos_n)} hab.` })
+        el('span', { className: 'contract-meta mono', textContent: `⭐ ${fmtVal(row.micro_victorias_n)} · ${fmtVal(row.habitos_cumplidos_n)}` })
       ]),
       el('div', { className: 'ficha-acc-body' }, [el('div', { className: 'kv-grid' }, hitosCells)])
     ]);
+
+    const taskTokens = row.tareas_vinculadas
+      ? String(row.tareas_vinculadas).split('|').map((s) => s.trim()).filter(Boolean)
+      : [];
+    const tareasLabel = taskTokens.length
+      ? taskTokens.map((tok) => {
+        const [id, mins] = tok.split(':');
+        return `${resolveTaskShortLabel(id, tasksCache)}${mins ? ` (${mins})` : ''}`;
+      }).join(', ')
+      : '—';
 
     const blockLines = (day.bloques_tiempo || []).map((b) => {
       const m1 = EJE_1_META[b.eje_1_intencion] || EJE_1_META.gestion;
       const m2 = EJE_2_META[b.eje_2_compania] || EJE_2_META.solo;
       const co = (b.coactividad_dispersion || []).map((c) => `${c.tipo}:${c.pct_0_100}%`).join(', ');
-      return el('div', { className: 'subtext mono', textContent: `${minsToHHMM(b.inicio_m)}–${minsToHHMM(b.fin_m)} · ${m1.shortLabel} (${m2.label})${b.objeto_ref_id ? ` [${b.objeto_ref_id}]` : ''}${co ? ` · ${co}` : ''}` });
+      const refTxt = b.objeto_ref_tipo === 'tarea' && b.objeto_ref_id
+        ? resolveTaskShortLabel(b.objeto_ref_id, tasksCache)
+        : (b.objeto_ref_tipo === 'habito' && b.objeto_ref_id
+          ? (habitsCfg.find((h) => h.id === b.objeto_ref_id)?.nombre || b.objeto_ref_id)
+          : null);
+      return el('div', {
+        className: 'subtext mono',
+        textContent: `${minsToHHMM(b.inicio_m)}–${minsToHHMM(b.fin_m)} · ${m1.shortLabel} · ${m2.label}${refTxt ? ` · ${refTxt}` : ''}${co ? ` · ${co}` : ''}`
+      });
     });
 
     const acc2 = el('details', accProps('bloques'), [
       el('summary', {}, [
-        el('span', { textContent: '◷ Actividad y Bloques (4 Capas)' }),
-        el('span', { className: 'contract-meta mono', textContent: `${(day.bloques_tiempo || []).length} bloque(s)` })
+        el('span', { textContent: '◷ Actividad' }),
+        el('span', { className: 'contract-meta mono', textContent: `${(day.bloques_tiempo || []).length}` })
       ]),
       el('div', { className: 'ficha-acc-body' }, [
         el('div', { className: 'kv-grid' }, [
@@ -120,12 +141,12 @@ export function renderView(container) {
           kv('🎮 Ocio', fmtVal(row.ocio_m, 'm')),
           kv('🛋️ Descanso', fmtVal(row.descanso_m, 'm')),
           kv('🌀 Deriva', fmtVal(row.deriva_m, 'm')),
-          kv('Hueco 16:00–21:30', fmtVal(row.sin_dato_tarde_m, 'm')),
-          kv('🤝 Amigos (Capa 2)', fmtVal(row.comp_amigos_m, 'm')),
-          kv('🏠 Familia (Capa 2)', fmtVal(row.comp_familia_m, 'm')),
-          kv('📌 Tareas', fmtVal(row.tareas_vinculadas))
+          kv('Hueco tarde', fmtVal(row.sin_dato_tarde_m, 'm')),
+          kv('🤝 Amigos', fmtVal(row.comp_amigos_m, 'm')),
+          kv('🏠 Familia', fmtVal(row.comp_familia_m, 'm')),
+          kv('📌 Tareas', tareasLabel)
         ]),
-        el('span', { className: 'micro-label', textContent: 'Coactividades efectivas (_m)' }),
+        el('span', { className: 'micro-label', textContent: 'Paralelo' }),
         el('div', { className: 'kv-grid' }, [
           kv('📱 Trabajo móvil', fmtVal(row.coact_trabajo_movil_m, 'm')),
           kv('📞 Comunicación', fmtVal(row.coact_comunicacion_m, 'm')),
@@ -134,19 +155,17 @@ export function renderView(container) {
           kv('📜 Feed/Scroll', fmtVal(row.coact_feed_scroll_m, 'm')),
           kv('⚡ Dispersión', fmtVal(row.coact_dispersion_m, 'm'))
         ]),
-        blockLines.length ? el('div', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Detalle de tramos' }), ...blockLines]) : null
+        blockLines.length ? el('div', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Tramos' }), ...blockLines]) : null
       ])
     ]);
 
     const acc3 = el('details', accProps('emocional'), [
       el('summary', {}, [
-        el('span', { textContent: '◉ Registros del día (blindado)' }),
-        el('span', { className: 'contract-meta mono', textContent: `${row.registros_emocionales_n} reg.` })
+        el('span', { textContent: '◉ Emocional' }),
+        el('span', { className: 'contract-meta mono', textContent: `${row.registros_emocionales_n}` })
       ]),
       el('div', { className: 'ficha-acc-body' }, [
         el('div', { className: 'kv-grid' }, [
-          kv('Valencia', fmtVal(row.valencia_m10_10)),
-          kv('Energía (-10..+10)', fmtVal(row.energia_m10_10)),
           kv('Energía acostarse', fmtVal(row.acostarse_energia_m10_10)),
           kv('Lab. balance', fmtVal(row.lab_balance_m10_10)),
           kv('Lab. energía', fmtVal(row.lab_energia_m10_10)),
@@ -158,22 +177,22 @@ export function renderView(container) {
       ])
     ]);
 
-    const noteIn = el('input', { type: 'text', placeholder: 'Añadir apunte a nota_breve (se une con " | ")…' });
+    const noteIn = el('input', { type: 'text', placeholder: 'Añadir nota…' });
     const acc4 = el('details', accProps('auditoria'), [
       el('summary', {}, [
-        el('span', { textContent: '🌙 Auditoría y Sueño' }),
-        el('span', { className: 'contract-meta mono', textContent: row.sueno_m !== null ? formatDurationHM(row.sueno_m) : 'Sueño —' })
+        el('span', { textContent: '🌙 Sueño y nota' }),
+        el('span', { className: 'contract-meta mono', textContent: row.sueno_m !== null ? formatDurationHM(row.sueno_m) : '—' })
       ]),
       el('div', { className: 'ficha-acc-body' }, [
         el('div', { className: 'kv-grid' }, [
-          kv('Sueño (_m)', row.sueno_m !== null ? `${row.sueno_m}m (${formatDurationHM(row.sueno_m)})` : '—'),
+          kv('Sueño', row.sueno_m !== null ? `${row.sueno_m}m (${formatDurationHM(row.sueno_m)})` : '—'),
           kv('Descanso', fmtVal(row.descanso_m10_10)),
-          kv('Hora acostarse', fmtVal(row.hora_acostarse)),
-          kv('Hora despertar', fmtVal(row.hora_despertar))
+          kv('Acostarse', fmtVal(row.hora_acostarse)),
+          kv('Despertar', fmtVal(row.hora_despertar))
         ]),
         el('div', { className: 'field' }, [
-          el('span', { className: 'micro-label', textContent: 'Nota breve acumulativa (" | ")' }),
-          el('div', { className: 'subtext', textContent: day.nota_breve || 'Sin nota_breve (null).' }),
+          el('span', { className: 'micro-label', textContent: 'Nota' }),
+          el('div', { className: 'subtext', textContent: day.nota_breve || '—' }),
           el('div', { className: 'row-actions' }, [
             noteIn,
             el('button', {

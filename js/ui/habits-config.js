@@ -70,7 +70,7 @@ export function renderHabitsConfigPanel(container) {
     const chkInt = el('input', { type: 'checkbox', checked: Boolean(h.meta_schema?.intensidad_0_10) });
     const inOpts = el('input', {
       type: 'text',
-      placeholder: 'Opciones separadas por coma (opc.)',
+      placeholder: 'Opciones separadas por coma',
       value: Array.isArray(h.meta_schema?.opciones) ? h.meta_schema.opciones.join(',') : ''
     });
 
@@ -121,7 +121,7 @@ export function renderHabitsConfigPanel(container) {
       inOpts,
       el('div', { className: 'row-actions', style: 'justify-content:flex-end;' }, [
         el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: 'Cancelar', onClick: () => { editingHabit = null; showForm = false; render(); } }),
-        el('button', { type: 'submit', className: 'btn-xs btn-primary', textContent: '💾 Guardar hábito' })
+        el('button', { type: 'submit', className: 'btn-xs btn-primary', textContent: '💾 Guardar' })
       ])
     ]);
   }
@@ -152,14 +152,14 @@ export function renderHabitsConfigPanel(container) {
                   type: 'button',
                   className: 'btn-xs btn-ghost',
                   textContent: '✏️',
-                  title: 'Editar hábito',
+                  title: 'Editar',
                   onClick: () => { editingHabit = h; showForm = true; render(); }
                 })
               ])
             ])
           ])
         ))
-        : el('div', { className: 'subtext', textContent: 'Vacío.' })
+        : el('div', { className: 'subtext', textContent: '—' })
     ]);
   }
 
@@ -171,20 +171,20 @@ export function renderHabitsConfigPanel(container) {
 
     setChildren(container, [
       el('div', { className: 'card-header' }, [
-        el('span', { className: 'subtext', textContent: 'Los hábitos evolucionan sin perder histórico.' }),
+        el('span', { className: 'subtext info-only', textContent: 'Los hábitos evolucionan sin perder histórico.' }),
         el('button', {
           type: 'button',
           className: 'btn-xs btn-primary',
-          textContent: showForm ? '✕ Cerrar' : '➕ Nuevo hábito',
+          textContent: showForm ? '✕ Cerrar' : '➕ Nuevo',
           onClick: () => { editingHabit = null; showForm = !showForm; render(); }
         })
       ]),
       activos.length > MAX_RECOMMENDED_ACTIVE_HABITS
-        ? el('div', { className: 'warn-banner', textContent: `⚠️ Tienes ${activos.length} hábitos activos (> ${MAX_RECOMMENDED_ACTIVE_HABITS}). Si notas fricción, pausa alguno (mantiene histórico).` })
+        ? el('div', { className: 'warn-banner info-only', textContent: `⚠️ ${activos.length} activos (> ${MAX_RECOMMENDED_ACTIVE_HABITS}).` })
         : null,
       showForm ? buildForm() : null,
       renderSection('🟢 Activos', activos),
-      renderSection('💡 Banco de sugerencias', sugerencias),
+      renderSection('💡 Sugerencias', sugerencias),
       renderSection('⏸️ Pausados', pausados)
     ]);
   }

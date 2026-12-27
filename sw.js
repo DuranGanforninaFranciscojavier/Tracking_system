@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tracking-system-v3-1-1';
+const CACHE_NAME = 'tracking-system-v3-1-3';
 const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',
@@ -20,10 +20,13 @@ const ASSETS = [
   './js/sync.js',
   './js/utils/time.js',
   './js/utils/curves.js',
+  './js/utils/tasks.js',
   './js/catalogs/axes-tags.js',
   './js/catalogs/habits.js',
   './js/catalogs/templates.js',
   './js/ui/dom.js',
+  './js/ui/view-help.js',
+  './js/ui/compact-picker.js',
   './js/ui/float-slider.js',
   './js/ui/nonlinear-slider.js',
   './js/ui/dual-range.js',
@@ -86,7 +89,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();

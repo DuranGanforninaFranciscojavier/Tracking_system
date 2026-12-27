@@ -1,10 +1,10 @@
 /**
- * js/ui/block-card.js — Tarjeta colapsable de BloqueTiempo con Guardar/Actualizar explícito
+ * js/ui/block-card.js — Tarjeta compacta de BloqueTiempo (2 niveles, iconos limpios)
  */
 import { createTimeBlock, splitTimeBlockAtMidpoint } from '../schema.js';
-import { EJE_1_META, EJE_2_META } from '../catalogs/axes-tags.js';
+import { EJE_1_META } from '../catalogs/axes-tags.js';
 import { formatDurationHM, minsToHHMM } from '../utils/time.js';
-import { buildBlockLayers, buildBlockSynthDrawer } from './block-card-layers.js';
+import { buildBlockLayers } from './block-card-layers.js';
 import { el, setChildren } from './dom.js';
 import { createDualTimeRange } from './dual-range.js';
 
@@ -19,7 +19,7 @@ function cloneBlock(b) {
 }
 
 /**
- * Construye una tarjeta interactiva colapsable con borrador local y botón dinámico Guardar/Actualizar.
+ * Construye una tarjeta colapsable compacta con borrador local y Guardar/Actualizar.
  * @param {object} block
  * @param {object} ctx
  * @returns {{ element: HTMLElement, setCollapsed: (next: boolean) => void, isDirty: () => boolean }}
@@ -45,7 +45,6 @@ export function createBlockCard(block, ctx) {
   let draftSynth = existingSynth ? { ...existingSynth, metricas: { ...(existingSynth.metricas || {}) } } : null;
   let dirty = false;
   let collapsed = collapsedSet.has(block.id);
-  let showSynth = openSynthSet.has(block.id);
 
   const meta1Init = EJE_1_META[draftBlock.eje_1_intencion] || EJE_1_META.gestion;
   const card = el('article', {
@@ -54,20 +53,34 @@ export function createBlockCard(block, ctx) {
     dataset: { blockId: draftBlock.id }
   });
 
-  const toggleBtn = el('button', { type: 'button', className: 'block-toggle-btn', title: 'Colapsar / desplegar' });
+  const toggleBtn = el('button', { type: 'button', className: 'block-toggle-btn', title: 'Colapsar / desplegar', 'aria-label': 'Colapsar o desplegar bloque' });
   const eje1Pill = el('span', { className: 'pill' });
   const timeSummaryPill = el('span', { className: 'contract-meta mono' });
-  const eje2Pill = el('span', { className: 'contract-meta' });
-  const dirtyDot = el('span', { className: 'pill pill-warn', textContent: '●', title: 'Cambios sin guardar', hidden: true });
-  const splitBtn = el('button', { type: 'button', className: 'btn-xs btn-ghost', title: 'Dividir bloque a la mitad', textContent: '✂️' });
-  const synthBtn = el('button', { type: 'button', className: `btn-xs${existingSynth ? ' is-active' : ' btn-ghost'}`, textContent: '📊 Síntesis' });
-  const saveBtn = el('button', { type: 'button', className: 'btn btn-primary block-save-btn', textContent: isNew ? '💾 Guardar' : '💾 Actualizar' });
+  const dirtyDot = el('span', { className: 'pill pill-warn', textContent: '●', title: 'Sin guardar', hidden: true });
+  const splitBtn = el('button', {
+    type: 'button',
+    className: 'btn-xs btn-ghost',
+    title: 'Dividir bloque',
+    'aria-label': 'Dividir bloque',
+    textContent: '✂️'
+  });
+  const synthBtn = el('button', {
+    type: 'button',
+    className: `btn-xs${existingSynth || openSynthSet.has(block.id) ? ' is-active' : ' btn-ghost'}`,
+    title: 'Síntesis',
+    'aria-label': 'Síntesis',
+    textContent: '⚖️'
+  });
+  const saveBtn = el('button', {
+    type: 'button',
+    className: 'btn btn-primary block-save-btn',
+    textContent: isNew ? '💾 Guardar' : '💾 Actualizar'
+  });
   const saveBar = el('div', { className: 'block-save-bar', hidden: true }, [
-    el('span', { className: 'subtext', textContent: 'Cambios pendientes en este bloque' }),
+    el('span', { className: 'subtext', textContent: 'Sin guardar' }),
     saveBtn
   ]);
   const bodyEl = el('div', { className: 'block-body', hidden: collapsed });
-  const synthHost = el('div');
 
   const dualRange = createDualTimeRange({
     inicioM: draftBlock.inicio_m,
@@ -75,11 +88,11 @@ export function createBlockCard(block, ctx) {
     minM: ctx.axisMinM ?? 300,
     maxM: ctx.axisMaxM ?? 1740,
     colorVar: meta1Init.tokenVar,
+    headerExtra: splitBtn,
     onChange: (startM, endM) => {
       draftBlock.inicio_m = startM;
       draftBlock.fin_m = endM;
-      const dur = Math.max(5, endM - startM);
-      layersCtrl.updateDuration(dur);
+      layersCtrl.updateDuration(Math.max(5, endM - startM));
       paintHeaderMeta();
       markDirty();
     }
@@ -87,12 +100,10 @@ export function createBlockCard(block, ctx) {
 
   function paintHeaderMeta() {
     const m1 = EJE_1_META[draftBlock.eje_1_intencion] || EJE_1_META.gestion;
-    const m2 = EJE_2_META[draftBlock.eje_2_compania] || EJE_2_META.solo;
     const dur = Math.max(5, draftBlock.fin_m - draftBlock.inicio_m);
     card.style.setProperty('--mode-color', `var(${m1.tokenVar})`);
     eje1Pill.style.cssText = `border-color: var(${m1.tokenVar}); color: var(${m1.tokenVar});`;
     eje1Pill.textContent = m1.label;
-    eje2Pill.textContent = `${m2.icon} ${m2.label}`;
     timeSummaryPill.textContent = `${minsToHHMM(draftBlock.inicio_m)}–${minsToHHMM(draftBlock.fin_m)} · ${formatDurationHM(dur)}`;
     splitBtn.disabled = dur < 10;
     dualRange.setColorVar(m1.tokenVar);
@@ -116,23 +127,31 @@ export function createBlockCard(block, ctx) {
     onToggleCollapse();
   }
 
-  const paintSynth = () => {
-    setChildren(synthHost, showSynth ? [
-      buildBlockSynthDrawer(draftBlock.id, draftSynth, (next) => {
-        draftSynth = next;
-        synthBtn.className = 'btn-xs is-active';
-        markDirty();
-      })
-    ] : []);
+  const syncSynthBtn = (isOpen) => {
+    if (isOpen) openSynthSet.add(block.id);
+    else openSynthSet.delete(block.id);
+    synthBtn.className = `btn-xs${isOpen || draftSynth ? ' is-active' : ' btn-ghost'}`;
   };
+
+  const layersCtrl = buildBlockLayers(draftBlock, {
+    tasksCache,
+    habitsCfg,
+    initialSynth: draftSynth,
+    initialSynthOpen: openSynthSet.has(block.id),
+    onLayerChange: markDirty,
+    onVisualMetaChange: paintHeaderMeta,
+    onSynthChange: (next) => { draftSynth = next; syncSynthBtn(layersCtrl.isSynthOpen()); markDirty(); },
+    onSynthToggle: syncSynthBtn
+  });
 
   toggleBtn.addEventListener('click', () => setCollapsed(!collapsed));
   synthBtn.addEventListener('click', () => {
-    showSynth = !showSynth;
-    if (showSynth) openSynthSet.add(block.id);
-    else openSynthSet.delete(block.id);
-    if (showSynth && collapsed) setCollapsed(false);
-    paintSynth();
+    if (collapsed) {
+      setCollapsed(false);
+      if (!layersCtrl.isSynthOpen()) layersCtrl.toggleSynth();
+      return;
+    }
+    layersCtrl.toggleSynth();
   });
   splitBtn.addEventListener('click', () => onSplitBlock(block.id, splitTimeBlockAtMidpoint(draftBlock)));
   saveBtn.addEventListener('click', () => {
@@ -142,39 +161,37 @@ export function createBlockCard(block, ctx) {
     onSaveBlock(cloneBlock(draftBlock), draftSynth);
   });
 
-  const layersCtrl = buildBlockLayers(draftBlock, {
-    tasksCache,
-    habitsCfg,
-    onLayerChange: markDirty,
-    onVisualMetaChange: paintHeaderMeta
-  });
-
   const header = el('div', { className: 'card-header' }, [
     el('div', { className: 'row-actions' }, [
       toggleBtn,
       eje1Pill,
       timeSummaryPill,
-      eje2Pill,
       dirtyDot,
-      draftBlock.origen === 'exceso_tope' ? el('span', { className: 'pill pill-danger', textContent: 'Exceso tope' }) : null
+      draftBlock.origen === 'exceso_tope' ? el('span', { className: 'pill pill-danger', textContent: 'Exceso' }) : null
     ]),
     el('div', { className: 'row-actions' }, [
       synthBtn,
-      splitBtn,
       el('button', {
         type: 'button',
         className: 'btn-xs btn-danger',
         title: 'Eliminar bloque',
+        'aria-label': 'Eliminar bloque',
         textContent: '🗑️',
         onClick: () => onDeleteBlock(block.id)
       })
     ])
   ]);
 
-  setChildren(bodyEl, [dualRange.element, ...layersCtrl.nodes, synthHost, saveBar]);
+  setChildren(bodyEl, [
+    dualRange.element,
+    layersCtrl.selectRow,
+    layersCtrl.detailSec,
+    layersCtrl.parallelSec,
+    layersCtrl.synthSec,
+    saveBar
+  ]);
   setChildren(card, [header, bodyEl]);
   paintHeaderMeta();
-  paintSynth();
   toggleBtn.textContent = collapsed ? '▸' : '▾';
   toggleBtn.setAttribute('aria-expanded', String(!collapsed));
 

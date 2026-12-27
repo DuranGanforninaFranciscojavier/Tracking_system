@@ -173,3 +173,42 @@ body {
   z-index: 40;
   text-align: center;
 }
+
+/* Botón ⓘ global y modo ayuda contextual */
+.header-actions { display: inline-flex; align-items: center; gap: 0.4rem; }
+.info-toggle-btn {
+  appearance: none;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-secondary);
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.info-toggle-btn.is-active {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.info-help-card {
+  display: none;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md);
+  background-color: var(--accent-soft);
+  border: 1px solid rgba(94, 234, 212, 0.38);
+  font-size: 0.74rem;
+  color: var(--text-primary);
+}
+.info-help-title { font-weight: 700; color: var(--accent); font-size: 0.76rem; }
+.info-help-list { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.2rem; color: var(--text-secondary); }
+.info-only, .info-only-inline { display: none; }
+body.is-info-mode .info-help-card { display: flex; }
+body.is-info-mode .info-only { display: block; }
+body.is-info-mode .info-only-inline { display: inline; }

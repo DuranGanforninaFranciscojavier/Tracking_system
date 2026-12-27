@@ -9,7 +9,7 @@ import { renderTasksAndHabits } from '../ui/tasks-habits-panel.js';
 export const viewMeta = Object.freeze({
   id: 'live',
   title: 'Live',
-  subtitle: 'Hitos, consola en vivo y foco'
+  subtitle: 'Hoy'
 });
 
 /**

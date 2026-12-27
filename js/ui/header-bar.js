@@ -87,7 +87,7 @@ export function initHeaderBar({ onDateChange, onJornadaChange, onNavigate }) {
     }
   }, JORNADA_TIPOS.map((jt) => el('option', { value: jt, textContent: JORNADA_LABELS[jt] || jt })));
 
-  const victoriasPill = el('span', { className: 'pill', title: 'Micro-victorias del día (blindado ante clima emocional)', textContent: '⭐ 0' });
+  const victoriasPill = el('span', { className: 'pill', title: 'Micro-victorias', textContent: '⭐ 0' });
 
   const syncBtn = el('button', {
     type: 'button',

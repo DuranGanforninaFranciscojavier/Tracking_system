@@ -32,7 +32,7 @@ import { renderInspectorPanel } from '../ui/inspector-panel.js';
 export const viewMeta = Object.freeze({
   id: 'ajustes',
   title: 'Ajustes',
-  subtitle: 'Drive, hábitos, apariencia y respaldo'
+  subtitle: 'Sistema'
 });
 
 const SUBTABS = [
@@ -82,34 +82,34 @@ export function renderView(container) {
     const statusEl = el('div', {
       className: 'subtext mono',
       textContent: isSyncConfigured()
-        ? `Configurado · cola pendiente: ${qDays} ficha(s), ${qTasks} tarea(s)`
-        : 'Sin configurar (operando 100% local offline).'
+        ? `Cola: ${qDays} ficha(s), ${qTasks} tarea(s)`
+        : 'Modo local'
     });
 
     paneCard.replaceChildren(
-      el('h2', { className: 'card-title', textContent: '☁️ Conexión Google Apps Script (Vía A)' }),
-      el('p', { className: 'subtext', textContent: '🔐 La URL /exec y el API_TOKEN se guardan solo en localStorage de este dispositivo; nunca en GitHub.' }),
-      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: 'URL Web App (/exec)' }), inUrl]),
-      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: 'Token secreto (API_TOKEN)' }), inToken]),
+      el('h2', { className: 'card-title', textContent: '☁️ Drive' }),
+      el('p', { className: 'subtext info-only', textContent: 'La URL /exec y el API_TOKEN se guardan solo en localStorage; nunca en GitHub.' }),
+      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: 'URL /exec' }), inUrl]),
+      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: 'Token' }), inToken]),
       statusEl,
       el('div', { className: 'row-actions' }, [
-        el('button', { type: 'button', className: 'btn-sm btn-primary', textContent: '💾 Guardar', onClick: () => { setSyncConfig({ endpointUrl: inUrl.value, token: inToken.value }); showToast('Ajustes de Drive guardados'); renderPane(); } }),
+        el('button', { type: 'button', className: 'btn-sm btn-primary', textContent: '💾 Guardar', onClick: () => { setSyncConfig({ endpointUrl: inUrl.value, token: inToken.value }); showToast('Ajustes guardados'); renderPane(); } }),
         el('button', { type: 'button', className: 'btn-sm', textContent: '🔌 Probar', onClick: async () => {
           setSyncConfig({ endpointUrl: inUrl.value, token: inToken.value });
           const res = await pingSync();
           showToast(res.ok ? `OK: ${res.status}` : `Error: ${res.error}`);
         } }),
-        el('button', { type: 'button', className: 'btn-sm', textContent: '☁️ Sync cola', onClick: async () => {
+        el('button', { type: 'button', className: 'btn-sm', textContent: '☁️ Sync', onClick: async () => {
           const res = await flushSyncQueue();
           showToast(`Subidas: ${res.flushed} · pendientes: ${res.remaining}`);
           renderPane();
         } }),
         el('button', { type: 'button', className: 'btn-sm', textContent: '⬇️ Bootstrap', onClick: async () => {
-          try { await pullBootstrap(getActiveDateIso()); showToast('Bootstrap completo descargado'); renderPane(); }
+          try { await pullBootstrap(getActiveDateIso()); showToast('Bootstrap descargado'); renderPane(); }
           catch (err) { showToast(`Error: ${err.message}`); }
         } }),
-        el('button', { type: 'button', className: 'btn-sm', textContent: '📌 Pendientes', onClick: async () => {
-          try { const list = await pullPendientes(); showToast(`${list.length} pendientes actualizados`); }
+        el('button', { type: 'button', className: 'btn-sm', textContent: '📌 Tareas', onClick: async () => {
+          try { const list = await pullPendientes(); showToast(`${list.length} tareas`); }
           catch (err) { showToast(`Error: ${err.message}`); }
         } })
       ])
@@ -125,7 +125,7 @@ export function renderView(container) {
       });
       saveTemplatesCfg(next);
       pushTemplatesConfig();
-      showToast(`Plantilla actualizada (${nextState})`);
+      showToast(`Plantilla: ${nextState}`);
       renderPane();
     };
 
@@ -138,7 +138,7 @@ export function renderView(container) {
             el('div', { className: 'subtext', textContent: `${base.rol}${base.fija ? ' · fija' : ''}` })
           ]),
           base.fija
-            ? el('span', { className: 'pill pill-ok', textContent: 'Activa (fija)' })
+            ? el('span', { className: 'pill pill-ok', textContent: 'Fija' })
             : el('div', { className: 'row-actions' }, ['activo', 'sugerencia', 'pausado'].map((st) => el('button', {
               type: 'button',
               className: `btn-xs${cur.estado_vida === st ? ' is-active' : ' btn-ghost'}`,
@@ -150,8 +150,8 @@ export function renderView(container) {
     });
 
     paneCard.replaceChildren(
-      el('h2', { className: 'card-title', textContent: '✍️ Plantillas de Registro Emocional' }),
-      el('p', { className: 'subtext', textContent: 'Activa o pausa plantillas propuestas (1/día) y libres sin borrar registros pasados.' }),
+      el('h2', { className: 'card-title', textContent: '✍️ Plantillas' }),
+      el('p', { className: 'subtext info-only', textContent: 'Activa o pausa plantillas sin borrar registros pasados.' }),
       el('div', { className: 'item-list' }, rows)
     );
   }
@@ -169,17 +169,17 @@ export function renderView(container) {
       onChange: () => updateApp({ fontSize: sizeSelect.value })
     }, VALID_FONT_SIZES.map((sz) => el('option', {
       value: sz,
-      textContent: `${sz} px${sz === '17.5' ? ' (estándar)' : ''}`
+      textContent: `${sz} px`
     })));
     sizeSelect.value = cur.fontSize;
 
     paneCard.replaceChildren(
-      el('h2', { className: 'card-title', textContent: '🎨 Apariencia y legibilidad' }),
+      el('h2', { className: 'card-title', textContent: '🎨 Apariencia' }),
       el('label', { className: 'field' }, [
-        el('span', { className: 'micro-label', textContent: 'Tamaño de fuente (px)' }),
+        el('span', { className: 'micro-label', textContent: 'Tamaño' }),
         sizeSelect
       ]),
-      el('span', { className: 'micro-label', textContent: 'Familia tipográfica' }),
+      el('span', { className: 'micro-label', textContent: 'Fuente' }),
       el('div', { className: 'appearance-grid' }, FONT_OPTIONS.map(([key, title, sample]) => el('button', {
         type: 'button',
         className: `appearance-opt${cur.fontFamily === key ? ' is-active' : ''}`,
@@ -209,7 +209,7 @@ export function renderView(container) {
           const parsed = JSON.parse(await file.text());
           const res = importFullBackup(parsed);
           applyAppearanceToDom(getAppearance());
-          showToast(`Importadas ${res.imported_days} ficha(s) (migración v3.1 aplicada)`);
+          showToast(`Importadas ${res.imported_days} ficha(s)`);
         } catch (err) {
           showToast(`Archivo inválido: ${err.message}`);
         }
@@ -217,33 +217,33 @@ export function renderView(container) {
     });
 
     paneCard.replaceChildren(
-      el('h2', { className: 'card-title', textContent: '💾 Respaldo JSON y mantenimiento' }),
-      el('p', { className: 'subtext', textContent: 'Exporta todas las fichas locales, hábitos, plantillas y apariencia. La importación migra automáticamente respaldos v2.x y v3.0.' }),
+      el('h2', { className: 'card-title', textContent: '💾 Backup' }),
+      el('p', { className: 'subtext info-only', textContent: 'Exporta datos locales. Importar migra respaldos v2.x y v3.0 automáticamente.' }),
       el('button', {
         type: 'button',
         className: 'btn btn-primary',
-        textContent: '⬇️ Descargar respaldo JSON',
+        textContent: '⬇️ Exportar JSON',
         onClick: () => {
           const blob = new Blob([JSON.stringify(exportFullBackup(), null, 2)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = el('a', { href: url, download: `tracking-system-backup-${getActiveDateIso()}.json` });
           a.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
-          showToast('Respaldo JSON generado');
+          showToast('Backup generado');
         }
       }),
-      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: '⬆️ Importar respaldo JSON (v2.x, v3.0 o v3.1)' }), fileIn]),
+      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: '⬆️ Importar JSON' }), fileIn]),
       el('div', { className: 'danger-zone' }, [
-        el('span', { className: 'subtext', textContent: `⚠️ Solo borra la ficha del día activo (${getActiveDateIso()})` }),
+        el('span', { className: 'subtext', textContent: `Día ${getActiveDateIso()}` }),
         el('button', {
           type: 'button',
           className: 'btn-xs btn-danger',
-          textContent: armedReset ? 'Confirmar reset del día' : '🗑️ Reset ficha actual',
+          textContent: armedReset ? 'Confirmar reset' : '🗑️ Reset día',
           onClick: () => {
             if (!armedReset) { armedReset = true; renderPane(); return; }
             resetDayRecord(getActiveDateIso());
             armedReset = false;
-            showToast(`Ficha ${getActiveDateIso()} reiniciada a null`);
+            showToast(`Ficha ${getActiveDateIso()} reiniciada`);
             renderPane();
           }
         })

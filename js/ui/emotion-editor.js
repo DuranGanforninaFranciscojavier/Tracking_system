@@ -9,7 +9,7 @@ import {
   mergeFactorCatalog
 } from '../catalogs/templates.js';
 import { getCustomCatalog, saveCustomCatalog } from '../store.js';
-import { el, showToast } from './dom.js';
+import { el, setChildren, showToast } from './dom.js';
 
 function normalizeSlug(str) {
   return String(str || '')
@@ -54,7 +54,7 @@ export function buildEmotionGrid(opts) {
       ])
     );
 
-    const customIn = el('input', { type: 'text', placeholder: 'Añadir emoción personal…', style: 'flex:1;min-width:120px;' });
+    const customIn = el('input', { type: 'text', placeholder: 'Nueva emoción', style: 'flex:1;min-width:120px;' });
     const quadSel = el('select', { style: 'width:auto;' }, [
       ['pos_alta', '⚡ Pos+Alta'],
       ['pos_baja', '🌿 Pos+Baja'],
@@ -76,10 +76,13 @@ export function buildEmotionGrid(opts) {
       render();
     };
 
-    host.replaceChildren(
+    setChildren(host, [
       el('div', { className: 'field-head' }, [
-        el('span', { className: 'micro-label', textContent: `🧭 Emociones Russell / GEW (máx. ${max})` }),
-        el('span', { className: 'subtext mono', textContent: `${selected.length} / ${max}` })
+        el('span', { className: 'micro-label' }, [
+          '🧭 Emociones',
+          el('span', { className: 'info-only-inline', textContent: ' (Russell / GEW)' })
+        ]),
+        el('span', { className: 'subtext mono', textContent: `${selected.length}/${max}` })
       ]),
       el('div', { className: 'emo-quad-grid' }, quads),
       el('div', { className: 'row-actions' }, [
@@ -87,7 +90,7 @@ export function buildEmotionGrid(opts) {
         quadSel,
         el('button', { type: 'button', className: 'btn-xs', textContent: '➕', onClick: addCustom })
       ])
-    );
+    ]);
   }
 
   render();
@@ -129,7 +132,7 @@ export function buildFactorSelector(opts) {
       ])
     );
 
-    const customIn = el('input', { type: 'text', placeholder: 'Nuevo factor (1–3 palabras)…', style: 'flex:1;min-width:120px;' });
+    const customIn = el('input', { type: 'text', placeholder: 'Nuevo factor', style: 'flex:1;min-width:120px;' });
     const famSel = el('select', { style: 'width:auto;' }, families.map((f) => el('option', { value: f, textContent: f })));
     const addFactor = () => {
       const slug = normalizeSlug(customIn.value);
@@ -151,10 +154,10 @@ export function buildFactorSelector(opts) {
       render();
     };
 
-    host.replaceChildren(
+    setChildren(host, [
       el('div', { className: 'field-head' }, [
-        el('span', { className: 'micro-label', textContent: `🏷️ Factores (${catalogKey} · máx. ${MAX_FACTORS_PER_RECORD})` }),
-        el('span', { className: 'subtext mono', textContent: `${selected.length} / ${MAX_FACTORS_PER_RECORD}` })
+        el('span', { className: 'micro-label', textContent: '🏷️ Factores' }),
+        el('span', { className: 'subtext mono', textContent: `${selected.length}/${MAX_FACTORS_PER_RECORD}` })
       ]),
       ...groups,
       families.length ? el('div', { className: 'row-actions' }, [
@@ -162,7 +165,7 @@ export function buildFactorSelector(opts) {
         famSel,
         el('button', { type: 'button', className: 'btn-xs', textContent: '➕', onClick: addFactor })
       ]) : null
-    );
+    ]);
   }
 
   render();

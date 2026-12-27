@@ -21,7 +21,7 @@ import { el, setChildren, showToast } from '../ui/dom.js';
 export const viewMeta = Object.freeze({
   id: 'timeline',
   title: 'Timeline',
-  subtitle: 'Bloques 4 capas y coactividades'
+  subtitle: 'Bloques'
 });
 
 function suggestStartM(blocks, bounds) {
@@ -122,10 +122,13 @@ export function renderView(container) {
     setChildren(axisHost, ticks.map((t) => el('span', { textContent: t })));
 
     axisMetaBadge.textContent = bounds.isDynamic
-      ? `Eje acotado: ${minsToHHMM(bounds.hora_min)} → ${endLabel}`
-      : 'Eje por defecto 05:00 → 05:00+1 (marca Despertar/Acostarse en Live para ajustarlo)';
+      ? `${minsToHHMM(bounds.hora_min)} → ${endLabel}`
+      : '05:00 → 05:00+1';
 
-    gapBadge.textContent = m.sin_dato_tarde_m === null ? 'Hueco 16:00–21:30: —' : `Hueco 16:00–21:30: ${m.sin_dato_tarde_m}m`;
+    setChildren(gapBadge, [
+      m.sin_dato_tarde_m === null ? 'Hueco —' : `Hueco ${m.sin_dato_tarde_m}m`,
+      el('span', { className: 'info-only-inline', textContent: ' (16:00–21:30)' })
+    ]);
 
     const pills = [];
     EJE_1_INTENCION.forEach((e1) => {
@@ -141,7 +144,7 @@ export function renderView(container) {
         pills.push(el('span', { className: 'contract-meta mono', textContent: `${EJE_2_META[e2].icon} ${EJE_2_META[e2].label} ${val}m` }));
       }
     });
-    setChildren(summaryHost, pills.length ? pills : [el('span', { className: 'subtext', textContent: 'Día sin bloques registrados (columnas _m en null).' })]);
+    setChildren(summaryHost, pills.length ? pills : [el('span', { className: 'subtext', textContent: 'Sin bloques' })]);
   }
 
   function paintGlobalCoact() {
@@ -239,7 +242,7 @@ export function renderView(container) {
     }));
 
     setChildren(blocksHost, cardControllers.length ? cardControllers.map((c) => c.element) : [
-      el('div', { className: 'card empty-hint', textContent: 'Todavía no hay bloques en este día. Usa los botones "+ Añadir bloque" arriba o cierra un tramo desde Live.' })
+      el('div', { className: 'card empty-hint', textContent: 'Sin bloques' })
     ]);
     updateToolbar();
   }
@@ -262,13 +265,13 @@ export function renderView(container) {
   }));
 
   const overviewCard = el('section', { className: 'card' }, [
-    el('div', { className: 'card-header' }, [el('h2', { className: 'card-title', textContent: '◷ Línea temporal' }), gapBadge]),
+    el('div', { className: 'card-header' }, [el('h2', { className: 'card-title', textContent: '◷ Timeline' }), gapBadge]),
     axisMetaBadge, barHost, axisHost, summaryHost,
-    el('span', { className: 'micro-label', textContent: 'Añadir bloque (Capa 1)' }),
+    el('span', { className: 'micro-label', textContent: 'Añadir' }),
     addBar
   ]);
   const globalCard = el('section', { className: 'card' }, [
-    el('div', { className: 'card-header' }, [el('h2', { className: 'card-title', textContent: '🧩 Coactividades globales (_m)' }), el('span', { className: 'contract-meta', textContent: 'Override opc.' })]),
+    el('div', { className: 'card-header' }, [el('h2', { className: 'card-title', textContent: '🧩 Paralelo' })]),
     globalCoactHost
   ]);
 

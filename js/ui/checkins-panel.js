@@ -127,7 +127,8 @@ export function buildAdaptiveCheckinPanel(evId, { isSuggested = false, onRefresh
         el('button', {
           type: 'button',
           className: 'btn-xs btn-ghost',
-          title: 'Limpiar hora (null)',
+          title: 'Limpiar hora',
+          'aria-label': 'Limpiar hora',
           textContent: '×',
           onClick: () => saveTime(null)
         })
@@ -140,14 +141,14 @@ export function buildAdaptiveCheckinPanel(evId, { isSuggested = false, onRefresh
   } else if (evId === 'llegada') {
     const rec = (day.registros_emocionales || []).find((r) => r.plantilla_id === 'recepcion_hogar');
     bodyNodes.push(createFloatSlider({
-      label: '❤️ Recepción del hogar (blindado)',
+      label: '❤️ Recepción',
       min: -10, max: 10, bipolar: true,
       value: rec?.metricas?.clima_m10_10 ?? null,
-      leftLabel: '-10 · Tensa', midLabel: '0 · Neutra', rightLabel: '+10 · Cálida',
+      leftLabel: '-10', midLabel: '0', rightLabel: '+10',
       onChange: (v) => upsertRecepcionHogar(v)
     }).element);
   } else if (evId === 'comer') {
-    bodyNodes.push(buildRestrictionToggle(fechaIso, day, 'comer_sin_movil', '📵 Comer sin móvil:', onRefresh));
+    bodyNodes.push(buildRestrictionToggle(fechaIso, day, 'comer_sin_movil', '📵 Sin móvil', onRefresh));
   } else if (evId === 'ducha') {
     const reg = day.registros_habito?.ducha || { habito_id: 'ducha', estado: null, metadatos: {} };
     const saveDucha = (estado, metaObj) => {
@@ -172,13 +173,13 @@ export function buildAdaptiveCheckinPanel(evId, { isSuggested = false, onRefresh
       )
     ));
     bodyNodes.push(createFloatSlider({
-      label: '❄️ % Ducha fría',
+      label: '❄️ Fría',
       min: 0, max: 100, step: 1, unit: '%', accentVar: '--eje-foco',
       value: reg.metadatos?.fria_pct ?? null, leftLabel: '0%', rightLabel: '100%',
       onChange: (v) => saveDucha(reg.estado || 'cumplido', { ...(reg.metadatos || {}), fria_pct: v })
     }).element);
   } else if (evId === 'cenar') {
-    bodyNodes.push(buildRestrictionToggle(fechaIso, day, 'cenar_sin_movil', '📵 Cenar sin móvil:', onRefresh));
+    bodyNodes.push(buildRestrictionToggle(fechaIso, day, 'cenar_sin_movil', '📵 Sin móvil', onRefresh));
   } else if (evId === 'acostarse') {
     bodyNodes.push(...buildAcostarseAdaptiveBody(day, fechaIso, onRefresh));
   }
@@ -242,8 +243,8 @@ export function renderCheckinsCard(container, opts = {}) {
 
     setChildren(host, [
       el('div', { className: 'card-header' }, [
-        el('h2', { className: 'card-title', textContent: '📍 Hitos del día' }),
-        el('span', { className: 'contract-meta', textContent: `Sugerido: ${smartMeta.icon} ${smartMeta.label}` })
+        el('h2', { className: 'card-title', textContent: '📍 Hitos' }),
+        el('span', { className: 'contract-meta', textContent: `${smartMeta.icon} ${smartMeta.label}` })
       ]),
       el('div', { className: 'checkin-grid' }, buttons),
       activeId ? buildAdaptiveCheckinPanel(activeId, {

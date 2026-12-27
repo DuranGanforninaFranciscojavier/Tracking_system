@@ -16,8 +16,9 @@ import {
   setTasksCache
 } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
+import { formatShortTaskLabel } from '../utils/tasks.js';
 import { nowLogicalMins, shiftIsoDate } from '../utils/time.js';
-import { el, showToast } from './dom.js';
+import { el, setChildren, showToast } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
 
 function countWeeklyCompletions(habitId, refFechaIso) {
@@ -81,7 +82,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
         return el('div', { className: 'task-item' }, [
           el('div', { className: 'task-top' }, [
             el('div', {}, [
-              el('div', { className: 'task-title', textContent: `${t.id} · ${t.titulo}` }),
+              el('div', { className: 'task-title', textContent: formatShortTaskLabel(t.titulo), title: t.titulo }),
               t.siguiente_paso_5m ? el('div', { className: 'subtext', textContent: `⚡ ${t.siguiente_paso_5m}` }) : null
             ]),
             el('span', { className: 'pill mono', textContent: `${totalM}m` })
@@ -89,41 +90,41 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
           el('div', { className: 'row-actions' }, [
             t.proyecto ? el('span', { className: 'contract-meta', textContent: t.proyecto }) : null,
             el('span', { className: 'contract-meta', textContent: t.estado }),
-            el('button', { type: 'button', className: 'btn-xs btn-primary', textContent: '▶', title: 'Iniciar sesión vinculada', onClick: () => opts.onStartTaskSession?.(t) }),
+            el('button', { type: 'button', className: 'btn-xs btn-primary', textContent: '▶', title: 'Iniciar tramo', 'aria-label': 'Iniciar tramo', onClick: () => opts.onStartTaskSession?.(t) }),
             el('button', { type: 'button', className: 'btn-xs', textContent: '✓ Hecha', onClick: () => completeTask(t) }),
             el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: '↪ +1d', onClick: () => postponeTask(t) })
           ])
         ]);
       }))
-      : el('div', { className: 'empty-hint', textContent: 'Sin pendientes cargados (recarga desde Ajustes → Drive o añade en Inbox).' });
+      : el('div', { className: 'empty-hint', textContent: 'Sin tareas' });
 
-    tasksHost.replaceChildren(el('section', { className: 'card' }, [
+    setChildren(tasksHost, [el('section', { className: 'card' }, [
       el('div', { className: 'card-header' }, [
         el('h2', { className: 'card-title' }, [
-          '📌 Foco · Pendientes ',
+          '📌 Tareas ',
           el('span', { className: 'pill', textContent: String(focusTasks.length) })
         ]),
         el('button', {
           type: 'button',
           className: `btn-xs${showInboxForm ? ' is-active' : ''}`,
-          textContent: showInboxForm ? '✕ Cerrar' : '➕ Inbox',
+          textContent: showInboxForm ? '✕ Cerrar' : '➕ Nueva',
           onClick: () => { showInboxForm = !showInboxForm; renderTasks(); }
         })
       ]),
       form,
       listEl
-    ]));
+    ])]);
   }
 
   function buildInboxForm(onDone) {
-    const inTitle = el('input', { type: 'text', placeholder: 'Título del pendiente…', required: true });
-    const inStep = el('input', { type: 'text', placeholder: '⚡ Siguiente paso físico (<5 min)…' });
-    const inProj = el('input', { type: 'text', placeholder: 'Proyecto (opc.)' });
+    const inTitle = el('input', { type: 'text', placeholder: 'Título…', required: true });
+    const inStep = el('input', { type: 'text', placeholder: '⚡ Primer paso…' });
+    const inProj = el('input', { type: 'text', placeholder: 'Proyecto' });
     const inEst = el('select', {}, ['inbox', 'hoy', 'semana'].map((s) => el('option', { value: s, textContent: s })));
-    const inMode = el('select', {}, [['', 'Modo (opc.)'], ['foco', '🎯 Foco'], ['gestion', '🔧 Gestión'], ['cuidado', '💪 Cuidado'], ['ocio', '🎮 Ocio']].map(([v, l]) => el('option', { value: v, textContent: l })));
-    const inMovil = el('select', {}, [['', 'Móvil (opc.)'], ['si', '📱 Sí'], ['no', '💻 No']].map(([v, l]) => el('option', { value: v, textContent: l })));
-    const inProp = el('input', { type: 'date', title: 'Fecha propuesta' });
-    const inLim = el('input', { type: 'date', title: 'Fecha límite' });
+    const inMode = el('select', {}, [['', 'Modo'], ['foco', '🎯 Foco'], ['gestion', '🔧 Gestión'], ['cuidado', '💪 Cuidado'], ['ocio', '🎮 Ocio']].map(([v, l]) => el('option', { value: v, textContent: l })));
+    const inMovil = el('select', {}, [['', 'Móvil'], ['si', '📱 Sí'], ['no', '💻 No']].map(([v, l]) => el('option', { value: v, textContent: l })));
+    const inProp = el('input', { type: 'date', title: 'Propuesta' });
+    const inLim = el('input', { type: 'date', title: 'Límite' });
 
     const form = el('form', {
       className: 'inline-form',
@@ -140,7 +141,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
         setTasksCache([{ id: localId, ...payload, veces_postergada: 0, minutos_acumulados: 0 }, ...getTasksCache()]);
         enqueueTaskMutation({ op: 'create', local_id: localId, payload });
         scheduleAutoSync();
-        showToast('Pendiente añadido en Inbox local');
+        showToast(`Añadida: ${formatShortTaskLabel(titulo)}`);
         onDone();
       }
     }, [
@@ -171,7 +172,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
     }
     enqueueTaskMutation({ op: 'complete', id: task.id });
     scheduleAutoSync();
-    showToast(`${task.id} marcada como hecha`);
+    showToast(`Hecha: ${formatShortTaskLabel(task.titulo)}`);
     renderTasks();
   }
 
@@ -184,7 +185,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
     setTasksCache(updated);
     enqueueTaskMutation({ op: 'postpone', id: task.id, payload: { fecha_propuesta: nextDate } });
     scheduleAutoSync();
-    showToast(`${task.id} pospuesta a ${nextDate}`);
+    showToast(`${formatShortTaskLabel(task.titulo)} → ${nextDate}`);
     renderTasks();
   }
 
@@ -228,7 +229,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
         }
         if (ms.minutos_m) {
           const mIn = el('input', { type: 'number', min: '0', max: '600', step: '5', placeholder: 'min', value: reg.metadatos?.minutos_m ?? '', style: 'width:5rem;', onChange: () => saveHabit(reg.estado || 'cumplido', { minutos_m: mIn.value === '' ? null : Number(mIn.value) }, false) });
-          metaNodes.push(el('label', { className: 'row-actions' }, [el('span', { className: 'subtext', textContent: 'Minutos (_m):' }), mIn]));
+          metaNodes.push(el('label', { className: 'row-actions' }, [el('span', { className: 'subtext', textContent: 'Minutos' }), mIn]));
         }
         if (ms.porcentaje_pct) {
           const pk = h.id === 'ducha' ? 'fria_pct' : 'porcentaje_pct';
@@ -247,20 +248,20 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
           ]),
           el('div', { className: 'row-actions' }, [
             ...states.map(([st, lbl]) => el('button', { type: 'button', className: `btn-xs${reg.estado === st ? ' is-active' : ''}`, textContent: lbl, onClick: () => saveHabit(reg.estado === st ? null : st) })),
-            hasMeta ? el('button', { type: 'button', className: `btn-xs btn-ghost${expandedMeta.has(h.id) ? ' is-active' : ''}`, textContent: '⋯', title: 'Metadatos', onClick: () => { if (expandedMeta.has(h.id)) expandedMeta.delete(h.id); else expandedMeta.add(h.id); renderHabits(); } }) : null
+            hasMeta ? el('button', { type: 'button', className: `btn-xs btn-ghost${expandedMeta.has(h.id) ? ' is-active' : ''}`, textContent: '⋯', title: 'Detalle', onClick: () => { if (expandedMeta.has(h.id)) expandedMeta.delete(h.id); else expandedMeta.add(h.id); renderHabits(); } }) : null
           ])
         ]),
         metaNodes.length ? el('div', { className: 'habit-meta-box' }, metaNodes) : null
       ]);
     });
 
-    habitsHost.replaceChildren(el('section', { className: 'card' }, [
+    setChildren(habitsHost, [el('section', { className: 'card' }, [
       el('div', { className: 'card-header' }, [
-        el('h2', { className: 'card-title' }, ['🌱 Hábitos de hoy ', el('span', { className: 'pill', textContent: `${metrics.habitos_cumplidos_n ?? 0}/${habits.length}` })]),
+        el('h2', { className: 'card-title' }, ['🌱 Hábitos ', el('span', { className: 'pill', textContent: `${metrics.habitos_cumplidos_n ?? 0}/${habits.length}` })]),
         el('span', { className: 'contract-meta', textContent: day.jornada_tipo })
       ]),
-      rows.length ? el('div', { className: 'item-list' }, rows) : el('div', { className: 'empty-hint', textContent: 'No hay hábitos activos para esta jornada.' })
-    ]));
+      rows.length ? el('div', { className: 'item-list' }, rows) : el('div', { className: 'empty-hint', textContent: 'Sin hábitos' })
+    ])]);
   }
 
   renderTasks();

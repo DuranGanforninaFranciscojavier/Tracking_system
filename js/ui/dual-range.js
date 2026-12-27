@@ -24,6 +24,7 @@ export function createDualTimeRange(opts = {}) {
     maxM = LOGICAL_DAY_END_M,
     stepM = 5,
     colorVar = '--accent',
+    headerExtra = null,
     onChange = () => {}
   } = opts;
 
@@ -149,7 +150,7 @@ export function createDualTimeRange(opts = {}) {
   const element = el('div', { className: 'dual-range' }, [
     el('div', { className: 'field-head' }, [
       el('span', { className: 'micro-label', textContent: 'Horario' }),
-      summary
+      el('div', { className: 'row-actions' }, [summary, headerExtra])
     ]),
     el('div', { className: 'dual-time-inputs' }, [
       el('label', { className: 'dual-time-label' }, [

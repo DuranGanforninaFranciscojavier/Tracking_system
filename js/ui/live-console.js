@@ -1,10 +1,11 @@
 /**
- * js/ui/live-console.js — Consola Live de 4 ejes con tope Poka-Yoke (tarjeta separada)
+ * js/ui/live-console.js — Consola Live de tramos con tope y tareas legibles
  */
 import { COACTIVIDAD_TIPOS, EJE_2_COMPANIA, createActiveSession, finalizeActiveSession } from '../schema.js';
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META, getSuggestedObjectTags } from '../catalogs/axes-tags.js';
 import { ensureDayRecord, getActiveDateIso, getTasksCache, saveDayPatch, saveDayRecord } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
+import { formatShortTaskLabel, resolveTaskShortLabel } from '../utils/tasks.js';
 import { inferDaySegment, minsToHHMM, nowLogicalMins } from '../utils/time.js';
 import { el, setChildren, showToast } from './dom.js';
 import { createNonlinearPctSlider } from './nonlinear-slider.js';
@@ -16,7 +17,7 @@ function stopLiveTicker() {
   if (liveTickTimer) { clearInterval(liveTickTimer); liveTickTimer = null; }
 }
 
-/** Arranca en 1 toque una sesión en vivo vinculada a una tarea P-XXX. */
+/** Arranca en 1 toque una sesión en vivo vinculada a una tarea. */
 export function startLinkedLiveSession(task) {
   const fechaIso = getActiveDateIso();
   const eje1 = LAUNCH_MODES.includes(task?.modo_sugerido) ? task.modo_sugerido : 'foco';
@@ -30,11 +31,11 @@ export function startLinkedLiveSession(task) {
   });
   saveDayPatch(fechaIso, { checkins: { active_session: session } });
   scheduleAutoSync();
-  showToast(`Sesión iniciada: ${task.id}`);
+  showToast(`Iniciado: ${formatShortTaskLabel(task.titulo)}`);
 }
 
 /**
- * Monta la consola de inicio y control de tramos en vivo de 4 ejes dentro de container.
+ * Monta la consola de inicio y control de tramos en vivo dentro de container.
  * @param {HTMLElement} container
  * @param {{ onBlocksCreated?: () => void }} [opts]
  */
@@ -55,13 +56,13 @@ export function renderLiveConsole(container, opts = {}) {
 
     const nodes = [
       el('div', { className: 'card-header' }, [
-        el('h2', { className: 'card-title', textContent: '🎛️ Consola Live · Tramos' }),
+        el('h2', { className: 'card-title', textContent: '🎛️ Tramo' }),
         el('span', { className: 'contract-meta', textContent: active ? 'En curso' : inferDaySegment() })
       ])
     ];
 
     if (!active) {
-      nodes.push(el('span', { className: 'micro-label', textContent: 'Iniciar tramo en vivo (Capa 1 · Intención)' }));
+      nodes.push(el('span', { className: 'micro-label', textContent: 'Actividad' }));
       nodes.push(el('div', { className: 'mode-launcher-grid' }, LAUNCH_MODES.map((m) => {
         const meta = EJE_1_META[m];
         return el('button', {
@@ -81,24 +82,24 @@ export function renderLiveConsole(container, opts = {}) {
 
       const paintClock = () => {
         const nowM = nowLogicalMins();
-        elapsedEl.textContent = `Inicio ${minsToHHMM(active.start_m)} · ⏱️ ${Math.max(0, nowM - active.start_m)}m`;
+        elapsedEl.textContent = `${minsToHHMM(active.start_m)} · ⏱️ ${Math.max(0, nowM - active.start_m)}m`;
         if (active.eje_1_intencion !== 'descanso' && active.eje_1_intencion !== 'ocio') return;
         const overdue = active.tope_m !== null && nowM > active.tope_m;
         if (overdue) {
-          topeHost.replaceChildren(el('div', { className: 'tope-bar is-overdue' }, [
-            el('span', { className: 'field-label', textContent: `Tope ${minsToHHMM(active.tope_m)} vencido (+${nowM - active.tope_m}m → deriva automática)` }),
-            el('span', { className: 'subtext', textContent: 'Poka-Yoke: no ampliable tras vencer.' })
-          ]));
+          setChildren(topeHost, [el('div', { className: 'tope-bar is-overdue' }, [
+            el('span', { className: 'field-label', textContent: `Tope ${minsToHHMM(active.tope_m)} (+${nowM - active.tope_m}m deriva)` }),
+            el('span', { className: 'subtext info-only', textContent: 'No ampliable tras vencer.' })
+          ])]);
         } else {
-          const label = active.tope_m !== null ? `Tope: ${minsToHHMM(active.tope_m)} (quedan ${active.tope_m - nowM}m)` : 'Tope opcional (sin límite)';
-          topeHost.replaceChildren(el('div', { className: 'tope-bar' }, [
+          const label = active.tope_m !== null ? `Tope ${minsToHHMM(active.tope_m)} (${active.tope_m - nowM}m)` : 'Tope';
+          setChildren(topeHost, [el('div', { className: 'tope-bar' }, [
             el('span', { className: 'micro-label', textContent: label }),
             el('div', { className: 'row-actions' }, [
-              el('button', { type: 'button', className: `btn-xs${active.tope_m === null ? ' is-active' : ''}`, textContent: 'Sin tope', onClick: () => { saveSession({ ...active, tope_m: null }); render(); } }),
+              el('button', { type: 'button', className: `btn-xs${active.tope_m === null ? ' is-active' : ''}`, textContent: 'Libre', onClick: () => { saveSession({ ...active, tope_m: null }); render(); } }),
               [15, 30, 45, 60].map((d) => el('button', { type: 'button', className: 'btn-xs', textContent: `+${d}m`, onClick: () => { saveSession({ ...active, tope_m: nowLogicalMins() + d }); render(); } })),
-              active.tope_m !== null ? el('button', { type: 'button', className: 'btn-xs', textContent: '+15m más', onClick: () => { if (nowLogicalMins() <= active.tope_m) { saveSession({ ...active, tope_m: active.tope_m + 15 }); render(); } } }) : null
+              active.tope_m !== null ? el('button', { type: 'button', className: 'btn-xs', textContent: '+15m', onClick: () => { if (nowLogicalMins() <= active.tope_m) { saveSession({ ...active, tope_m: active.tope_m + 15 }); render(); } } }) : null
             ])
-          ]));
+          ])]);
         }
       };
 
@@ -111,23 +112,27 @@ export function renderLiveConsole(container, opts = {}) {
         }).element;
       });
 
-      const tasks = getTasksCache().filter((t) => ['hoy', 'semana', 'inbox'].includes(t.estado)).slice(0, 6);
+      const allTasks = getTasksCache();
+      const tasks = allTasks.filter((t) => ['hoy', 'semana', 'inbox'].includes(t.estado)).slice(0, 6);
       const tagSuggestions = getSuggestedObjectTags(active.eje_1_intencion, active.eje_2_compania).slice(0, 8);
+      const activeRefLbl = active.objeto_ref_tipo === 'tarea' && active.objeto_ref_id
+        ? ` · ${resolveTaskShortLabel(active.objeto_ref_id, allTasks)}`
+        : '';
 
       nodes.push(el('div', { className: 'active-session-box', style: `--mode-color: var(${meta1.tokenVar});` }, [
         el('div', { className: 'card-header' }, [
-          el('div', {}, [el('div', { className: 'field-label', textContent: `${meta1.label}${active.objeto_ref_id ? ` · ${active.objeto_ref_id}` : ''}` }), elapsedEl]),
+          el('div', {}, [el('div', { className: 'field-label', textContent: `${meta1.label}${activeRefLbl}` }), elapsedEl]),
           el('button', { type: 'button', className: 'btn-xs btn-danger', textContent: '🗑️ Cancelar', onClick: () => { saveSession(null); render(); } })
         ]),
         topeHost,
         el('div', { className: 'layer-section' }, [
-          el('span', { className: 'micro-label', textContent: 'Capa 2 · Compañía' }),
+          el('span', { className: 'micro-label', textContent: 'Compañía' }),
           el('div', { className: 'chip-row' }, EJE_2_COMPANIA.map((c) =>
             el('button', { type: 'button', className: `chip${active.eje_2_compania === c ? ' is-selected' : ''}`, textContent: `${EJE_2_META[c].icon} ${EJE_2_META[c].label}`, onClick: () => { saveSession({ ...active, eje_2_compania: c }); render(); } })
           ))
         ]),
         el('div', { className: 'layer-section' }, [
-          el('span', { className: 'micro-label', textContent: 'Capa 3 · Chips rápidos y micro-cierres' }),
+          el('span', { className: 'micro-label', textContent: 'Detalle' }),
           el('div', { className: 'chip-row' }, tagSuggestions.map((tag) => {
             const on = (active.objeto_tags || []).includes(tag);
             return el('button', { type: 'button', className: `chip${on ? ' is-selected' : ''}`, textContent: tag, onClick: () => {
@@ -137,14 +142,14 @@ export function renderLiveConsole(container, opts = {}) {
           })),
           tasks.length ? el('div', { className: 'chip-row' }, tasks.map((t) => {
             const on = (active.objeto_ref_tipo === 'tarea' && active.objeto_ref_id === t.id) || (active.micro_cierres_ids || []).includes(t.id);
-            return el('button', { type: 'button', className: `chip${on ? ' is-selected' : ''}`, textContent: `📌 ${t.id}`, title: t.titulo, onClick: () => {
+            return el('button', { type: 'button', className: `chip${on ? ' is-selected' : ''}`, textContent: `📌 ${formatShortTaskLabel(t.titulo)}`, title: t.titulo, onClick: () => {
               const nextMc = (active.micro_cierres_ids || []).includes(t.id) ? active.micro_cierres_ids.filter((x) => x !== t.id) : [...(active.micro_cierres_ids || []), t.id];
               saveSession({ ...active, objeto_ref_tipo: active.objeto_ref_tipo || 'tarea', objeto_ref_id: active.objeto_ref_id || t.id, micro_cierres_ids: nextMc }); render();
             } });
           })) : null
         ]),
         el('div', { className: 'layer-section' }, [
-          el('span', { className: 'micro-label', textContent: 'Capa 4 · Coactividades' }),
+          el('span', { className: 'micro-label', textContent: 'Paralelo' }),
           el('div', { className: 'chip-row' }, COACTIVIDAD_TIPOS.map((ct) => {
             const exists = (active.coactividad_dispersion || []).some((x) => x.tipo === ct);
             return el('button', { type: 'button', className: `chip${exists ? ' is-selected' : ''}`, textContent: `${COACTIVIDAD_META[ct].icon} ${COACTIVIDAD_META[ct].label}`, onClick: () => {
@@ -154,14 +159,14 @@ export function renderLiveConsole(container, opts = {}) {
           })),
           ...coactSliders
         ]),
-        el('button', { type: 'button', className: 'btn btn-primary', textContent: '⏹️ Terminar tramo', onClick: () => {
+        el('button', { type: 'button', className: 'btn btn-primary', textContent: '⏹️ Cerrar', onClick: () => {
           const fresh = ensureDayRecord(fechaIso);
           const created = finalizeActiveSession(active, Math.max(active.start_m + 5, nowLogicalMins()));
           fresh.bloques_tiempo = [...(fresh.bloques_tiempo || []), ...created];
           fresh.checkins.active_session = null;
           saveDayRecord(fresh, { enqueue: true });
           scheduleAutoSync();
-          showToast(created.length > 1 ? 'Tramo cerrado y exceso dividido a deriva' : 'Bloque añadido al Timeline');
+          showToast(created.length > 1 ? 'Cerrado · exceso en deriva' : 'Guardado en Timeline');
           render();
           opts.onBlocksCreated?.();
         } })

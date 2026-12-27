@@ -226,3 +226,52 @@
   font-size: 0.62rem;
   color: var(--text-muted);
 }
+
+/* Subsecciones colapsables de 1 línea y selector múltiple compacto */
+.subsec-box {
+  border-top: 1px solid rgba(47, 51, 62, 0.6);
+  padding-top: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.subsec-toggle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 0.2rem 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.subsec-summary {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 65%;
+}
+.subsec-body { display: flex; flex-direction: column; gap: 0.4rem; padding-bottom: 0.15rem; }
+.subsec-body[hidden], .compact-picker-tray[hidden] { display: none; }
+.compact-picker { display: flex; flex-direction: column; gap: 0.24rem; }
+.compact-multi-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.28rem; }
+.compact-add-btn { min-width: 1.7rem; padding: 0.2rem 0.45rem; font-weight: 700; }
+.compact-picker-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  padding: 0.4rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-base);
+  border: 1px dashed var(--border-subtle);
+}

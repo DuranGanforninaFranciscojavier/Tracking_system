@@ -1,25 +1,17 @@
 /**
- * js/ui/block-card-layers.js — Capas 1–4 y cajón de síntesis para draftBlock
+ * js/ui/block-card-layers.js — Selectores en 1 fila y subsecciones colapsables de BloqueTiempo
  */
-import {
-  COACTIVIDAD_TIPOS,
-  EJE_1_INTENCION,
-  EJE_2_COMPANIA,
-  createEmotionalRecord
-} from '../schema.js';
+import { COACTIVIDAD_TIPOS, EJE_1_INTENCION, EJE_2_COMPANIA, createEmotionalRecord } from '../schema.js';
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META, getSuggestedObjectTags } from '../catalogs/axes-tags.js';
 import { isHabitLinkable } from '../catalogs/habits.js';
+import { formatShortTaskLabel, resolveTaskShortLabel } from '../utils/tasks.js';
+import { createCompactMultiSelect } from './compact-picker.js';
 import { el, setChildren } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
 import { createNonlinearPctSlider } from './nonlinear-slider.js';
 
 function syncPrimaryLink(block, value) {
-  if (!value) {
-    block.objeto_ref_tipo = null;
-    block.objeto_ref_id = null;
-    block.vinculos = [];
-    return;
-  }
+  if (!value) { block.objeto_ref_tipo = null; block.objeto_ref_id = null; block.vinculos = []; return; }
   const [tipo, ...rest] = String(value).split(':');
   const refId = rest.join(':');
   if ((tipo === 'tarea' || tipo === 'habito') && refId) {
@@ -29,208 +21,174 @@ function syncPrimaryLink(block, value) {
   }
 }
 
+function makeSubsec(label, bodyNodes, initialOpen = false, onToggle = () => {}) {
+  let open = Boolean(initialOpen);
+  const titleEl = el('span');
+  const summaryEl = el('span', { className: 'subsec-summary' });
+  const bodyEl = el('div', { className: 'subsec-body', hidden: !open }, bodyNodes);
+  const btn = el('button', { type: 'button', className: 'subsec-toggle', 'aria-expanded': String(open), onClick: () => setOpen(!open) }, [titleEl, summaryEl]);
+  const paintHead = () => { titleEl.textContent = `${label} ${open ? '▾' : '▸'}`; btn.setAttribute('aria-expanded', String(open)); bodyEl.hidden = !open; };
+  const setOpen = (next) => { open = Boolean(next); paintHead(); onToggle(open); };
+  paintHead();
+  return { element: el('div', { className: 'subsec-box' }, [btn, bodyEl]), setSummary: (txt) => { summaryEl.textContent = txt || '—'; }, isOpen: () => open, setOpen };
+}
+
 /**
- * Construye las 4 capas editables operando en sitio sobre draftBlock sin perder foco.
+ * Construye fila compacta Actividad+Compañía y 3 subsecciones colapsables (Detalle, Paralelo, Síntesis).
  * @param {object} draftBlock
- * @param {{ tasksCache?: object[], habitsCfg?: object[], onLayerChange: () => void, onVisualMetaChange: () => void }} opts
- * @returns {{ nodes: HTMLElement[], updateDuration: (dur: number) => void }}
+ * @param {object} opts
  */
-export function buildBlockLayers(draftBlock, { tasksCache = [], habitsCfg = [], onLayerChange, onVisualMetaChange }) {
+export function buildBlockLayers(draftBlock, opts) {
+  const {
+    tasksCache = [], habitsCfg = [], initialSynth = null, initialSynthOpen = false,
+    onLayerChange, onVisualMetaChange, onSynthChange = () => {}, onSynthToggle = () => {}
+  } = opts;
   const nlControls = [];
-  const e1Row = el('div', { className: 'chip-row' });
-  const e2Row = el('div', { className: 'chip-row' });
-  const tagsRow = el('div', { className: 'chip-row' });
-  const mcRow = el('div', { className: 'row-actions' });
-  const coactChipsRow = el('div', { className: 'chip-row' });
   const coactSlidersHost = el('div', { className: 'field' });
+  const openTasks = tasksCache.filter((t) => ['hoy', 'semana', 'inbox'].includes(t.estado)).slice(0, 25);
 
-  const renderTags = () => {
-    const suggested = getSuggestedObjectTags(draftBlock.eje_1_intencion, draftBlock.eje_2_compania);
-    const allTags = [...new Set([...suggested, ...(draftBlock.objeto_tags || [])])];
-    setChildren(tagsRow, allTags.map((tag) => {
-      const on = (draftBlock.objeto_tags || []).includes(tag);
-      return el('button', {
-        type: 'button',
-        className: `chip${on ? ' is-selected' : ''}`,
-        textContent: tag,
-        onClick: () => {
-          draftBlock.objeto_tags = on
-            ? draftBlock.objeto_tags.filter((x) => x !== tag)
-            : [...(draftBlock.objeto_tags || []), tag];
-          renderTags();
-          onLayerChange();
-        }
-      });
-    }));
-  };
+  const e1Sel = el('select', { 'aria-label': 'Actividad' }, EJE_1_INTENCION.map((e1) => el('option', { value: e1, textContent: EJE_1_META[e1].label })));
+  e1Sel.value = draftBlock.eje_1_intencion;
+  e1Sel.addEventListener('change', () => { draftBlock.eje_1_intencion = e1Sel.value; refreshTags(); onVisualMetaChange(); onLayerChange(); });
 
-  const renderE1 = () => setChildren(e1Row, EJE_1_INTENCION.map((e1) => el('button', {
-    type: 'button',
-    className: `chip${draftBlock.eje_1_intencion === e1 ? ' is-selected' : ''}`,
-    textContent: EJE_1_META[e1].label,
-    onClick: () => {
-      draftBlock.eje_1_intencion = e1;
-      renderE1();
-      renderTags();
-      onVisualMetaChange();
-      onLayerChange();
+  const e2Sel = el('select', { 'aria-label': 'Compañía' }, EJE_2_COMPANIA.map((e2) => el('option', { value: e2, textContent: `${EJE_2_META[e2].icon} ${EJE_2_META[e2].label}` })));
+  e2Sel.value = draftBlock.eje_2_compania || 'solo';
+  e2Sel.addEventListener('change', () => { draftBlock.eje_2_compania = e2Sel.value; refreshTags(); onVisualMetaChange(); onLayerChange(); });
+
+  const selectRow = el('div', { className: 'form-grid-2' }, [
+    el('label', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Actividad' }), e1Sel]),
+    el('label', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Compañía' }), e2Sel])
+  ]);
+
+  const tagOptions = () => [...new Set([...getSuggestedObjectTags(draftBlock.eje_1_intencion, draftBlock.eje_2_compania), ...(draftBlock.objeto_tags || [])])].map((t) => ({ id: t, label: t }));
+  const tagsPicker = createCompactMultiSelect({
+    label: 'Etiquetas', selectedIds: draftBlock.objeto_tags || [], options: tagOptions(),
+    onToggle: (tag) => {
+      const cur = draftBlock.objeto_tags || [];
+      draftBlock.objeto_tags = cur.includes(tag) ? cur.filter((x) => x !== tag) : [...cur, tag];
+      refreshTags(); updateDetailSummary(); onLayerChange();
     }
-  })));
+  });
+  const refreshTags = () => tagsPicker.refresh(draftBlock.objeto_tags || [], tagOptions());
 
-  const renderE2 = () => setChildren(e2Row, EJE_2_COMPANIA.map((e2) => el('button', {
-    type: 'button',
-    className: `chip${draftBlock.eje_2_compania === e2 ? ' is-selected' : ''}`,
-    textContent: `${EJE_2_META[e2].icon} ${EJE_2_META[e2].label}`,
-    onClick: () => {
-      draftBlock.eje_2_compania = e2;
-      renderE2();
-      renderTags();
-      onVisualMetaChange();
-      onLayerChange();
-    }
-  })));
-
-  const linkSelect = el('select', { 'aria-label': 'Vincular tarea o hábito' }, [
-    el('option', { value: '', textContent: 'Sin vínculo principal (opcional)' }),
-    ...tasksCache.filter((t) => ['hoy', 'semana', 'inbox'].includes(t.estado)).slice(0, 20).map((t) =>
-      el('option', { value: `tarea:${t.id}`, textContent: `📌 ${t.id} · ${t.titulo}` })
-    ),
-    ...habitsCfg.filter((h) => h.estado_vida === 'activo' && isHabitLinkable(h)).map((h) =>
-      el('option', { value: `habito:${h.id}`, textContent: `${h.icono} ${h.nombre}` })
-    )
+  const linkSelect = el('select', { 'aria-label': 'Tarea' }, [
+    el('option', { value: '', textContent: 'Ninguna' }),
+    ...openTasks.map((t) => el('option', { value: `tarea:${t.id}`, textContent: `📌 ${formatShortTaskLabel(t.titulo)}`, title: t.titulo })),
+    ...habitsCfg.filter((h) => h.estado_vida === 'activo' && isHabitLinkable(h)).map((h) => el('option', { value: `habito:${h.id}`, textContent: `${h.icono} ${h.nombre}` }))
   ]);
   const curLinkVal = draftBlock.objeto_ref_tipo && draftBlock.objeto_ref_id ? `${draftBlock.objeto_ref_tipo}:${draftBlock.objeto_ref_id}` : '';
   if (curLinkVal && !Array.from(linkSelect.options).some((o) => o.value === curLinkVal)) {
-    linkSelect.append(el('option', { value: curLinkVal, textContent: `🔗 ${draftBlock.objeto_ref_id}` }));
+    const fallbackLbl = draftBlock.objeto_ref_tipo === 'tarea'
+      ? `📌 ${resolveTaskShortLabel(draftBlock.objeto_ref_id, tasksCache)}`
+      : (habitsCfg.find((h) => h.id === draftBlock.objeto_ref_id)?.nombre || 'Vínculo');
+    linkSelect.append(el('option', { value: curLinkVal, textContent: fallbackLbl }));
   }
   linkSelect.value = curLinkVal;
-  linkSelect.addEventListener('change', () => { syncPrimaryLink(draftBlock, linkSelect.value); onLayerChange(); });
+  linkSelect.addEventListener('change', () => { syncPrimaryLink(draftBlock, linkSelect.value); updateDetailSummary(); onLayerChange(); });
 
-  const objText = el('input', {
-    type: 'text',
-    placeholder: 'Detalle breve opcional…',
-    value: draftBlock.objeto_texto || '',
-    onInput: () => { draftBlock.objeto_texto = objText.value.trim() || null; onLayerChange(); }
+  const mcOptions = () => {
+    const base = openTasks.map((t) => ({ id: t.id, label: formatShortTaskLabel(t.titulo), title: t.titulo }));
+    const seen = new Set(base.map((o) => o.id));
+    (draftBlock.micro_cierres_ids || []).forEach((id) => { if (!seen.has(id)) base.push({ id, label: resolveTaskShortLabel(id, tasksCache) }); });
+    return base;
+  };
+  const mcPicker = createCompactMultiSelect({
+    label: 'Hechas de paso', selectedIds: draftBlock.micro_cierres_ids || [], options: mcOptions(), emptyText: 'Sin tareas',
+    onToggle: (id) => {
+      const cur = draftBlock.micro_cierres_ids || [];
+      draftBlock.micro_cierres_ids = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      mcPicker.refresh(draftBlock.micro_cierres_ids, mcOptions()); updateDetailSummary(); onLayerChange();
+    }
   });
 
-  const mcInput = el('input', { type: 'text', placeholder: 'P-XXX', style: 'width:5.2rem;' });
-  const renderMc = () => setChildren(mcRow, [
-    el('span', { className: 'subtext', textContent: 'Micro-cierres:' }),
-    ...(draftBlock.micro_cierres_ids || []).map((id) => el('button', {
-      type: 'button',
-      className: 'chip is-selected',
-      textContent: `${id} ×`,
-      onClick: () => {
-        draftBlock.micro_cierres_ids = draftBlock.micro_cierres_ids.filter((x) => x !== id);
-        renderMc();
-        onLayerChange();
-      }
-    })),
-    mcInput,
-    el('button', {
-      type: 'button',
-      className: 'btn-xs',
-      textContent: '➕',
-      onClick: () => {
-        const clean = mcInput.value.trim().toUpperCase();
-        if (!clean) return;
-        draftBlock.micro_cierres_ids = [...new Set([...(draftBlock.micro_cierres_ids || []), clean])];
-        mcInput.value = '';
-        renderMc();
-        onLayerChange();
-      }
-    })
-  ]);
+  const objText = el('input', {
+    type: 'text', placeholder: 'Nota…', 'aria-label': 'Nota', value: draftBlock.objeto_texto || '',
+    onInput: () => { draftBlock.objeto_texto = objText.value.trim() || null; updateDetailSummary(); onLayerChange(); }
+  });
 
+  const detailSub = makeSubsec('Detalle', [
+    tagsPicker.element,
+    el('label', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Tarea' }), linkSelect]),
+    mcPicker.element,
+    el('label', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Nota' }), objText])
+  ], false);
+
+  function updateDetailSummary() {
+    const parts = [];
+    if (draftBlock.objeto_ref_tipo === 'tarea' && draftBlock.objeto_ref_id) parts.push(resolveTaskShortLabel(draftBlock.objeto_ref_id, tasksCache));
+    else if (draftBlock.objeto_ref_tipo === 'habito' && draftBlock.objeto_ref_id) {
+      const h = habitsCfg.find((x) => x.id === draftBlock.objeto_ref_id);
+      if (h) parts.push(`${h.icono} ${h.nombre}`);
+    }
+    if ((draftBlock.objeto_tags || []).length) parts.push(draftBlock.objeto_tags.slice(0, 2).join(', '));
+    const mcN = (draftBlock.micro_cierres_ids || []).length;
+    if (mcN) parts.push(`+${mcN} hecha${mcN > 1 ? 's' : ''}`);
+    if (!parts.length && draftBlock.objeto_texto) parts.push(draftBlock.objeto_texto);
+    detailSub.setSummary(parts.join(' · ') || '—');
+  }
+
+  const coactPicker = createCompactMultiSelect({
+    label: '', selectedIds: (draftBlock.coactividad_dispersion || []).map((c) => c.tipo),
+    options: COACTIVIDAD_TIPOS.map((ct) => ({ id: ct, label: `${COACTIVIDAD_META[ct].icon} ${COACTIVIDAD_META[ct].label}` })),
+    onToggle: (ct) => {
+      const active = draftBlock.coactividad_dispersion || [];
+      draftBlock.coactividad_dispersion = active.some((x) => x.tipo === ct) ? active.filter((x) => x.tipo !== ct) : [...active, { tipo: ct, pct_0_100: 25 }];
+      renderCoact(); onLayerChange();
+    }
+  });
+
+  const parallelSub = makeSubsec('Paralelo', [coactPicker.element, coactSlidersHost], false);
+  const updateParallelSummary = () => parallelSub.setSummary((draftBlock.coactividad_dispersion || []).map((c) => `${COACTIVIDAD_META[c.tipo].icon} ${Math.round(c.pct_0_100)}%`).join(' · ') || '—');
   const renderCoact = () => {
     nlControls.length = 0;
     const curDur = Math.max(5, draftBlock.fin_m - draftBlock.inicio_m);
     const active = draftBlock.coactividad_dispersion || [];
-    setChildren(coactChipsRow, COACTIVIDAD_TIPOS.map((ct) => {
-      const exists = active.some((x) => x.tipo === ct);
-      return el('button', {
-        type: 'button',
-        className: `chip${exists ? ' is-selected' : ''}`,
-        textContent: `${COACTIVIDAD_META[ct].icon} ${COACTIVIDAD_META[ct].label}`,
-        onClick: () => {
-          draftBlock.coactividad_dispersion = exists
-            ? active.filter((x) => x.tipo !== ct)
-            : [...active, { tipo: ct, pct_0_100: 25 }];
-          renderCoact();
-          onLayerChange();
-        }
-      });
-    }));
-    const sliderEls = active.map((c) => {
+    coactPicker.refresh(active.map((c) => c.tipo));
+    setChildren(coactSlidersHost, active.map((c) => {
       const cm = COACTIVIDAD_META[c.tipo];
       const ctrl = createNonlinearPctSlider({
         label: cm.label, icon: cm.icon, pctValue: c.pct_0_100, durationM: curDur,
-        onChange: (pct) => { c.pct_0_100 = pct; onLayerChange(); },
-        onRemove: () => {
-          draftBlock.coactividad_dispersion = draftBlock.coactividad_dispersion.filter((x) => x.tipo !== c.tipo);
-          renderCoact();
-          onLayerChange();
-        }
+        onChange: (pct) => { c.pct_0_100 = pct; updateParallelSummary(); onLayerChange(); },
+        onRemove: () => { draftBlock.coactividad_dispersion = draftBlock.coactividad_dispersion.filter((x) => x.tipo !== c.tipo); renderCoact(); onLayerChange(); }
       });
       nlControls.push(ctrl);
       return ctrl.element;
-    });
-    setChildren(coactSlidersHost, sliderEls);
+    }));
+    updateParallelSummary();
   };
 
-  renderE1(); renderE2(); renderTags(); renderMc(); renderCoact();
-
-  const nodes = [
-    el('div', { className: 'layer-section' }, [el('span', { className: 'micro-label', textContent: 'Capa 1 · Intención (excluyente)' }), e1Row]),
-    el('div', { className: 'layer-section' }, [el('span', { className: 'micro-label', textContent: 'Capa 2 · Compañía (ortogonal)' }), e2Row]),
-    el('div', { className: 'layer-section' }, [el('span', { className: 'micro-label', textContent: 'Capa 3 · Objeto y micro-cierres (opcional)' }), linkSelect, tagsRow, objText, mcRow]),
-    el('div', { className: 'layer-section' }, [el('span', { className: 'micro-label', textContent: 'Capa 4 · Coactividad / dispersión (curva 5–25%)' }), coactChipsRow, coactSlidersHost])
-  ];
-
-  return {
-    nodes,
-    updateDuration: (dur) => nlControls.forEach((ctrl) => ctrl.updateDuration(dur))
-  };
-}
-
-/**
- * Construye el cajón de síntesis descriptiva (blindada) mutando el borrador local.
- * @param {object} blockId
- * @param {object|null} initialSynth
- * @param {(nextSynth: object) => void} onSynthChange
- * @returns {HTMLElement}
- */
-export function buildBlockSynthDrawer(blockId, initialSynth, onSynthChange) {
   let synth = initialSynth
     ? createEmotionalRecord({ ...initialSynth, metricas: { ...(initialSynth.metricas || {}) } })
-    : createEmotionalRecord({ plantilla_id: 'sintesis_bloque', bloque_tiempo_id: blockId, franja: 'bloque', metricas: {} });
-
-  const update = (patch) => {
-    synth = createEmotionalRecord({
-      ...synth,
-      ...patch,
-      metricas: patch.metricas ? { ...synth.metricas, ...patch.metricas } : synth.metricas
-    });
-    onSynthChange(synth);
+    : createEmotionalRecord({ plantilla_id: 'sintesis_bloque', bloque_tiempo_id: draftBlock.id, franja: 'bloque', metricas: {} });
+  const updateSynthSummary = () => {
+    const parts = [];
+    const bal = synth.metricas?.balance_m10_10;
+    const pre = synth.metricas?.presencia_0_10;
+    if (bal !== null && bal !== undefined) parts.push(`⚖️ ${Number(bal) > 0 ? '+' : ''}${Number(bal).toFixed(1)}`);
+    if (pre !== null && pre !== undefined) parts.push(`🎯 ${Number(pre).toFixed(1)}`);
+    if (!parts.length && synth.texto) parts.push(synth.texto);
+    synthSub.setSummary(parts.join(' · ') || '—');
+  };
+  const patchSynth = (patch) => {
+    synth = createEmotionalRecord({ ...synth, ...patch, metricas: patch.metricas ? { ...synth.metricas, ...patch.metricas } : synth.metricas });
+    updateSynthSummary(); onSynthChange(synth);
   };
   const synthNote = el('input', {
-    type: 'text',
-    placeholder: 'Síntesis rápida del tramo (opcional)…',
-    value: synth.texto || '',
-    onInput: () => update({ texto: synthNote.value.trim() || null })
+    type: 'text', placeholder: 'Nota…', 'aria-label': 'Nota síntesis', value: synth.texto || '',
+    onInput: () => patchSynth({ texto: synthNote.value.trim() || null })
   });
-  return el('div', { className: 'block-synthesis-drawer' }, [
-    el('span', { className: 'micro-label', textContent: '📊 Síntesis de bloque (descriptivo, blindado)' }),
-    createFloatSlider({
-      label: 'Balance del bloque', min: -10, max: 10, bipolar: true,
-      value: synth.metricas?.balance_m10_10 ?? null, leftLabel: '-10', midLabel: '0', rightLabel: '+10',
-      onChange: (v) => update({ metricas: { balance_m10_10: v } })
-    }).element,
-    createFloatSlider({
-      label: 'Presencia / aprovechamiento', min: 0, max: 10,
-      value: synth.metricas?.presencia_0_10 ?? null, leftLabel: '0', rightLabel: '10',
-      onChange: (v) => update({ metricas: { presencia_0_10: v } })
-    }).element,
+  const synthSub = makeSubsec('⚖️ Síntesis', [
+    createFloatSlider({ label: '⚖️ Balance', min: -10, max: 10, bipolar: true, value: synth.metricas?.balance_m10_10 ?? null, leftLabel: '-10', midLabel: '0', rightLabel: '+10', onChange: (v) => patchSynth({ metricas: { balance_m10_10: v } }) }).element,
+    createFloatSlider({ label: '🎯 Presencia', min: 0, max: 10, value: synth.metricas?.presencia_0_10 ?? null, leftLabel: '0', rightLabel: '10', onChange: (v) => patchSynth({ metricas: { presencia_0_10: v } }) }).element,
     synthNote
-  ]);
+  ], initialSynthOpen, onSynthToggle);
+
+  updateDetailSummary(); renderCoact(); updateSynthSummary();
+
+  return {
+    selectRow, detailSec: detailSub.element, parallelSec: parallelSub.element, synthSec: synthSub.element,
+    updateDuration: (dur) => nlControls.forEach((ctrl) => ctrl.updateDuration(dur)),
+    toggleSynth: () => synthSub.setOpen(!synthSub.isOpen()),
+    isSynthOpen: () => synthSub.isOpen()
+  };
 }

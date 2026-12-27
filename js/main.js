@@ -9,6 +9,7 @@ import * as ajustesView from './views/ajustes.js';
 import { getAppearance } from './store.js';
 import { applyAppearanceToDom } from './ui/dom.js';
 import { initHeaderBar } from './ui/header-bar.js';
+import { buildViewHelpCard } from './ui/view-help.js';
 
 const VIEWS = Object.freeze({
   live: liveView,
@@ -20,6 +21,17 @@ const VIEWS = Object.freeze({
 
 const DEFAULT_VIEW = 'live';
 let currentViewId = DEFAULT_VIEW;
+let infoMode = false;
+
+function setInfoMode(next) {
+  infoMode = Boolean(next);
+  document.body.classList.toggle('is-info-mode', infoMode);
+  const btn = document.getElementById('btn-info-toggle');
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(infoMode));
+    btn.classList.toggle('is-active', infoMode);
+  }
+}
 
 function resolveViewId(rawHash) {
   const cleaned = String(rawHash || '').replace(/^#\/?/, '').trim();
@@ -50,12 +62,15 @@ function registerServiceWorker() {
 export function navigateTo(viewId) {
   const nextId = resolveViewId(viewId);
   currentViewId = nextId;
+  setInfoMode(false);
   const viewModule = VIEWS[nextId];
   const root = document.getElementById('view-root');
   const subtitle = document.getElementById('view-subtitle');
   if (!root || !viewModule) return;
 
   root.replaceChildren();
+  const helpCard = buildViewHelpCard(nextId);
+  if (helpCard) root.append(helpCard);
   viewModule.renderView(root);
   if (subtitle) subtitle.textContent = viewModule.viewMeta.subtitle;
   updateNavigationUI(nextId);
@@ -66,7 +81,7 @@ export function navigateTo(viewId) {
 }
 
 /**
- * Inicializa apariencia, cabecera global, router hash y Service Worker.
+ * Inicializa apariencia, cabecera global, botón ⓘ, router hash y Service Worker.
  */
 export function initApp() {
   applyAppearanceToDom(getAppearance());
@@ -75,6 +90,11 @@ export function initApp() {
     onJornadaChange: () => navigateTo(currentViewId),
     onNavigate: navigateTo
   });
+
+  const infoBtn = document.getElementById('btn-info-toggle');
+  if (infoBtn) {
+    infoBtn.addEventListener('click', () => setInfoMode(!infoMode));
+  }
 
   document.querySelectorAll('.nav-tab[data-view]').forEach((btn) => {
     btn.addEventListener('click', () => navigateTo(btn.dataset.view));
