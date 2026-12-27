@@ -104,7 +104,6 @@ export function saveDayPatch(fechaIso, patch) {
     ...p,
     sueno: p.sueno ? { ...cur.sueno, ...p.sueno } : cur.sueno,
     checkins: p.checkins ? { ...cur.checkins, ...p.checkins } : cur.checkins,
-    clima_emocional: p.clima_emocional ? { ...cur.clima_emocional, ...p.clima_emocional } : cur.clima_emocional,
     coactividades_override_m: p.coactividades_override_m
       ? { ...cur.coactividades_override_m, ...p.coactividades_override_m }
       : cur.coactividades_override_m,

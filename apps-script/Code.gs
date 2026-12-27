@@ -22,7 +22,7 @@ const FICHAS_DIARIAS_HEADERS = [
   'coact_video_m', 'coact_feed_scroll_m', 'coact_dispersion_m',
   'ducha_momento', 'ducha_fria_pct', 'comer_sin_movil', 'cenar_sin_movil',
   'habitos_cumplidos_n', 'micro_victorias_n', 'tareas_vinculadas',
-  'valencia_m10_10', 'energia_m10_10', 'acostarse_energia_m10_10',
+  'acostarse_energia_m10_10',
   'lab_balance_m10_10', 'lab_energia_m10_10', 'recepcion_hogar_m10_10',
   'cierre_dia_m10_10', 'cierre_ahora_m10_10',
   'emociones_tags', 'registros_emocionales_n',

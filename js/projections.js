@@ -28,7 +28,7 @@ export const FICHAS_DIARIAS_HEADERS = Object.freeze([
   'coact_video_m', 'coact_feed_scroll_m', 'coact_dispersion_m',
   'ducha_momento', 'ducha_fria_pct', 'comer_sin_movil', 'cenar_sin_movil',
   'habitos_cumplidos_n', 'micro_victorias_n', 'tareas_vinculadas',
-  'valencia_m10_10', 'energia_m10_10', 'acostarse_energia_m10_10',
+  'acostarse_energia_m10_10',
   'lab_balance_m10_10', 'lab_energia_m10_10', 'recepcion_hogar_m10_10',
   'cierre_dia_m10_10', 'cierre_ahora_m10_10',
   'emociones_tags', 'registros_emocionales_n',
@@ -166,8 +166,7 @@ export function projectDayToSheetRow(record, options = {}) {
   const labRec = findProposed(record, 'cierre_laboral');
   const hogarRec = findProposed(record, 'recepcion_hogar');
   const noctRec = findProposed(record, 'cierre_nocturno');
-  const clima = record?.clima_emocional || {};
-  const allEmoTags = new Set(Array.isArray(clima.emociones_tags) ? clima.emociones_tags : []);
+  const allEmoTags = new Set();
   (record?.registros_emocionales || []).forEach((r) => (r?.emociones || []).forEach((e) => allEmoTags.add(e)));
 
   const tareasStr = Object.entries(m.task_mins).map(([id, min]) => `${id}:${min}m`).join('|');
@@ -209,8 +208,6 @@ export function projectDayToSheetRow(record, options = {}) {
     habitos_cumplidos_n: m.habitos_cumplidos_n,
     micro_victorias_n: m.micro_victorias_n,
     tareas_vinculadas: tareasStr || null,
-    valencia_m10_10: roundFloat2(clima.valencia_m10_10),
-    energia_m10_10: roundFloat2(clima.energia_m10_10),
     acostarse_energia_m10_10: roundFloat2(record?.sueno?.acostarse_energia_m10_10),
     lab_balance_m10_10: roundFloat2(labRec?.metricas?.balance_m10_10 ?? labRec?.metricas?.balance),
     lab_energia_m10_10: roundFloat2(labRec?.metricas?.lab_energia_m10_10 ?? labRec?.metricas?.energia_m10_10),

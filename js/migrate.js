@@ -58,6 +58,16 @@ function migrateDescanso(suenoRaw) {
   return legacy !== null ? roundFloat2(Math.max(-10, Math.min(10, (legacy - 5) * 2))) : null;
 }
 
+function hasLegacyClima(c) {
+  if (!c || typeof c !== 'object') return false;
+  return (c.valencia_m10_10 !== null && c.valencia_m10_10 !== undefined)
+    || (c.energia_m10_10 !== null && c.energia_m10_10 !== undefined)
+    || (c.energia_0_10 !== null && c.energia_0_10 !== undefined)
+    || (c.cansancio_0_10 !== null && c.cansancio_0_10 !== undefined)
+    || Boolean(c.contexto_breve)
+    || (Array.isArray(c.emociones_tags) && c.emociones_tags.length > 0);
+}
+
 function mapLegacyCategory(rawCat, pureza) {
   if (pureza === 'deriva_total') return { eje1: 'deriva', eje2: 'solo' };
   const c = String(rawCat || '').trim();
@@ -241,12 +251,9 @@ export function migrateRecordToV3(raw, fallbackFechaIso = computeLogicalDayIso()
   }
 
   base.registros_habito = migrateHabitRecords(raw.registros_habito);
-  base.clima_emocional = {
-    valencia_m10_10: roundFloat2(raw.clima_emocional?.valencia_m10_10),
-    energia_m10_10: migrateUnifiedEnergy(raw.clima_emocional),
-    emociones_tags: Array.isArray(raw.clima_emocional?.emociones_tags) ? [...new Set(raw.clima_emocional.emociones_tags)] : [],
-    contexto_breve: raw.clima_emocional?.contexto_breve || null
-  };
+  if (hasLegacyClima(raw.clima_emocional)) {
+    base.clima_emocional = { ...raw.clima_emocional };
+  }
 
   const emoList = Array.isArray(raw.registros_emocionales) ? raw.registros_emocionales.map(migrateLegacyEmotional) : [];
   if (!isV3Family && raw.laboral && (raw.laboral.balance !== null || raw.laboral.desgaste !== null || (raw.laboral.factores || []).length || raw.laboral.positivo)) {

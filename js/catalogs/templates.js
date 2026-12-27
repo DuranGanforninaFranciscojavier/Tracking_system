@@ -72,8 +72,8 @@ export const BLOCK_SYNTHESIS_TEMPLATE = Object.freeze({
   ventana_tipo: 'bloque_tiempo',
   estado_vida: 'activo',
   sliders: Object.freeze([
-    { key: 'balance_m10_10', label: 'Balance del bloque', hora_min: -10, hora_max: 10, bipolar: true },
-    { key: 'presencia_0_10', label: 'Presencia / aprovechamiento', hora_min: 0, hora_max: 10, bipolar: false }
+    { key: 'balance_m10_10', label: '⚖️ Balance', hora_min: -10, hora_max: 10, bipolar: true },
+    { key: 'presencia_0_10', label: '🎯 Presencia', hora_min: 0, hora_max: 10, bipolar: false }
   ]),
   factores_catalogo: null,
   positivo: false,
@@ -83,21 +83,21 @@ export const BLOCK_SYNTHESIS_TEMPLATE = Object.freeze({
 
 export const DEFAULT_TEMPLATES_CATALOG = Object.freeze([
   Object.freeze({
-    id: 'cierre_laboral', icono: '💼', nombre: 'Cierre Laboral', rol: 'propuesto',
+    id: 'cierre_laboral', icono: '💼', nombre: 'Cierre laboral', rol: 'propuesto',
     cardinalidad: 'unica_dia', alcance: 'sintesis', ventana_tipo: 'jornada_laboral',
     cadencia: 'laborables', estado_vida: 'activo',
     sliders: Object.freeze([
-      { key: 'balance_m10_10', label: '⚖️ Balance emocional de jornada', hora_min: -10, hora_max: 10, bipolar: true },
-      { key: 'lab_energia_m10_10', label: '⚡ Energía tras jornada (-10 muy cansado · +10 hiperactivo)', hora_min: -10, hora_max: 10, bipolar: true }
+      { key: 'balance_m10_10', label: '⚖️ Balance', hora_min: -10, hora_max: 10, bipolar: true },
+      { key: 'lab_energia_m10_10', label: '⚡ Energía', hora_min: -10, hora_max: 10, bipolar: true }
     ]),
     factores_catalogo: 'laboral', positivo: true, texto_modo: 'off', emociones: false
   }),
   Object.freeze({
-    id: 'recepcion_hogar', icono: '❤️', nombre: 'Recepción del hogar', rol: 'propuesto',
+    id: 'recepcion_hogar', icono: '❤️', nombre: 'Recepción hogar', rol: 'propuesto',
     cardinalidad: 'unica_dia', alcance: 'instante', ventana_tipo: 'ninguna',
     cadencia: 'diario', estado_vida: 'activo',
     sliders: Object.freeze([
-      { key: 'clima_m10_10', label: '❤️ Recepción del hogar', hora_min: -10, hora_max: 10, bipolar: true }
+      { key: 'clima_m10_10', label: '❤️ Recepción', hora_min: -10, hora_max: 10, bipolar: true }
     ]),
     factores_catalogo: null, positivo: false, texto_modo: '1_linea', emociones: true
   }),
@@ -106,18 +106,18 @@ export const DEFAULT_TEMPLATES_CATALOG = Object.freeze([
     cardinalidad: 'unica_dia', alcance: 'mixto', ventana_tipo: 'dia_completo',
     cadencia: 'diario', estado_vida: 'activo',
     sliders: Object.freeze([
-      { key: 'percepcion_dia_m10_10', label: '🌙 Percepción global del día', hora_min: -10, hora_max: 10, bipolar: true },
-      { key: 'sensacion_acostarse_m10_10', label: '🛏️ Sensación al acostarme', hora_min: -10, hora_max: 10, bipolar: true }
+      { key: 'percepcion_dia_m10_10', label: '🌙 Día', hora_min: -10, hora_max: 10, bipolar: true },
+      { key: 'sensacion_acostarse_m10_10', label: '🛏️ Ahora', hora_min: -10, hora_max: 10, bipolar: true }
     ]),
     factores_catalogo: null, positivo: false, texto_modo: 'libre', emociones: true
   }),
   Object.freeze({
-    id: 'nota_libre', icono: '✍️', nombre: 'Libre', rol: 'libre',
+    id: 'nota_libre', icono: '✍️', nombre: 'Nota libre', rol: 'libre',
     cardinalidad: 'multiple', alcance: 'instante', ventana_tipo: 'ninguna',
     estado_vida: 'activo', fija: true,
     sliders: Object.freeze([
-      { key: 'valencia_m10_10', label: '⚖️ Valencia emocional', hora_min: -10, hora_max: 10, bipolar: true },
-      { key: 'energia_m10_10', label: '⚡ Energía (-10 muy cansado · +10 hiperactivo)', hora_min: -10, hora_max: 10, bipolar: true }
+      { key: 'valencia_m10_10', label: '⚖️ Valencia', hora_min: -10, hora_max: 10, bipolar: true },
+      { key: 'energia_m10_10', label: '⚡ Energía', hora_min: -10, hora_max: 10, bipolar: true }
     ]),
     factores_catalogo: null, positivo: false, texto_modo: 'libre', emociones: true
   }),
@@ -126,8 +126,8 @@ export const DEFAULT_TEMPLATES_CATALOG = Object.freeze([
     cardinalidad: 'multiple', alcance: 'instante', ventana_tipo: 'ninguna',
     estado_vida: 'activo',
     sliders: Object.freeze([
-      { key: 'intensidad_0_10', label: 'Intensidad del roce', hora_min: 0, hora_max: 10, bipolar: false },
-      { key: 'valencia_m10_10', label: 'Valencia emocional', hora_min: -10, hora_max: 10, bipolar: true }
+      { key: 'intensidad_0_10', label: '⚡ Intensidad', hora_min: 0, hora_max: 10, bipolar: false },
+      { key: 'valencia_m10_10', label: '⚖️ Valencia', hora_min: -10, hora_max: 10, bipolar: true }
     ]),
     factores_catalogo: 'friccion', positivo: false, texto_modo: 'libre', emociones: true
   }),
@@ -136,7 +136,7 @@ export const DEFAULT_TEMPLATES_CATALOG = Object.freeze([
     cardinalidad: 'multiple', alcance: 'instante', ventana_tipo: 'ninguna',
     estado_vida: 'activo',
     sliders: Object.freeze([
-      { key: 'valencia_0_10', label: 'Nivel de satisfacción', hora_min: 0, hora_max: 10, bipolar: false }
+      { key: 'valencia_0_10', label: '✨ Satisfacción', hora_min: 0, hora_max: 10, bipolar: false }
     ]),
     factores_catalogo: 'satisfaccion', positivo: false, texto_modo: 'libre', emociones: true
   }),
@@ -145,7 +145,7 @@ export const DEFAULT_TEMPLATES_CATALOG = Object.freeze([
     cardinalidad: 'multiple', alcance: 'instante', ventana_tipo: 'ninguna',
     estado_vida: 'sugerencia',
     sliders: Object.freeze([
-      { key: 'intensidad_0_10', label: 'Fricción para arrancar', hora_min: 0, hora_max: 10, bipolar: false }
+      { key: 'intensidad_0_10', label: '🧱 Intensidad', hora_min: 0, hora_max: 10, bipolar: false }
     ]),
     factores_catalogo: 'bloqueo', positivo: false, texto_modo: 'libre', emociones: true
   }),

@@ -241,7 +241,6 @@ export function createEmptyDayRecord(fechaIso = computeLogicalDayIso()) {
     bloques_tiempo: [],
     coactividades_override_m: {},
     registros_habito: {},
-    clima_emocional: { valencia_m10_10: null, energia_m10_10: null, emociones_tags: [], contexto_breve: null },
     registros_emocionales: [],
     nota_breve: null
   };
@@ -264,8 +263,6 @@ export function validateDayRecord(record) {
 
   checkFloatRange(record.sueno?.descanso_m10_10, -10, 10, 'sueno.descanso_m10_10');
   checkFloatRange(record.sueno?.acostarse_energia_m10_10, -10, 10, 'sueno.acostarse_energia_m10_10');
-  checkFloatRange(record.clima_emocional?.valencia_m10_10, -10, 10, 'clima_emocional.valencia_m10_10');
-  checkFloatRange(record.clima_emocional?.energia_m10_10, -10, 10, 'clima_emocional.energia_m10_10');
 
   if (!Array.isArray(record.bloques_tiempo)) {
     errors.push('bloques_tiempo debe ser un array.');
