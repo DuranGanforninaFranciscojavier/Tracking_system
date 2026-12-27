@@ -66,11 +66,11 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-12`) en `main`** (arquitectura 3 capas:
 │   └── verify-core.mjs             (244 L) — Suite automática v3.1 + regresión micro_victorias_n + rebuild + límites ≤300 L
 ├── .gitattributes                  (2 L)   — Atributos Git
 ├── .gitignore                      (3 L)   — Exclusiones Git
-├── ARCHITECTURE.md                 (63 L)  — Constitución técnica y reconciliación v2.3/v3.x
+├── ARCHITECTURE.md                 (64 L)  — Constitución técnica v3.1 (3 capas, 42 cols, micro_victorias_n blindado)
 ├── icon.svg                        (9 L)   — Icono SVG PWA
 ├── index.html                      (69 L)  — Cascarón HTML5 ES Modules v3.1 + botón ⓘ + Google Fonts
 ├── manifest.json                   (19 L)  — Manifiesto PWA
-├── README.md                       (41 L)  — Guía de uso y verificación
+├── README.md                       (47 L)  — Guía de uso, verificación y despliegue 3 capas (.gs)
 ├── REPO_MAP.md                     (120 L) — Este mapa del repositorio
 └── sw.js                           (104 L) — Service Worker v3-1-7 (no-cache revalidation + Google Fonts SWR)
 ```
