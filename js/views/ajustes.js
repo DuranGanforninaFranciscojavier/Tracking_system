@@ -7,25 +7,15 @@ import {
   exportFullBackup,
   getActiveDateIso,
   getAppearance,
-  getSyncQueue,
-  getTasksQueue,
   getTemplatesCfg,
   importFullBackup,
   resetDayRecord,
   saveAppearance,
   saveTemplatesCfg
 } from '../store.js';
-import {
-  flushSyncQueue,
-  getSyncConfig,
-  isSyncConfigured,
-  pingSync,
-  pullBootstrap,
-  pullPendientes,
-  pushTemplatesConfig,
-  setSyncConfig
-} from '../sync.js';
+import { pushTemplatesConfig } from '../sync.js';
 import { applyAppearanceToDom, el, showToast } from '../ui/dom.js';
+import { renderDrivePanel } from '../ui/drive-panel.js';
 import { renderHabitsConfigPanel } from '../ui/habits-config.js';
 import { renderInspectorPanel } from '../ui/inspector-panel.js';
 
@@ -73,55 +63,18 @@ export function renderView(container) {
     })));
   }
 
-  function renderDrivePane() {
-    const cfg = getSyncConfig();
-    const inUrl = el('input', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec', value: cfg.endpointUrl || '' });
-    const inToken = el('input', { type: 'password', placeholder: 'API_TOKEN de Propiedades del Script', value: cfg.token || '' });
-    const qDays = getSyncQueue().length;
-    const qTasks = getTasksQueue().length;
-    const statusEl = el('div', {
-      className: 'subtext mono',
-      textContent: isSyncConfigured()
-        ? `Cola: ${qDays} ficha(s), ${qTasks} tarea(s)`
-        : 'Modo local'
-    });
-
-    paneCard.replaceChildren(
-      el('h2', { className: 'card-title', textContent: '☁️ Drive' }),
-      el('p', { className: 'subtext info-only', textContent: 'La URL /exec y el API_TOKEN se guardan solo en localStorage; nunca en GitHub.' }),
-      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: 'URL /exec' }), inUrl]),
-      el('label', { className: 'field' }, [el('span', { className: 'field-label', textContent: 'Token' }), inToken]),
-      statusEl,
-      el('div', { className: 'row-actions' }, [
-        el('button', { type: 'button', className: 'btn-sm btn-primary', textContent: '💾 Guardar', onClick: () => { setSyncConfig({ endpointUrl: inUrl.value, token: inToken.value }); showToast('Ajustes guardados'); renderPane(); } }),
-        el('button', { type: 'button', className: 'btn-sm', textContent: '🔌 Probar', onClick: async () => {
-          setSyncConfig({ endpointUrl: inUrl.value, token: inToken.value });
-          const res = await pingSync();
-          showToast(res.ok ? `OK: ${res.status}` : `Error: ${res.error}`);
-        } }),
-        el('button', { type: 'button', className: 'btn-sm', textContent: '☁️ Sync', onClick: async () => {
-          const res = await flushSyncQueue();
-          showToast(`Subidas: ${res.flushed} · pendientes: ${res.remaining}`);
-          renderPane();
-        } }),
-        el('button', { type: 'button', className: 'btn-sm', textContent: '⬇️ Bootstrap', onClick: async () => {
-          try { await pullBootstrap(getActiveDateIso()); showToast('Bootstrap descargado'); renderPane(); }
-          catch (err) { showToast(`Error: ${err.message}`); }
-        } }),
-        el('button', { type: 'button', className: 'btn-sm', textContent: '📌 Tareas', onClick: async () => {
-          try { const list = await pullPendientes(); showToast(`${list.length} tareas`); }
-          catch (err) { showToast(`Error: ${err.message}`); }
-        } })
-      ])
-    );
-  }
-
   function renderTemplatesPane() {
     const cfg = getTemplatesCfg();
     const setTplState = (id, nextState) => {
       const next = DEFAULT_TEMPLATES_CATALOG.map((t) => {
         const cur = getTemplateById(t.id, cfg);
-        return { id: t.id, nombre: t.nombre, rol: t.rol, estado_vida: t.id === id ? nextState : cur.estado_vida };
+        return {
+          id: t.id,
+          icono: cur.icono || t.icono,
+          nombre: cur.nombre || t.nombre,
+          rol: t.rol,
+          estado_vida: t.id === id ? nextState : cur.estado_vida
+        };
       });
       saveTemplatesCfg(next);
       pushTemplatesConfig();
@@ -252,7 +205,7 @@ export function renderView(container) {
   }
 
   function renderPane() {
-    if (activeTab === 'drive') renderDrivePane();
+    if (activeTab === 'drive') renderDrivePanel(paneCard);
     else if (activeTab === 'habitos') renderHabitsConfigPanel(paneCard);
     else if (activeTab === 'plantillas') renderTemplatesPane();
     else if (activeTab === 'apariencia') renderAppearancePane();

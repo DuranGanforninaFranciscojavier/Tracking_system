@@ -1,6 +1,6 @@
 # REPO_MAP — Tracking System v3.1
 
-Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y UI sin explicaciones fijas, Timeline compacto 2 niveles con selectores 1 fila y subsecciones colapsables, tareas legibles ≤3 palabras sin IDs visibles, Emocional sin *Clima del día* arrancando en *Nota libre*, `Code.gs` 42 cols / CSV 41 cols, `sw.js` `v3-1-3` con revalidación `no-cache`) · Respaldo v2.3: rama `legacy-v2` (`51026bd`)
+Actualizado: 2026-12-27 · **`v3.1` (`TS-12`) en `main`** (arquitectura 3 capas: `Backup_Raw` inmutable en Drive + `Planificación Personal` con `Proyectos` y `Config_Plantillas` 6 cols + telemetría desechable con reconstrucción desde Raw, bug `micro_victorias_n` corregido, `sw.js` `v3-1-6`) · Respaldo v2.3: rama `legacy-v2` (`51026bd`)
 
 > Regenerar obligatoriamente al cerrar cada entrega/ticket. Solo árbol, conteo exacto de líneas (`wc -l`) y contratos exportados (sin código fuente).
 
@@ -9,7 +9,10 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
 ```text
 .
 ├── .agent/rules/tracking-system.md (38 L)  — Regla always_on de ingeniería
-├── apps-script/Code.gs             (281 L) — Backend v3.1 (42 cols Fichas_Diarias + Pendientes A:I)
+├── apps-script/
+│   ├── BackupRaw.gs                (94 L)  — Capa 1: Backup_Raw/YYYY/MM/*.json y /config/*.json en Drive
+│   ├── Code.gs                     (178 L) — Capa 3: Telemetría desechable (42/8 cols) + router doGet/doPost
+│   └── Planificacion.gs            (223 L) — Capa 2: Planificación Personal (Pendientes, Hechas, Log, Proyectos, Config 14/6 cols)
 ├── css/
 │   ├── components.css              (251 L) — Botones, píldoras (.pill[hidden]), chips, formularios y tabs
 │   ├── controls.css                (298 L) — Float slider, curva no lineal, dual-range, subsecciones y picker compacto
@@ -21,13 +24,14 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
 │   ├── catalogs/
 │   │   ├── axes-tags.js            (119 L) — Metadatos 4 ejes y matriz chips eje_1×eje_2 (sin DOM)
 │   │   ├── habits.js               (213 L) — Hábitos evolutivos + cenar_sin_movil (sin DOM)
-│   │   └── templates.js            (206 L) — Plantillas cortas (Nota libre, energía -10..+10), factores y Russell/GEW (sin DOM)
+│   │   └── templates.js            (229 L) — Plantillas cortas + normalizeTemplateConfig con icono (sin DOM)
 │   ├── ui/
-│   │   ├── block-card-layers.js    (200 L) — Fila Actividad+Compañía y 3 subsecciones colapsables a la derecha (Detalle, Paralelo, Síntesis)
-│   │   ├── block-card.js           (193 L) — Tarjeta compacta 2 niveles (🗑️ y toggle a la derecha, ✂️ en Horario, síntesis vacía no se guarda)
+│   │   ├── block-card-layers.js    (200 L) — Fila Actividad+Compañía y 3 subsecciones colapsables a la derecha
+│   │   ├── block-card.js           (193 L) — Tarjeta compacta 2 niveles (🗑️ y toggle a la derecha, síntesis vacía no se guarda)
 │   │   ├── checkins-panel.js       (259 L) — Hitos filtrados por jornada + pestaña inferior toggleable limpia
 │   │   ├── compact-picker.js       (79 L)  — Selección múltiple compacta en 1 fila (píldoras activas + botón '+')
 │   │   ├── dom.js                  (91 L)  — Helpers el(), setChildren(), showToast y apariencia DOM
+│   │   ├── drive-panel.js          (129 L) — Sub-pestaña Drive + Reconstruir BD desde Raw (confirmación 2 pasos)
 │   │   ├── dual-range.js           (180 L) — Slider doble punto acotado + HH:MM + headerExtra (✂️)
 │   │   ├── emotion-editor.js       (173 L) — Cuadrícula Russell/GEW y factores por familias (etiquetas limpias)
 │   │   ├── float-slider.js         (150 L) — Slider float Poka-Yoke null ('—') vs 0.00 / × + labelBadge
@@ -44,19 +48,22 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
 │   │   ├── tasks.js                (36 L)  — Etiquetas cortas ≤3 palabras de tareas sin IDs (sin DOM)
 │   │   └── time.js                 (261 L) — Día lógico 05:00, hito inteligente, eje doble despertar→acostarse
 │   ├── views/
-│   │   ├── ajustes.js              (265 L) — Ajustes 6 sub-pestañas (ayuda tras ⓘ, Inspector y fuentes reales)
+│   │   ├── ajustes.js              (218 L) — Ajustes 6 sub-pestañas (delega Drive a drive-panel.js, icono en Plantillas)
 │   │   ├── emocional.js            (188 L) — Formulario único arrancando en Nota libre (<select> Tipo, 8 opciones)
 │   │   ├── ficha.js                (218 L) — Ficha 4 acordeones limpia (sin Clima del día, tareas legibles)
 │   │   ├── live.js                 (43 L)  — Vista 1: Live (Hitos, Tramo, Tareas y Hábitos)
 │   │   └── timeline.js             (281 L) — Vista Timeline acotada, compacta y colapsable
 │   ├── main.js                     (114 L) — Router hash (#live), toggle global ⓘ (reset al navegar), apariencia y SW
-│   ├── migrate.js                  (295 L) — Migrador v1/v2.x/v3.0 -> v3.1 (preserva clima_emocional legado en raw)
-│   ├── projections.js              (271 L) — Métricas, 42 cols Sheets, 41 CSV y Eventos (sin DOM)
+│   ├── migrate.js                  (295 L) — Migrador v1/v2.x/v3.0 -> v3.1 (hasLegacyClima estricto, sin emitir clima nuevo)
+│   ├── projections.js              (276 L) — Métricas (micro_victorias_n blindado), 42 cols Sheets, 8 EVENT_HEADERS, 41 CSV
+│   ├── rebuild.js                  (97 L)  — Migración/proyección pura desde Backup_Raw para rebuildTelemetry (sin DOM)
 │   ├── schema.js                   (283 L) — Esquema v3.1 sin clima_emocional, normalizeFontSize (sin DOM)
-│   ├── store-io.js                 (117 L) — I/O localStorage/memoria, remapeo, backup (sin DOM)
-│   ├── store.js                    (243 L) — Store reactivo offline-first y colas (sin DOM)
-│   └── sync.js                     (235 L) — Cliente Code.gs bidireccional + bootstrap (sin DOM)
-├── tests/verify-core.mjs           (289 L) — Suite automática v3.1 + paridad Code.gs (42 cols) + labels tareas
+│   ├── store-io.js                 (118 L) — I/O localStorage/memoria + PROJECTS_CACHE, remapeo, backup (sin DOM)
+│   ├── store.js                    (256 L) — Store reactivo + templates icono + proyectos cache (sin DOM)
+│   └── sync.js                     (255 L) — Cliente 3 capas (bootstrap proyectos, getAllRawDays, rebuildTelemetry) (sin DOM)
+├── tests/
+│   ├── verify-apps-script.mjs      (201 L) — Mocks DriveApp/SpreadsheetApp/PropertiesService para 3 capas .gs
+│   └── verify-core.mjs             (244 L) — Suite automática v3.1 + regresión micro_victorias_n + rebuild + límites ≤300 L
 ├── .gitattributes                  (2 L)   — Atributos Git
 ├── .gitignore                      (3 L)   — Exclusiones Git
 ├── ARCHITECTURE.md                 (63 L)  — Constitución técnica y reconciliación v2.3/v3.x
@@ -64,8 +71,8 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
 ├── index.html                      (69 L)  — Cascarón HTML5 ES Modules v3.1 + botón ⓘ + Google Fonts
 ├── manifest.json                   (19 L)  — Manifiesto PWA
 ├── README.md                       (41 L)  — Guía de uso y verificación
-├── REPO_MAP.md                     (111 L) — Este mapa del repositorio
-└── sw.js                           (102 L) — Service Worker v3-1-5 (no-cache revalidation + Google Fonts SWR)
+├── REPO_MAP.md                     (120 L) — Este mapa del repositorio
+└── sw.js                           (104 L) — Service Worker v3-1-6 (no-cache revalidation + Google Fonts SWR)
 ```
 
 ## Contratos y Símbolos Exportados
@@ -76,17 +83,19 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
   - `js/utils/tasks.js`: `formatShortTaskLabel`, `resolveTaskShortLabel`.
   - `js/catalogs/axes-tags.js`: `EJE_1_META`, `EJE_2_META`, `COACTIVIDAD_META`, `OBJECT_TAGS_MATRIX`, `getSuggestedObjectTags`.
   - `js/catalogs/habits.js`: `HABIT_TIPOS`, `HABIT_ESTADOS_VIDA`, `HABIT_CADENCIAS`, `HABIT_FRANJAS`, `HABIT_GRUPOS`, `MAX_RECOMMENDED_ACTIVE_HABITS`, `FRANJA_ORDER`, `FRANJA_LABELS`, `DEFAULT_HABITS_CATALOG`, `normalizeHabitDefinition`, `getHabitGroup`, `isHabitLinkable`, `getActiveHabitsForDay`.
-  - `js/catalogs/templates.js`: `MAX_EMOTIONS_PER_RECORD`, `MAX_FACTORS_PER_RECORD`, `DEFAULT_FACTOR_CATALOGS`, `DEFAULT_EMOTIONS`, `EMOTION_ICONS`, `BLOCK_SYNTHESIS_TEMPLATE`, `DEFAULT_TEMPLATES_CATALOG`, `getTemplateById`, `mergeFactorCatalog`, `mergeEmotionCatalog`.
+  - `js/catalogs/templates.js`: `MAX_EMOTIONS_PER_RECORD`, `MAX_FACTORS_PER_RECORD`, `DEFAULT_FACTOR_CATALOGS`, `DEFAULT_EMOTIONS`, `EMOTION_ICONS`, `BLOCK_SYNTHESIS_TEMPLATE`, `DEFAULT_TEMPLATES_CATALOG`, `normalizeTemplateConfig`, `getTemplateById`, `mergeFactorCatalog`, `mergeEmotionCatalog`.
   - `js/schema.js`: `SCHEMA_VERSION` (`'3.1'`), `VIEW_IDS` (`['live', ...]`), `CHECKIN_IDS` (`6`), `JORNADA_TIPOS`, `EJE_1_INTENCION`, `EJE_2_COMPANIA`, `COACTIVIDAD_TIPOS`, `HABIT_RECORD_STATES`, `VALID_FONT_SIZES` (`16.5..19.5`), `normalizeFontSize`, `FONT_FAMILIES`, `generateId`, `createTimeBlock`, `splitTimeBlockAtMidpoint`, `createActiveSession`, `finalizeActiveSession`, `createEmotionalRecord`, `createEmptyDayRecord`, `validateDayRecord`.
-  - `js/projections.js`: `FICHAS_DIARIAS_HEADERS` (`42` cols), `computeDayMetrics`, `projectDayToSheetRow`, `buildDailyCsv` (`41` cols sin `raw_state_json`), `buildAtomicEvents`.
+  - `js/projections.js`: `FICHAS_DIARIAS_HEADERS` (`42` cols), `EVENT_HEADERS` (`8` cols), `computeDayMetrics`, `projectDayToSheetRow`, `buildDailyCsv` (`41` cols sin `raw_state_json`), `buildAtomicEvents`.
   - `js/migrate.js`: `LEGACY_COACT_MAP`, `migrateLegacyBlockToV3`, `migrateRecordToV3`, `migrateFullBackupToV3`.
+  - `js/rebuild.js`: `buildTelemetryRebuildPayload`, `rebuildTelemetryFromRaw`.
   - `js/store-io.js`: `STORE_KEYS`, `getStorage`, `readJson`, `writeJson`, `listDayKeys`, `remapTaskIdsInStorage`, `buildFullBackup`, `applyFullBackup`.
-  - `js/store.js`: `getActiveDateIso`, `setActiveDateIso`, `subscribe`, `getDayRecord`, `ensureDayRecord`, `getSyncQueue`, `enqueueDaySync`, `dequeueDaySync`, `saveDayRecord`, `saveDayPatch`, `resetDayRecord`, `getHabitsCfg`, `saveHabitsCfg`, `getTemplatesCfg`, `saveTemplatesCfg`, `getCustomCatalog`, `saveCustomCatalog`, `getAppearance`, `saveAppearance`, `getTasksCache`, `setTasksCache`, `getTasksQueue`, `enqueueTaskMutation`, `clearTasksQueue`, `remapTaskIdsAcrossDays`, `exportFullBackup`, `importFullBackup`, `getState`.
-  - `js/sync.js`: `getSyncConfig`, `setSyncConfig`, `isSyncConfigured`, `pingSync`, `pushDayRecord`, `pullDayRecord`, `pullPendientes`, `pullBootstrap`, `pushHabitsConfig`, `pushTemplatesConfig`, `flushTasksMutations`, `flushSyncQueue`, `scheduleAutoSync`.
+  - `js/store.js`: `getActiveDateIso`, `setActiveDateIso`, `subscribe`, `getDayRecord`, `ensureDayRecord`, `getSyncQueue`, `enqueueDaySync`, `dequeueDaySync`, `saveDayRecord`, `saveDayPatch`, `resetDayRecord`, `getHabitsCfg`, `saveHabitsCfg`, `getTemplatesCfg`, `saveTemplatesCfg`, `getProjectsCache`, `setProjectsCache`, `getCustomCatalog`, `saveCustomCatalog`, `getAppearance`, `saveAppearance`, `getTasksCache`, `setTasksCache`, `getTasksQueue`, `enqueueTaskMutation`, `clearTasksQueue`, `remapTaskIdsAcrossDays`, `exportFullBackup`, `importFullBackup`, `getState`.
+  - `js/sync.js`: `getSyncConfig`, `setSyncConfig`, `isSyncConfigured`, `pingSync`, `pushDayRecord`, `pullDayRecord`, `pullPendientes`, `pullBootstrap`, `fetchAllRawDays`, `postRebuildTelemetry`, `pushHabitsConfig`, `pushTemplatesConfig`, `flushTasksMutations`, `flushSyncQueue`, `scheduleAutoSync`.
 - **Capa UI y Vistas:**
   - `js/ui/dom.js`: `el`, `setChildren`, `showToast`, `applyAppearanceToDom`.
   - `js/ui/view-help.js`: `buildViewHelpCard`.
   - `js/ui/compact-picker.js`: `createCompactMultiSelect`.
+  - `js/ui/drive-panel.js`: `renderDrivePanel`.
   - `js/ui/float-slider.js`: `createFloatSlider`.
   - `js/ui/nonlinear-slider.js`: `createNonlinearPctSlider`.
   - `js/ui/dual-range.js`: `createDualTimeRange`.
@@ -103,9 +112,9 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
   - `js/main.js`: `navigateTo`, `initApp`.
   - `js/views/*`: `viewMeta` (`{ id, title, subtitle }`) y `renderView(container)`.
 
-## Verificación (`v3.1` — `TS-11`)
+## Verificación (`v3.1` — `TS-12`)
 
-- Todos los archivos `.js`, `.css` y `.gs` están en **≤ 295 líneas** (`js/migrate.js` máx. `295 L`, `tests/verify-core.mjs` `289 L`).
+- Todos los archivos `.js`, `.css`, `.gs` y `.mjs` están en **≤ 298 líneas** (`css/controls.css` `298 L`, `js/migrate.js` `295 L`).
 - Cero referencias a `document.` fuera de `js/main.js`, `js/ui/*` y `js/views/*`.
-- `node tests/verify-core.mjs`: **OK** (`42` columnas en paridad exacta con `apps-script/Code.gs`, `41` columnas CSV sin `valencia_m10_10`/`energia_m10_10`, `clima_emocional` retirado de fichas nuevas y preservado en `raw_state_json` legado, helpers de etiquetas de tareas ≤3 palabras).
-- Navegador local E2E (`430×932`, `#live`, `#timeline`, `#emocional`, `#ficha`, `#ajustes` → `Inspector` + actualización en vivo `sw.js` `v3-1-3` + persistencia tras recarga): **PASS** (`0` errores de consola).
+- `node tests/verify-core.mjs`: **OK** (paridad `42` cols `Fichas_Diarias` y `8` cols `Eventos_Atomicos`, `Config_Plantillas` 6 cols con `icono`, regresión `micro_victorias_n` blindado, `Backup_Raw` + `Planificación Personal` + `rebuildTelemetry` en sandbox mock, `buildTelemetryRebuildPayload` con sueño entre días).
+- Navegador local E2E (`430×932`, `#timeline` → `⭐ 0`, `#ficha` → `⭐ 0 · 0`, `#ajustes` → `☁️ Drive` `Reconstruir BD desde Raw`, `✍️ Plantillas`, `🔬 Inspector` 41 cols y sin `clima_emocional`): **PASS** (`0` errores JS; aviso 403 externo en `icon.svg` del proxy de pruebas).

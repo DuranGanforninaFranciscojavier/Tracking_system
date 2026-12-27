@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tracking-system-v3-1-5';
+const CACHE_NAME = 'tracking-system-v3-1-6';
 const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',
@@ -15,6 +15,7 @@ const ASSETS = [
   './js/schema.js',
   './js/projections.js',
   './js/migrate.js',
+  './js/rebuild.js',
   './js/store-io.js',
   './js/store.js',
   './js/sync.js',
@@ -27,6 +28,7 @@ const ASSETS = [
   './js/ui/dom.js',
   './js/ui/view-help.js',
   './js/ui/compact-picker.js',
+  './js/ui/drive-panel.js',
   './js/ui/float-slider.js',
   './js/ui/nonlinear-slider.js',
   './js/ui/dual-range.js',
