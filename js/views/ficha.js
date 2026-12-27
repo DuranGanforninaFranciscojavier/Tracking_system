@@ -1,8 +1,8 @@
 /**
- * js/views/ficha.js — Vista 4: Ficha consolidada en 4 acordeones e inspector (TS-07)
+ * js/views/ficha.js — Vista 4: Ficha consolidada en 4 acordeones (sin Inspector técnico)
  */
 import { EJE_1_META, EJE_2_META } from '../catalogs/axes-tags.js';
-import { buildAtomicEvents, buildDailyCsv, projectDayToSheetRow } from '../projections.js';
+import { projectDayToSheetRow } from '../projections.js';
 import {
   ensureDayRecord,
   getActiveDateIso,
@@ -13,12 +13,12 @@ import {
 import { isSyncConfigured, pullDayRecord, scheduleAutoSync } from '../sync.js';
 import { appendAccumulativeNote } from '../utils/curves.js';
 import { formatDurationHM, minsToHHMM, shiftIsoDate } from '../utils/time.js';
-import { el, showToast } from '../ui/dom.js';
+import { el, setChildren, showToast } from '../ui/dom.js';
 
 export const viewMeta = Object.freeze({
   id: 'ficha',
   title: 'Ficha del día',
-  subtitle: 'Resumen consolidado e inspector'
+  subtitle: 'Resumen consolidado del día'
 });
 
 const fmtVal = (v, suffix = '') => (v === null || v === undefined || v === '' ? '—' : `${v}${suffix}`);
@@ -36,7 +36,6 @@ function kv(label, value) {
  */
 export function renderView(container) {
   const fechaIso = getActiveDateIso();
-  let techTab = 'csv';
   const openAcc = new Set(['hitos', 'bloques']);
 
   const accProps = (key) => ({
@@ -78,30 +77,29 @@ export function renderView(container) {
       ])
     ]);
 
-    // Acordeón 1: Hitos y Hábitos
+    const showLlegada = day.jornada_tipo === 'laborable' || Boolean(day.checkins?.llegada);
+    const hitosCells = [
+      kv('☀️ Despertar', fmtVal(day.checkins?.despertar || row.hora_despertar)),
+      showLlegada ? kv('🏠 Llegada', fmtVal(day.checkins?.llegada)) : null,
+      kv('🍽️ Comer', fmtVal(day.checkins?.comer)),
+      kv('🚿 Ducha', fmtVal(day.checkins?.ducha)),
+      kv('🌙 Cenar', fmtVal(day.checkins?.cenar)),
+      kv('🛏️ Acostarse', fmtVal(day.checkins?.acostarse || row.hora_acostarse)),
+      kv('Ducha momento', fmtVal(row.ducha_momento)),
+      kv('Ducha % fría', fmtVal(row.ducha_fria_pct, '%')),
+      kv('Comer sin móvil', fmtVal(row.comer_sin_movil)),
+      kv('Cenar sin móvil', fmtVal(row.cenar_sin_movil)),
+      kv('Micro-victorias', `⭐ ${fmtVal(row.micro_victorias_n)}`)
+    ].filter(Boolean);
+
     const acc1 = el('details', accProps('hitos'), [
       el('summary', {}, [
         el('span', { textContent: '🏠 Hitos y Hábitos' }),
         el('span', { className: 'contract-meta mono', textContent: `⭐ ${fmtVal(row.micro_victorias_n)} · ${fmtVal(row.habitos_cumplidos_n)} hab.` })
       ]),
-      el('div', { className: 'ficha-acc-body' }, [
-        el('div', { className: 'kv-grid' }, [
-          kv('☀️ Despertar', fmtVal(day.checkins?.despertar || row.hora_despertar)),
-          kv('🏠 Llegada', fmtVal(day.checkins?.llegada)),
-          kv('🍽️ Comer', fmtVal(day.checkins?.comer)),
-          kv('🚿 Ducha', fmtVal(day.checkins?.ducha)),
-          kv('🌙 Cenar', fmtVal(day.checkins?.cenar)),
-          kv('🛏️ Acostarse', fmtVal(day.checkins?.acostarse || row.hora_acostarse)),
-          kv('Ducha momento', fmtVal(row.ducha_momento)),
-          kv('Ducha % fría', fmtVal(row.ducha_fria_pct, '%')),
-          kv('Comer sin móvil', fmtVal(row.comer_sin_movil)),
-          kv('Cenar sin móvil', fmtVal(row.cenar_sin_movil)),
-          kv('Micro-victorias', `⭐ ${fmtVal(row.micro_victorias_n)}`)
-        ])
-      ])
+      el('div', { className: 'ficha-acc-body' }, [el('div', { className: 'kv-grid' }, hitosCells)])
     ]);
 
-    // Acordeón 2: Actividad y Bloques (4 Capas)
     const blockLines = (day.bloques_tiempo || []).map((b) => {
       const m1 = EJE_1_META[b.eje_1_intencion] || EJE_1_META.gestion;
       const m2 = EJE_2_META[b.eje_2_compania] || EJE_2_META.solo;
@@ -140,7 +138,6 @@ export function renderView(container) {
       ])
     ]);
 
-    // Acordeón 3: Clima y Registros Emocionales
     const acc3 = el('details', accProps('emocional'), [
       el('summary', {}, [
         el('span', { textContent: '◉ Registros del día (blindado)' }),
@@ -161,25 +158,16 @@ export function renderView(container) {
       ])
     ]);
 
-    // Acordeón 4: Sueño, Nota acumulativa e Inspector Técnico
     const noteIn = el('input', { type: 'text', placeholder: 'Añadir apunte a nota_breve (se une con " | ")…' });
-    const codeBox = el('pre', { className: 'code-box' });
-    const paintInspector = () => {
-      if (techTab === 'json') codeBox.textContent = JSON.stringify(buildAtomicEvents(day), null, 2);
-      else if (techTab === 'csv') codeBox.textContent = buildDailyCsv(day, { habitsCfg, prevDayRecord: prevDay });
-      else codeBox.textContent = JSON.stringify(day, null, 2);
-    };
-    paintInspector();
-
     const acc4 = el('details', accProps('auditoria'), [
       el('summary', {}, [
-        el('span', { textContent: '🌙 Auditoría, Sueño e Inspector' }),
+        el('span', { textContent: '🌙 Auditoría y Sueño' }),
         el('span', { className: 'contract-meta mono', textContent: row.sueno_m !== null ? formatDurationHM(row.sueno_m) : 'Sueño —' })
       ]),
       el('div', { className: 'ficha-acc-body' }, [
         el('div', { className: 'kv-grid' }, [
           kv('Sueño (_m)', row.sueno_m !== null ? `${row.sueno_m}m (${formatDurationHM(row.sueno_m)})` : '—'),
-          kv('Calidad descanso', fmtVal(row.descanso_0_10)),
+          kv('Descanso', fmtVal(row.descanso_m10_10)),
           kv('Hora acostarse', fmtVal(row.hora_acostarse)),
           kv('Hora despertar', fmtVal(row.hora_despertar))
         ]),
@@ -200,35 +188,11 @@ export function renderView(container) {
               }
             })
           ])
-        ]),
-        el('div', { className: 'row-actions' }, [
-          [['csv', '📄 CSV (43 cols)'], ['json', '{ } Eventos'], ['raw', '🧬 Raw v3.1']].map(([id, lbl]) =>
-            el('button', {
-              type: 'button',
-              className: `btn-xs${techTab === id ? ' is-active' : ' btn-ghost'}`,
-              textContent: lbl,
-              onClick: () => { techTab = id; render(); }
-            })
-          ),
-          el('button', {
-            type: 'button',
-            className: 'btn-xs',
-            textContent: '📋 Copiar',
-            onClick: async () => {
-              try {
-                await navigator.clipboard.writeText(codeBox.textContent || '');
-                showToast('Copiado al portapapeles');
-              } catch {
-                showToast('No se pudo copiar automáticamente');
-              }
-            }
-          })
-        ]),
-        codeBox
+        ])
       ])
     ]);
 
-    container.replaceChildren(topBar, acc1, acc2, acc3, acc4);
+    setChildren(container, [topBar, acc1, acc2, acc3, acc4]);
   }
 
   render();

@@ -72,6 +72,7 @@ export function initApp() {
   applyAppearanceToDom(getAppearance());
   initHeaderBar({
     onDateChange: () => navigateTo(currentViewId),
+    onJornadaChange: () => navigateTo(currentViewId),
     onNavigate: navigateTo
   });
 

@@ -12,6 +12,7 @@ import { el } from './dom.js';
 export function createFloatSlider(opts = {}) {
   const {
     label = '',
+    labelBadge = null,
     min = 0,
     max = 10,
     step = 0.01,
@@ -123,9 +124,16 @@ export function createFloatSlider(opts = {}) {
     ])
     : null;
 
+  const labelNode = labelBadge
+    ? el('div', { className: 'row-actions' }, [
+      el('span', { className: 'field-label', textContent: label }),
+      typeof labelBadge === 'string' ? el('span', { className: 'contract-meta mono', textContent: labelBadge }) : labelBadge
+    ])
+    : el('span', { className: 'field-label', textContent: label });
+
   const element = el('div', { className: 'float-slider' }, [
     el('div', { className: 'field-head' }, [
-      el('span', { className: 'field-label', textContent: label }),
+      labelNode,
       el('div', { className: 'slider-controls' }, [valBadge, btnZero, btnNull])
     ]),
     el('div', { className: 'slider-wrap' }, [track, range]),

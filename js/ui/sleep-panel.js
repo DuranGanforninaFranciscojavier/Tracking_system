@@ -1,7 +1,6 @@
 /**
  * js/ui/sleep-panel.js — Cuerpos adaptativos para los hitos Despertar y Acostarse
  */
-import { JORNADA_TIPOS } from '../schema.js';
 import { getDayRecord, saveDayPatch } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
 import {
@@ -18,118 +17,50 @@ import {
 import { el } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
 
-const JORNADA_LABELS = Object.freeze({
-  laborable: '💼 Laborable',
-  finde: '🌴 Finde',
-  festivo: '🎉 Festivo',
-  atipico: '⚠️ Atípico'
-});
-
 /**
- * Construye los controles adaptativos del hito Despertar:
- * descanso_0_10, jornada_tipo y ajuste visual de sueño ayer → hoy.
+ * Construye el cuerpo adaptativo simplificado del hito Despertar:
+ * solo slider bipolar "Descanso" (-10..+10) con cuadro pequeño de horas calculadas al lado.
  * @param {object} day
  * @param {string} fechaIso
- * @param {() => void} onRefresh
  * @returns {HTMLElement[]}
  */
-export function buildDespertarAdaptiveBody(day, fechaIso, onRefresh) {
-  const prevIso = shiftIsoDate(fechaIso, -1);
-  const prevDay = getDayRecord(prevIso);
+export function buildDespertarAdaptiveBody(day, fechaIso) {
+  const prevDay = getDayRecord(shiftIsoDate(fechaIso, -1));
   const wake = day.sueno?.hora_despertar || day.checkins?.despertar || null;
   const prevBedM = prevDay?.sueno?.hora_acostarse_m ?? hhmmToLogicalMins(prevDay?.checkins?.acostarse);
   const auto = computeAutoSleepMinutes(wake, prevBedM);
+  const manualM = day.sueno?.sueno_manual_m;
+  const sleepM = manualM !== null && manualM !== undefined
+    ? Math.round(Number(manualM))
+    : (auto ? auto.sueno_m : null);
 
-  const summaryEl = el('div', { className: 'sleep-summary mono' });
-  const paintSummary = (curDay, curPrevBedM) => {
-    const curWake = curDay.sueno?.hora_despertar || curDay.checkins?.despertar || null;
-    const curAuto = computeAutoSleepMinutes(curWake, curPrevBedM);
-    if (curDay.sueno?.sueno_manual_m !== null && curDay.sueno?.sueno_manual_m !== undefined) {
-      summaryEl.textContent = `🛌 Sueño manual: ${formatDurationHM(curDay.sueno.sueno_manual_m)} (${curDay.sueno.sueno_manual_m} m)`;
-    } else if (curAuto) {
-      summaryEl.textContent = `🛌 Ayer ${curAuto.prevBedHHMM} → Hoy ${curAuto.wakeHHMM} = ${formatDurationHM(curAuto.sueno_m)}`;
-    } else if (curWake) {
-      summaryEl.textContent = `☀️ Despertar ${curWake} · indica acostarse de ayer o sueño manual`;
-    } else {
-      summaryEl.textContent = 'Sin datos de sueño ayer → hoy (regla de huecos: null).';
-    }
-  };
-  paintSummary(day, prevBedM);
+  const sleepTitle = auto
+    ? `Sueño calculado: ${auto.prevBedHHMM} ayer → ${auto.wakeHHMM} hoy`
+    : (sleepM !== null ? 'Sueño registrado (solo lectura)' : 'Falta hora de acostarse de ayer o despertar');
 
-  const prevBedInput = el('input', {
-    type: 'time',
-    value: prevBedM !== null ? minsToHHMM(prevBedM) : '',
-    'aria-label': 'Hora de acostarse de ayer',
-    onChange: () => {
-      const m = hhmmToLogicalMins(prevBedInput.value);
-      saveDayPatch(prevIso, {
-        sueno: { hora_acostarse_m: m },
-        checkins: { acostarse: m !== null ? minsToHHMM(m) : null }
-      });
-      scheduleAutoSync();
-      onRefresh();
-    }
+  const sleepChip = el('span', {
+    className: 'contract-meta mono',
+    title: sleepTitle,
+    textContent: sleepM !== null ? `🛌 ${formatDurationHM(sleepM)}` : '🛌 —'
   });
-
-  const manualSleepInput = el('input', {
-    type: 'number',
-    min: '0',
-    max: '960',
-    step: '5',
-    placeholder: auto ? `${auto.sueno_m}` : 'auto',
-    value: day.sueno?.sueno_manual_m ?? '',
-    'aria-label': 'Sueño manual en minutos',
-    onInput: () => {
-      const raw = manualSleepInput.value;
-      const v = raw === '' ? null : Math.max(0, Math.min(960, Math.round(Number(raw))));
-      const saved = saveDayPatch(fechaIso, { sueno: { sueno_manual_m: Number.isNaN(v) ? null : v } });
-      scheduleAutoSync();
-      paintSummary(saved, prevBedM);
-    }
-  });
-
-  const jornadaRow = el('div', { className: 'field' }, [
-    el('span', { className: 'micro-label', textContent: 'Tipo de jornada' }),
-    el('div', { className: 'chip-row' }, JORNADA_TIPOS.map((jt) => el('button', {
-      type: 'button',
-      className: `chip${day.jornada_tipo === jt ? ' is-selected' : ''}`,
-      textContent: JORNADA_LABELS[jt] || jt,
-      onClick: () => {
-        saveDayPatch(fechaIso, { jornada_tipo: jt });
-        scheduleAutoSync();
-        onRefresh();
-      }
-    })))
-  ]);
 
   const descansoSlider = createFloatSlider({
-    label: 'Calidad de descanso (0.00–10.00)',
-    min: 0,
+    label: 'Descanso',
+    labelBadge: sleepChip,
+    min: -10,
     max: 10,
-    value: day.sueno?.descanso_0_10 ?? null,
-    leftLabel: '0 · Fatal',
-    rightLabel: '10 · Reparador',
+    bipolar: true,
+    value: day.sueno?.descanso_m10_10 ?? null,
+    leftLabel: '-10 · Fatal',
+    midLabel: '0 · Neutro',
+    rightLabel: '+10 · Reparador',
     onChange: (v) => {
-      saveDayPatch(fechaIso, { sueno: { descanso_0_10: v } });
+      saveDayPatch(fechaIso, { sueno: { descanso_m10_10: v } });
       scheduleAutoSync();
     }
   }).element;
 
-  return [
-    summaryEl,
-    el('div', { className: 'form-grid-2' }, [
-      el('label', { className: 'field' }, [
-        el('span', { className: 'micro-label', textContent: 'Ayer acostarse' }),
-        prevBedInput
-      ]),
-      el('label', { className: 'field' }, [
-        el('span', { className: 'micro-label', textContent: 'Sueño manual (_m)' }),
-        manualSleepInput
-      ])
-    ]),
-    jornadaRow,
-    descansoSlider
-  ];
+  return [descansoSlider];
 }
 
 /**

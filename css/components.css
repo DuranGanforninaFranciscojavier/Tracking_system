@@ -143,6 +143,7 @@
   white-space: nowrap;
 }
 
+.pill[hidden] { display: none; }
 .pill-btn { cursor: pointer; font-family: inherit; }
 .pill-ok { background-color: var(--status-ok-soft); color: var(--status-ok); border-color: rgba(52, 211, 153, 0.35); }
 .pill-warn { background-color: var(--status-warn-soft); color: var(--status-warn); border-color: rgba(251, 191, 36, 0.35); }

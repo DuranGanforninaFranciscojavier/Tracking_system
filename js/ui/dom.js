@@ -1,7 +1,7 @@
 /**
  * js/ui/dom.js — Creación declarativa segura de nodos, toast y apariencia
  */
-import { FONT_FAMILIES, VALID_FONT_SIZES } from '../schema.js';
+import { FONT_FAMILIES, normalizeFontSize } from '../schema.js';
 
 let toastTimer = null;
 
@@ -80,13 +80,11 @@ export function showToast(msg, durationMs = 2400) {
 }
 
 /**
- * Aplica tamaño tipográfico (16–20.5 px) y familia de fuente al documento.
+ * Aplica tamaño tipográfico (16.5–19.5 px) y familia de fuente al documento.
  * @param {{ fontSize?: string, fontFamily?: string }} appearance
  */
 export function applyAppearanceToDom(appearance) {
-  const size = VALID_FONT_SIZES.includes(String(appearance?.fontSize))
-    ? String(appearance.fontSize)
-    : '17.5';
+  const size = normalizeFontSize(appearance?.fontSize);
   const fam = FONT_FAMILIES[appearance?.fontFamily] || FONT_FAMILIES.system;
   document.documentElement.style.setProperty('--base-font-size', `${size}px`);
   document.documentElement.style.setProperty('--font-sans', fam);

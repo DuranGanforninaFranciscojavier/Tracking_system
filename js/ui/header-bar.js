@@ -25,9 +25,9 @@ const JORNADA_LABELS = Object.freeze({
 
 /**
  * Monta #app-daybar y mantiene sincronizados sus indicadores y el punto live inferior.
- * @param {{ onDateChange: (fechaIso: string) => void, onNavigate: (viewId: string) => void }} opts
+ * @param {{ onDateChange: (fechaIso: string) => void, onJornadaChange?: (tipo: string) => void, onNavigate: (viewId: string) => void }} opts
  */
-export function initHeaderBar({ onDateChange, onNavigate }) {
+export function initHeaderBar({ onDateChange, onJornadaChange, onNavigate }) {
   const host = document.getElementById('app-daybar');
   if (!host) return () => {};
 
@@ -83,6 +83,7 @@ export function initHeaderBar({ onDateChange, onNavigate }) {
     onChange: () => {
       saveDayPatch(getActiveDateIso(), { jornada_tipo: jornadaSelect.value });
       scheduleAutoSync();
+      onJornadaChange?.(jornadaSelect.value);
     }
   }, JORNADA_TIPOS.map((jt) => el('option', { value: jt, textContent: JORNADA_LABELS[jt] || jt })));
 

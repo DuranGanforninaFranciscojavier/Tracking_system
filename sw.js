@@ -1,4 +1,5 @@
-const CACHE_NAME = 'tracking-system-v3-1';
+const CACHE_NAME = 'tracking-system-v3-1-1';
+const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',
   './index.html',
@@ -31,9 +32,11 @@ const ASSETS = [
   './js/ui/checkins-panel.js',
   './js/ui/live-console.js',
   './js/ui/tasks-habits-panel.js',
+  './js/ui/block-card-layers.js',
   './js/ui/block-card.js',
   './js/ui/emotion-editor.js',
   './js/ui/habits-config.js',
+  './js/ui/inspector-panel.js',
   './js/views/live.js',
   './js/views/timeline.js',
   './js/views/emocional.js',
@@ -60,6 +63,26 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+
+  if (FONT_ORIGINS.includes(url.origin)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          const network = fetch(event.request)
+            .then((res) => {
+              if (res && (res.status === 200 || res.type === 'opaque')) {
+                cache.put(event.request, res.clone());
+              }
+              return res;
+            })
+            .catch(() => cached);
+          return cached || network;
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(

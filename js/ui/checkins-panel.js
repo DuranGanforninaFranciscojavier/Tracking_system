@@ -136,7 +136,7 @@ export function buildAdaptiveCheckinPanel(evId, { isSuggested = false, onRefresh
   ];
 
   if (evId === 'despertar') {
-    bodyNodes.push(...buildDespertarAdaptiveBody(day, fechaIso, onRefresh));
+    bodyNodes.push(...buildDespertarAdaptiveBody(day, fechaIso));
   } else if (evId === 'llegada') {
     const rec = (day.registros_emocionales || []).find((r) => r.plantilla_id === 'recepcion_hogar');
     bodyNodes.push(createFloatSlider({
@@ -187,38 +187,51 @@ export function buildAdaptiveCheckinPanel(evId, { isSuggested = false, onRefresh
 }
 
 /**
- * Monta la tarjeta independiente de 6 hitos fijos + pestaña inferior adaptativa.
+ * Monta la tarjeta independiente de hitos filtrados por jornada + pestaña inferior toggleable.
  * @param {HTMLElement} container
  * @param {{ onDayMutated?: () => void }} [opts]
  */
 export function renderCheckinsCard(container, opts = {}) {
-  let manualSelection = null;
+  let panelMode = 'smart'; // 'smart' | 'manual' | 'closed'
+  let selectedId = null;
   const host = el('section', { className: 'card' });
   container.replaceChildren(host);
 
   function render() {
     const fechaIso = getActiveDateIso();
     const day = ensureDayRecord(fechaIso);
+    const isLab = (day.jornada_tipo || 'laborable') === 'laborable';
+    const visibleMeta = isLab ? CHECKIN_META : CHECKIN_META.filter((m) => m.id !== 'llegada');
     const smartId = inferSmartMilestone(day);
-    const activeId = manualSelection || smartId;
-    const smartMeta = CHECKIN_META.find((m) => m.id === smartId) || CHECKIN_META[0];
+    const safeSmartId = visibleMeta.some((m) => m.id === smartId) ? smartId : visibleMeta[0].id;
+    const activeId = panelMode === 'closed'
+      ? null
+      : (panelMode === 'manual' && visibleMeta.some((m) => m.id === selectedId) ? selectedId : safeSmartId);
+    const smartMeta = visibleMeta.find((m) => m.id === safeSmartId) || visibleMeta[0];
 
-    const buttons = CHECKIN_META.map((ck) => {
+    const buttons = visibleMeta.map((ck) => {
       const val = getCheckinTime(day, ck.id);
       const isActive = activeId === ck.id;
-      const isSmart = !val && smartId === ck.id;
+      const isSmart = !val && safeSmartId === ck.id;
       return el('button', {
         type: 'button',
         className: `checkin-btn${val ? ' is-done' : ''}${isActive ? ' is-open' : ''}${isSmart ? ' is-suggested' : ''}`,
         dataset: { checkinId: ck.id },
+        'aria-expanded': String(isActive),
         onClick: () => {
-          if (!val) {
-            const hhmm = minsToHHMM(nowLogicalMins());
-            saveDayPatch(fechaIso, buildCheckinTimePatch(ck.id, hhmm));
-            scheduleAutoSync();
-            opts.onDayMutated?.();
+          if (activeId === ck.id) {
+            panelMode = 'closed';
+            selectedId = null;
+          } else {
+            if (!val) {
+              const hhmm = minsToHHMM(nowLogicalMins());
+              saveDayPatch(fechaIso, buildCheckinTimePatch(ck.id, hhmm));
+              scheduleAutoSync();
+              opts.onDayMutated?.();
+            }
+            panelMode = 'manual';
+            selectedId = ck.id;
           }
-          manualSelection = ck.id;
           render();
         }
       }, [
@@ -233,10 +246,10 @@ export function renderCheckinsCard(container, opts = {}) {
         el('span', { className: 'contract-meta', textContent: `Sugerido: ${smartMeta.icon} ${smartMeta.label}` })
       ]),
       el('div', { className: 'checkin-grid' }, buttons),
-      buildAdaptiveCheckinPanel(activeId, {
-        isSuggested: activeId === smartId,
+      activeId ? buildAdaptiveCheckinPanel(activeId, {
+        isSuggested: activeId === safeSmartId,
         onRefresh: () => { render(); opts.onDayMutated?.(); }
-      })
+      }) : null
     ]);
   }
 

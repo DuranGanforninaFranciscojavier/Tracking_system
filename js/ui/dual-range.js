@@ -1,5 +1,5 @@
 /**
- * js/ui/dual-range.js — Selector táctil de doble punto + edición manual HH:MM
+ * js/ui/dual-range.js — Selector táctil de doble punto acotado + edición manual HH:MM
  */
 import {
   LOGICAL_DAY_CUTOFF_M,
@@ -12,6 +12,7 @@ import { el, setChildren } from './dom.js';
 
 /**
  * Crea un selector de rango de doble punto sincronizado con edición manual HH:MM.
+ * Expande dinámicamente sus extremos si el bloque o el input manual los superan.
  * @param {object} opts
  * @returns {{ element: HTMLElement, setRange: (s: number, e: number) => void, setColorVar: (v: string) => void }}
  */
@@ -27,8 +28,12 @@ export function createDualTimeRange(opts = {}) {
   } = opts;
 
   let curMinM = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(minM, Math.floor(inicioM / stepM) * stepM));
-  let curStart = Math.max(curMinM, Math.min(maxM - stepM, Math.round(inicioM)));
-  let curEnd = Math.max(curStart + stepM, Math.min(maxM, Math.round(finM)));
+  let curMaxM = Math.min(LOGICAL_DAY_END_M, Math.max(maxM, Math.ceil(finM / stepM) * stepM));
+  if (curMaxM < Math.min(LOGICAL_DAY_END_M, curMinM + stepM * 2)) {
+    curMaxM = Math.min(LOGICAL_DAY_END_M, curMinM + stepM * 2);
+  }
+  let curStart = Math.max(curMinM, Math.min(curMaxM - stepM, Math.round(inicioM)));
+  let curEnd = Math.max(curStart + stepM, Math.min(curMaxM, Math.round(finM)));
   let curColorVar = colorVar;
 
   const summary = el('span', { className: 'val-badge mono' });
@@ -52,7 +57,7 @@ export function createDualTimeRange(opts = {}) {
     className: 'range-input dual-range-input',
     type: 'range',
     min: String(curMinM),
-    max: String(maxM),
+    max: String(curMaxM),
     step: String(stepM),
     value: String(curStart),
     'aria-label': 'Hora inicio'
@@ -62,7 +67,7 @@ export function createDualTimeRange(opts = {}) {
     className: 'range-input dual-range-input',
     type: 'range',
     min: String(curMinM),
-    max: String(maxM),
+    max: String(curMaxM),
     step: String(stepM),
     value: String(curEnd),
     'aria-label': 'Hora fin'
@@ -72,8 +77,14 @@ export function createDualTimeRange(opts = {}) {
     if (curStart < curMinM) {
       curMinM = Math.max(LOGICAL_DAY_CUTOFF_M, Math.floor(curStart / stepM) * stepM);
     }
+    if (curEnd > curMaxM) {
+      curMaxM = Math.min(LOGICAL_DAY_END_M, Math.ceil(curEnd / stepM) * stepM);
+    }
     inStart.min = String(curMinM);
     inEnd.min = String(curMinM);
+    inStart.max = String(curMaxM);
+    inEnd.max = String(curMaxM);
+
     const dur = Math.max(stepM, curEnd - curStart);
     summary.textContent = `${minsToHHMM(curStart)}–${minsToHHMM(curEnd)} · ${formatDurationHM(dur)}`;
     inStart.value = String(curStart);
@@ -81,19 +92,19 @@ export function createDualTimeRange(opts = {}) {
     if (document.activeElement !== timeStartIn) timeStartIn.value = minsToHHMM(curStart);
     if (document.activeElement !== timeEndIn) timeEndIn.value = minsToHHMM(curEnd);
 
-    const span = Math.max(stepM, maxM - curMinM);
+    const span = Math.max(stepM, curMaxM - curMinM);
     const leftPct = ((curStart - curMinM) / span) * 100;
     const rightPct = ((curEnd - curMinM) / span) * 100;
     fillEl.style.left = `${leftPct}%`;
     fillEl.style.width = `${Math.max(0.5, rightPct - leftPct)}%`;
     fillEl.style.backgroundColor = `var(${curColorVar})`;
-    inStart.style.zIndex = curStart > maxM - 120 ? '5' : '3';
+    inStart.style.zIndex = curStart > curMaxM - 120 ? '5' : '3';
     inEnd.style.zIndex = '4';
 
     const ticks = [minsToHHMM(curMinM)];
-    if (curMinM < 900) ticks.push('16:00');
-    if (curMinM < 1230) ticks.push('21:30');
-    ticks.push(minsToHHMM(maxM));
+    if (curMinM < 900 && curMaxM > 1020) ticks.push('16:00');
+    if (curMinM < 1230 && curMaxM > 1350) ticks.push('21:30');
+    ticks.push(curMaxM === LOGICAL_DAY_END_M ? '05:00+1' : minsToHHMM(curMaxM));
     setChildren(anchorsEl, ticks.map((t) => el('span', { textContent: t })));
   }
 
@@ -108,7 +119,7 @@ export function createDualTimeRange(opts = {}) {
   inEnd.addEventListener('input', () => {
     let val = Math.round(Number(inEnd.value));
     if (val < curStart + stepM) val = curStart + stepM;
-    curEnd = Math.min(maxM, val);
+    curEnd = Math.min(curMaxM, val);
     paint();
     onChange(curStart, curEnd);
   });
@@ -116,8 +127,8 @@ export function createDualTimeRange(opts = {}) {
   const applyStartTime = (resetInvalid) => {
     const parsed = hhmmToLogicalMins(timeStartIn.value);
     if (parsed === null) { if (resetInvalid) timeStartIn.value = minsToHHMM(curStart); return; }
-    curStart = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(maxM - stepM, parsed));
-    if (curEnd < curStart + stepM) curEnd = Math.min(maxM, curStart + stepM);
+    curStart = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(LOGICAL_DAY_END_M - stepM, parsed));
+    if (curEnd < curStart + stepM) curEnd = Math.min(LOGICAL_DAY_END_M, curStart + stepM);
     paint();
     onChange(curStart, curEnd);
   };
@@ -127,7 +138,7 @@ export function createDualTimeRange(opts = {}) {
   const applyEndTime = (resetInvalid) => {
     const parsed = hhmmToLogicalMins(timeEndIn.value);
     if (parsed === null) { if (resetInvalid) timeEndIn.value = minsToHHMM(curEnd); return; }
-    curEnd = Math.max(LOGICAL_DAY_CUTOFF_M + stepM, Math.min(maxM, parsed));
+    curEnd = Math.max(LOGICAL_DAY_CUTOFF_M + stepM, Math.min(LOGICAL_DAY_END_M, parsed));
     if (curStart > curEnd - stepM) curStart = Math.max(LOGICAL_DAY_CUTOFF_M, curEnd - stepM);
     paint();
     onChange(curStart, curEnd);
@@ -159,8 +170,8 @@ export function createDualTimeRange(opts = {}) {
   return {
     element,
     setRange: (s, e) => {
-      curStart = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(maxM - stepM, Math.round(s)));
-      curEnd = Math.max(curStart + stepM, Math.min(maxM, Math.round(e)));
+      curStart = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(LOGICAL_DAY_END_M - stepM, Math.round(s)));
+      curEnd = Math.max(curStart + stepM, Math.min(LOGICAL_DAY_END_M, Math.round(e)));
       paint();
     },
     setColorVar: (v) => { curColorVar = v; paint(); }

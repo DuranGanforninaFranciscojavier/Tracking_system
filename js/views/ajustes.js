@@ -1,7 +1,7 @@
 /**
  * js/views/ajustes.js — Vista 5: Drive, Hábitos, Plantillas, Apariencia y Respaldo (TS-08)
  */
-import { VALID_FONT_SIZES } from '../schema.js';
+import { FONT_FAMILIES, VALID_FONT_SIZES } from '../schema.js';
 import { DEFAULT_TEMPLATES_CATALOG, getTemplateById } from '../catalogs/templates.js';
 import {
   exportFullBackup,
@@ -27,6 +27,7 @@ import {
 } from '../sync.js';
 import { applyAppearanceToDom, el, showToast } from '../ui/dom.js';
 import { renderHabitsConfigPanel } from '../ui/habits-config.js';
+import { renderInspectorPanel } from '../ui/inspector-panel.js';
 
 export const viewMeta = Object.freeze({
   id: 'ajustes',
@@ -39,7 +40,8 @@ const SUBTABS = [
   ['habitos', '🌱 Hábitos'],
   ['plantillas', '✍️ Plantillas'],
   ['apariencia', '🎨 Estilo'],
-  ['respaldo', '💾 Backup']
+  ['respaldo', '💾 Backup'],
+  ['inspector', '🔬 Inspector']
 ];
 
 const FONT_OPTIONS = [
@@ -49,8 +51,6 @@ const FONT_OPTIONS = [
   ['serif', 'Editorial', 'Literata · Pausada'],
   ['mono', 'Técnica', 'JetBrains · 16:15–21:30']
 ];
-
-const SIZE_LABELS = { '16': 'Compacto', '17.5': 'Estándar', '19': 'Cómodo', '20.5': 'Grande' };
 
 /**
  * Renderiza la vista completa Ajustes dentro de container.
@@ -164,26 +164,37 @@ export function renderView(container) {
       renderPane();
     };
 
+    const sizeSelect = el('select', {
+      'aria-label': 'Tamaño de fuente',
+      onChange: () => updateApp({ fontSize: sizeSelect.value })
+    }, VALID_FONT_SIZES.map((sz) => el('option', {
+      value: sz,
+      textContent: `${sz} px${sz === '17.5' ? ' (estándar)' : ''}`
+    })));
+    sizeSelect.value = cur.fontSize;
+
     paneCard.replaceChildren(
       el('h2', { className: 'card-title', textContent: '🎨 Apariencia y legibilidad' }),
-      el('span', { className: 'micro-label', textContent: 'Tamaño de interfaz (px)' }),
-      el('div', { className: 'appearance-grid' }, VALID_FONT_SIZES.map((sz) => el('button', {
-        type: 'button',
-        className: `appearance-opt${cur.fontSize === sz ? ' is-active' : ''}`,
-        onClick: () => updateApp({ fontSize: sz })
-      }, [
-        el('span', { className: 'field-label', textContent: `${SIZE_LABELS[sz] || sz} (${sz} px)` }),
-        el('span', { className: 'subtext', textContent: 'Escala móvil' })
-      ]))),
+      el('label', { className: 'field' }, [
+        el('span', { className: 'micro-label', textContent: 'Tamaño de fuente (px)' }),
+        sizeSelect
+      ]),
       el('span', { className: 'micro-label', textContent: 'Familia tipográfica' }),
       el('div', { className: 'appearance-grid' }, FONT_OPTIONS.map(([key, title, sample]) => el('button', {
         type: 'button',
         className: `appearance-opt${cur.fontFamily === key ? ' is-active' : ''}`,
+        style: `font-family: ${FONT_FAMILIES[key]};`,
+        dataset: { fontKey: key },
         onClick: () => updateApp({ fontFamily: key })
       }, [
         el('span', { className: 'field-label', textContent: title }),
         el('span', { className: 'subtext', textContent: sample })
-      ])))
+      ]))),
+      el('div', {
+        className: 'font-preview-box',
+        style: `font-family: ${FONT_FAMILIES[cur.fontFamily] || FONT_FAMILIES.system};`,
+        textContent: 'Aa Bb 0123 · 16:15–21:30 · Lectura y seguimiento'
+      })
     );
   }
 
@@ -245,6 +256,7 @@ export function renderView(container) {
     else if (activeTab === 'habitos') renderHabitsConfigPanel(paneCard);
     else if (activeTab === 'plantillas') renderTemplatesPane();
     else if (activeTab === 'apariencia') renderAppearancePane();
+    else if (activeTab === 'inspector') renderInspectorPanel(paneCard);
     else renderBackupPane();
   }
 
