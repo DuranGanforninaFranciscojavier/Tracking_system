@@ -142,7 +142,7 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
   proySheet.appendRow(gsProyHdr);
   proySheet.appendRow(['PR-1', '🛠️', 'CutPlanner', 'activo', 'Prioridad']);
 
-  // 1. upsertDay -> escribe Capa 1 (Backup_Raw), Capa 2 (Planificación) y Capa 3 (Telemetría)
+  // 1. upsertDay -> escribe Capa 1 (Backup_Raw) y Capa 3 (Telemetría), SIN sobrescribir Config de Capa 2
   const sampleRaw = { schema_version: '3.1', fecha_iso: '2026-12-27', bloques_tiempo: [], registros_habito: {}, registros_emocionales: [] };
   const upRes = callPost({
     action: 'upsertDay',
@@ -150,19 +150,26 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
     daily_row: { fecha_iso: '2026-12-27', schema_version: '3.1', micro_victorias_n: 0 },
     atomic_events: [{ id_evento: 'ev1', timestamp_iso: '2026-12-27T10:00:00Z', fecha_iso: '2026-12-27', franja: 'manana', origen: 'manual', variable: 'x', valor: 1, notas: '' }],
     raw_state: sampleRaw,
-    habits_cfg: [{ id: 'ducha', icono: '🚿', nombre: 'Ducha', micro_victoria: true }],
-    templates_cfg: [{ id: 'nota_libre', icono: '✍️', nombre: 'Nota libre', rol: 'libre', estado_vida: 'activo' }]
+    habits_cfg: [{ id: 'ducha', icono: '🚿', nombre: 'NO_DEBE_GUARDARSE' }],
+    templates_cfg: [{ id: 'nota_libre', icono: '❌', nombre: 'NO_DEBE_GUARDARSE' }]
   });
   assert.equal(upRes.ok, true);
   assert.equal(upRes.raw_saved, true);
   assert.ok(rawRoot._folders.get('2026')._folders.get('12')._files.has('2026-12-27.json'));
+  assert.equal(planSs.getSheetByName('Config_Habitos'), null);
+  assert.equal(planSs.getSheetByName('Config_Plantillas'), null);
+
+  // 1b. saveHabitsCfg y saveTemplatesCfg (solo desde Ajustes) -> escriben Capa 2 + Backup_Raw/config/
+  const habRes = callPost({ action: 'saveHabitsCfg', habits_cfg: [{ id: 'ducha', icono: '🚿', nombre: 'Ducha', micro_victoria: true }] });
+  const tplRes = callPost({ action: 'saveTemplatesCfg', templates_cfg: [{ id: 'nota_libre', icono: '📝', nombre: 'Nota libre', rol: 'libre', estado_vida: 'activo' }] });
+  assert.equal(habRes.ok, true);
+  assert.equal(tplRes.ok, true);
   assert.ok(rawRoot._folders.get('config')._files.has('habitos.json'));
   assert.ok(rawRoot._folders.get('config')._files.has('plantillas.json'));
-  // Config vive en Planificación Personal, NUNCA en telemetría
   assert.ok(planSs.getSheetByName('Config_Habitos') && planSs.getSheetByName('Config_Plantillas'));
   assert.equal(telemetrySs.getSheetByName('Config_Habitos'), null);
   assert.equal(telemetrySs.getSheetByName('Config_Plantillas'), null);
-  assert.equal(planSs.getSheetByName('Config_Plantillas')._data()[1][1], '✍️');
+  assert.equal(planSs.getSheetByName('Config_Plantillas')._data()[1][1], '📝');
 
   // 2. Fallback PENDIENTES_SHEET_ID cuando falta PLANIFICACION_SHEET_ID
   props.delete('PLANIFICACION_SHEET_ID');
@@ -171,7 +178,7 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
   assert.equal(boot.ok, true);
   assert.equal(boot.proyectos.length, 1);
   assert.equal(boot.proyectos[0].nombre, 'CutPlanner');
-  assert.equal(boot.templates_cfg[0].icono, '✍️');
+  assert.equal(boot.templates_cfg[0].icono, '📝');
   props.set('PLANIFICACION_SHEET_ID', 'sheet-plan');
 
   // 3. getAllRawDays recorre YYYY/MM/*.json en múltiples meses

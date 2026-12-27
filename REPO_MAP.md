@@ -11,7 +11,7 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-12`) en `main`** (arquitectura 3 capas:
 ├── .agent/rules/tracking-system.md (38 L)  — Regla always_on de ingeniería
 ├── apps-script/
 │   ├── BackupRaw.gs                (94 L)  — Capa 1: Backup_Raw/YYYY/MM/*.json y /config/*.json en Drive
-│   ├── Code.gs                     (178 L) — Capa 3: Telemetría desechable (42/8 cols) + router doGet/doPost
+│   ├── Code.gs                     (176 L) — Capa 3: Telemetría desechable (42/8 cols) + router doGet/doPost (upsertDay sin pisar config)
 │   └── Planificacion.gs            (223 L) — Capa 2: Planificación Personal (Pendientes, Hechas, Log, Proyectos, Config 14/6 cols)
 ├── css/
 │   ├── components.css              (251 L) — Botones, píldoras (.pill[hidden]), chips, formularios y tabs
@@ -60,9 +60,9 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-12`) en `main`** (arquitectura 3 capas:
 │   ├── schema.js                   (283 L) — Esquema v3.1 sin clima_emocional, normalizeFontSize (sin DOM)
 │   ├── store-io.js                 (118 L) — I/O localStorage/memoria + PROJECTS_CACHE, remapeo, backup (sin DOM)
 │   ├── store.js                    (256 L) — Store reactivo + templates icono + proyectos cache (sin DOM)
-│   └── sync.js                     (255 L) — Cliente 3 capas (bootstrap proyectos, getAllRawDays, rebuildTelemetry) (sin DOM)
+│   └── sync.js                     (252 L) — Cliente 3 capas (bootstrap proyectos, getAllRawDays, rebuildTelemetry; upsertDay aislado)
 ├── tests/
-│   ├── verify-apps-script.mjs      (201 L) — Mocks DriveApp/SpreadsheetApp/PropertiesService para 3 capas .gs
+│   ├── verify-apps-script.mjs      (208 L) — Mocks DriveApp/SpreadsheetApp/PropertiesService para 3 capas .gs
 │   └── verify-core.mjs             (244 L) — Suite automática v3.1 + regresión micro_victorias_n + rebuild + límites ≤300 L
 ├── .gitattributes                  (2 L)   — Atributos Git
 ├── .gitignore                      (3 L)   — Exclusiones Git
@@ -72,7 +72,7 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-12`) en `main`** (arquitectura 3 capas:
 ├── manifest.json                   (19 L)  — Manifiesto PWA
 ├── README.md                       (41 L)  — Guía de uso y verificación
 ├── REPO_MAP.md                     (120 L) — Este mapa del repositorio
-└── sw.js                           (104 L) — Service Worker v3-1-6 (no-cache revalidation + Google Fonts SWR)
+└── sw.js                           (104 L) — Service Worker v3-1-7 (no-cache revalidation + Google Fonts SWR)
 ```
 
 ## Contratos y Símbolos Exportados

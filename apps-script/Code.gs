@@ -165,12 +165,10 @@ function doPost(e) {
       inc.forEach((ev) => kept.push(EVENT_HEADERS.map((h) => cellOut_(ev[h]))));
       evRes.sheet.clearContents(); evRes.sheet.getRange(1, 1, kept.length, EVENT_HEADERS.length).setValues(kept);
 
-      const habitsSaved = Array.isArray(payload.habits_cfg) ? writeHabitsCfg_(payload.habits_cfg) : 0;
-      const templatesSaved = Array.isArray(payload.templates_cfg) ? writeTemplatesCfg_(payload.templates_cfg) : 0;
       let tasksUpdated = 0; try { tasksUpdated = recalculateTaskMinutes_(); } catch (e2) { /* externo opcional */ }
       return jsonResponse_({
         ok: true, fecha_iso: fecha, raw_saved: Boolean(rawRes.saved), events_saved: inc.length,
-        habits_saved: habitsSaved, templates_saved: templatesSaved, tasks_minutes_updated: tasksUpdated
+        tasks_minutes_updated: tasksUpdated
       });
     }
     return jsonResponse_({ ok: false, error: 'Acción POST no soportada' });

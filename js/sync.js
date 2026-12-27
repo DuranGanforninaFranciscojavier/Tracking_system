@@ -124,16 +124,13 @@ export async function pushDayRecord(recordOrFechaIso) {
   }
   const prevDayRecord = getDayRecord(shiftIsoDate(record.fecha_iso, -1));
   const habitsCfg = getHabitsCfg();
-  const templatesCfg = getTemplatesCfg();
   try {
     await postJson({
       action: 'upsertDay',
       fecha_iso: record.fecha_iso,
       daily_row: projectDayToSheetRow(record, { habitsCfg, prevDayRecord }),
       atomic_events: buildAtomicEvents(record),
-      raw_state: record,
-      habits_cfg: habitsCfg,
-      templates_cfg: templatesCfg
+      raw_state: record
     });
     dequeueDaySync(record.fecha_iso);
     return { ok: true };
