@@ -23,11 +23,17 @@ function syncPrimaryLink(block, value) {
 
 function makeSubsec(label, bodyNodes, initialOpen = false, onToggle = () => {}) {
   let open = Boolean(initialOpen);
-  const titleEl = el('span');
+  const titleEl = el('span', { textContent: label });
   const summaryEl = el('span', { className: 'subsec-summary' });
+  const caretEl = el('span', { className: 'subsec-caret' });
   const bodyEl = el('div', { className: 'subsec-body', hidden: !open }, bodyNodes);
-  const btn = el('button', { type: 'button', className: 'subsec-toggle', 'aria-expanded': String(open), onClick: () => setOpen(!open) }, [titleEl, summaryEl]);
-  const paintHead = () => { titleEl.textContent = `${label} ${open ? '▾' : '▸'}`; btn.setAttribute('aria-expanded', String(open)); bodyEl.hidden = !open; };
+  const btn = el('button', {
+    type: 'button',
+    className: 'subsec-toggle',
+    'aria-expanded': String(open),
+    onClick: () => setOpen(!open)
+  }, [titleEl, el('span', { className: 'subsec-right' }, [summaryEl, caretEl])]);
+  const paintHead = () => { caretEl.textContent = open ? '▾' : '▸'; btn.setAttribute('aria-expanded', String(open)); bodyEl.hidden = !open; };
   const setOpen = (next) => { open = Boolean(next); paintHead(); onToggle(open); };
   paintHead();
   return { element: el('div', { className: 'subsec-box' }, [btn, bodyEl]), setSummary: (txt) => { summaryEl.textContent = txt || '—'; }, isOpen: () => open, setOpen };

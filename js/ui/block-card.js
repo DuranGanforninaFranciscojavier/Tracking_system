@@ -163,7 +163,6 @@ export function createBlockCard(block, ctx) {
 
   const header = el('div', { className: 'card-header' }, [
     el('div', { className: 'row-actions' }, [
-      toggleBtn,
       eje1Pill,
       timeSummaryPill,
       dirtyDot,
@@ -178,7 +177,8 @@ export function createBlockCard(block, ctx) {
         'aria-label': 'Eliminar bloque',
         textContent: '🗑️',
         onClick: () => onDeleteBlock(block.id)
-      })
+      }),
+      toggleBtn
     ])
   ]);
 

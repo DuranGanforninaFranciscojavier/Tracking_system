@@ -12,7 +12,7 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
 ├── apps-script/Code.gs             (281 L) — Backend v3.1 (42 cols Fichas_Diarias + Pendientes A:I)
 ├── css/
 │   ├── components.css              (251 L) — Botones, píldoras (.pill[hidden]), chips, formularios y tabs
-│   ├── controls.css                (277 L) — Float slider, curva no lineal, dual-range, subsecciones y picker compacto
+│   ├── controls.css                (298 L) — Float slider, curva no lineal, dual-range, subsecciones y picker compacto
 │   ├── layout.css                  (214 L) — Cascarón móvil, botón ⓘ (.info-only/.info-help-card), daybar, nav fija y toast
 │   ├── tokens.css                  (48 L)  — Tokens tema oscuro, estados, colores ejes y fuentes reales
 │   ├── views-extra.css             (217 L) — Estilos emocional, ficha, Ajustes (grid 3×2) y preview fuentes
@@ -23,8 +23,8 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
 │   │   ├── habits.js               (213 L) — Hábitos evolutivos + cenar_sin_movil (sin DOM)
 │   │   └── templates.js            (206 L) — Plantillas cortas (Nota libre, energía -10..+10), factores y Russell/GEW (sin DOM)
 │   ├── ui/
-│   │   ├── block-card-layers.js    (194 L) — Fila Actividad+Compañía y 3 subsecciones colapsables (Detalle, Paralelo, Síntesis)
-│   │   ├── block-card.js           (204 L) — Tarjeta compacta 2 niveles (iconos ⚖️/🗑️, ✂️ dentro de Horario, Guardar/Actualizar)
+│   │   ├── block-card-layers.js    (200 L) — Fila Actividad+Compañía y 3 subsecciones colapsables a la derecha (Detalle, Paralelo, Síntesis)
+│   │   ├── block-card.js           (204 L) — Tarjeta compacta 2 niveles (iconos ⚖️/🗑️ y toggle a la derecha, ✂️ en Horario)
 │   │   ├── checkins-panel.js       (259 L) — Hitos filtrados por jornada + pestaña inferior toggleable limpia
 │   │   ├── compact-picker.js       (79 L)  — Selección múltiple compacta en 1 fila (píldoras activas + botón '+')
 │   │   ├── dom.js                  (91 L)  — Helpers el(), setChildren(), showToast y apariencia DOM
@@ -65,7 +65,7 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
 ├── manifest.json                   (19 L)  — Manifiesto PWA
 ├── README.md                       (41 L)  — Guía de uso y verificación
 ├── REPO_MAP.md                     (111 L) — Este mapa del repositorio
-└── sw.js                           (102 L) — Service Worker v3-1-3 (no-cache revalidation + Google Fonts SWR)
+└── sw.js                           (102 L) — Service Worker v3-1-4 (no-cache revalidation + Google Fonts SWR)
 ```
 
 ## Contratos y Símbolos Exportados
