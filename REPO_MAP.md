@@ -24,7 +24,7 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
 │   │   └── templates.js            (206 L) — Plantillas cortas (Nota libre, energía -10..+10), factores y Russell/GEW (sin DOM)
 │   ├── ui/
 │   │   ├── block-card-layers.js    (200 L) — Fila Actividad+Compañía y 3 subsecciones colapsables a la derecha (Detalle, Paralelo, Síntesis)
-│   │   ├── block-card.js           (204 L) — Tarjeta compacta 2 niveles (iconos ⚖️/🗑️ y toggle a la derecha, ✂️ en Horario)
+│   │   ├── block-card.js           (193 L) — Tarjeta compacta 2 niveles (🗑️ y toggle a la derecha, ✂️ en Horario, síntesis vacía no se guarda)
 │   │   ├── checkins-panel.js       (259 L) — Hitos filtrados por jornada + pestaña inferior toggleable limpia
 │   │   ├── compact-picker.js       (79 L)  — Selección múltiple compacta en 1 fila (píldoras activas + botón '+')
 │   │   ├── dom.js                  (91 L)  — Helpers el(), setChildren(), showToast y apariencia DOM
@@ -48,7 +48,7 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
 │   │   ├── emocional.js            (188 L) — Formulario único arrancando en Nota libre (<select> Tipo, 8 opciones)
 │   │   ├── ficha.js                (218 L) — Ficha 4 acordeones limpia (sin Clima del día, tareas legibles)
 │   │   ├── live.js                 (43 L)  — Vista 1: Live (Hitos, Tramo, Tareas y Hábitos)
-│   │   └── timeline.js             (282 L) — Vista Timeline acotada, compacta y colapsable
+│   │   └── timeline.js             (281 L) — Vista Timeline acotada, compacta y colapsable
 │   ├── main.js                     (114 L) — Router hash (#live), toggle global ⓘ (reset al navegar), apariencia y SW
 │   ├── migrate.js                  (295 L) — Migrador v1/v2.x/v3.0 -> v3.1 (preserva clima_emocional legado en raw)
 │   ├── projections.js              (271 L) — Métricas, 42 cols Sheets, 41 CSV y Eventos (sin DOM)
@@ -65,7 +65,7 @@ Actualizado: 2026-12-27 · **`v3.1` (`TS-11`) en `main`** (botón `ⓘ` global y
 ├── manifest.json                   (19 L)  — Manifiesto PWA
 ├── README.md                       (41 L)  — Guía de uso y verificación
 ├── REPO_MAP.md                     (111 L) — Este mapa del repositorio
-└── sw.js                           (102 L) — Service Worker v3-1-4 (no-cache revalidation + Google Fonts SWR)
+└── sw.js                           (102 L) — Service Worker v3-1-5 (no-cache revalidation + Google Fonts SWR)
 ```
 
 ## Contratos y Símbolos Exportados

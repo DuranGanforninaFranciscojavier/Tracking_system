@@ -18,6 +18,14 @@ function cloneBlock(b) {
   });
 }
 
+function hasSynthData(s) {
+  if (!s) return false;
+  const hasMetrics = Object.values(s.metricas || {}).some((v) => v !== null && v !== undefined);
+  const hasText = Boolean(String(s.texto || '').trim());
+  const hasLists = (s.emociones || []).length > 0 || (s.factores || []).length > 0;
+  return hasMetrics || hasText || hasLists;
+}
+
 /**
  * Construye una tarjeta colapsable compacta con borrador local y Guardar/Actualizar.
  * @param {object} block
@@ -63,13 +71,6 @@ export function createBlockCard(block, ctx) {
     title: 'Dividir bloque',
     'aria-label': 'Dividir bloque',
     textContent: '✂️'
-  });
-  const synthBtn = el('button', {
-    type: 'button',
-    className: `btn-xs${existingSynth || openSynthSet.has(block.id) ? ' is-active' : ' btn-ghost'}`,
-    title: 'Síntesis',
-    'aria-label': 'Síntesis',
-    textContent: '⚖️'
   });
   const saveBtn = el('button', {
     type: 'button',
@@ -127,12 +128,6 @@ export function createBlockCard(block, ctx) {
     onToggleCollapse();
   }
 
-  const syncSynthBtn = (isOpen) => {
-    if (isOpen) openSynthSet.add(block.id);
-    else openSynthSet.delete(block.id);
-    synthBtn.className = `btn-xs${isOpen || draftSynth ? ' is-active' : ' btn-ghost'}`;
-  };
-
   const layersCtrl = buildBlockLayers(draftBlock, {
     tasksCache,
     habitsCfg,
@@ -140,25 +135,20 @@ export function createBlockCard(block, ctx) {
     initialSynthOpen: openSynthSet.has(block.id),
     onLayerChange: markDirty,
     onVisualMetaChange: paintHeaderMeta,
-    onSynthChange: (next) => { draftSynth = next; syncSynthBtn(layersCtrl.isSynthOpen()); markDirty(); },
-    onSynthToggle: syncSynthBtn
+    onSynthChange: (next) => { draftSynth = next; markDirty(); },
+    onSynthToggle: (isOpen) => {
+      if (isOpen) openSynthSet.add(block.id);
+      else openSynthSet.delete(block.id);
+    }
   });
 
   toggleBtn.addEventListener('click', () => setCollapsed(!collapsed));
-  synthBtn.addEventListener('click', () => {
-    if (collapsed) {
-      setCollapsed(false);
-      if (!layersCtrl.isSynthOpen()) layersCtrl.toggleSynth();
-      return;
-    }
-    layersCtrl.toggleSynth();
-  });
   splitBtn.addEventListener('click', () => onSplitBlock(block.id, splitTimeBlockAtMidpoint(draftBlock)));
   saveBtn.addEventListener('click', () => {
     dirty = false;
     saveBar.hidden = true;
     dirtyDot.hidden = true;
-    onSaveBlock(cloneBlock(draftBlock), draftSynth);
+    onSaveBlock(cloneBlock(draftBlock), hasSynthData(draftSynth) ? draftSynth : null);
   });
 
   const header = el('div', { className: 'card-header' }, [
@@ -169,7 +159,6 @@ export function createBlockCard(block, ctx) {
       draftBlock.origen === 'exceso_tope' ? el('span', { className: 'pill pill-danger', textContent: 'Exceso' }) : null
     ]),
     el('div', { className: 'row-actions' }, [
-      synthBtn,
       el('button', {
         type: 'button',
         className: 'btn-xs btn-danger',

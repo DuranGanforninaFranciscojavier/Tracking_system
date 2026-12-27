@@ -40,11 +40,7 @@ function suggestStartM(blocks, bounds) {
 export function renderView(container) {
   const fechaIso = getActiveDateIso();
   let day = ensureDayRecord(fechaIso);
-  const openSynthSet = new Set(
-    (day.registros_emocionales || [])
-      .filter((r) => r.plantilla_id === 'sintesis_bloque' && r.bloque_tiempo_id)
-      .map((r) => r.bloque_tiempo_id)
-  );
+  const openSynthSet = new Set();
   const collapsedSet = new Set();
   const newBlockIds = new Set();
   let cardControllers = [];
@@ -213,11 +209,14 @@ export function renderView(container) {
       onSaveBlock: (savedBlock, savedSynth) => {
         const idx = day.bloques_tiempo.findIndex((x) => x.id === savedBlock.id);
         if (idx >= 0) day.bloques_tiempo[idx] = savedBlock;
+        const emoList = [...(day.registros_emocionales || [])];
+        const sIdx = emoList.findIndex((r) => r.plantilla_id === 'sintesis_bloque' && r.bloque_tiempo_id === savedBlock.id);
         if (savedSynth) {
-          const emoList = [...(day.registros_emocionales || [])];
-          const sIdx = emoList.findIndex((r) => r.plantilla_id === 'sintesis_bloque' && r.bloque_tiempo_id === savedBlock.id);
           if (sIdx >= 0) emoList[sIdx] = savedSynth;
           else emoList.push(savedSynth);
+          day.registros_emocionales = emoList;
+        } else if (sIdx >= 0) {
+          emoList.splice(sIdx, 1);
           day.registros_emocionales = emoList;
         }
         newBlockIds.delete(savedBlock.id);
