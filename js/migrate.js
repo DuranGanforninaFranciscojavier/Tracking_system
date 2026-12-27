@@ -64,7 +64,7 @@ function hasLegacyClima(c) {
     || (c.energia_m10_10 !== null && c.energia_m10_10 !== undefined)
     || (c.energia_0_10 !== null && c.energia_0_10 !== undefined)
     || (c.cansancio_0_10 !== null && c.cansancio_0_10 !== undefined)
-    || Boolean(c.contexto_breve)
+    || Boolean(String(c.contexto_breve || '').trim())
     || (Array.isArray(c.emociones_tags) && c.emociones_tags.length > 0);
 }
 

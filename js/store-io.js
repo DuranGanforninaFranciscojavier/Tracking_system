@@ -12,6 +12,7 @@ export const STORE_KEYS = Object.freeze({
   SYNC_QUEUE: 'ts_v3_sync_queue',
   TASKS_CACHE: 'ts_v3_tasks_cache',
   TASKS_QUEUE: 'ts_v3_tasks_queue',
+  PROJECTS_CACHE: 'ts_v3_projects_cache',
   HABITS_CFG: 'ts_v3_habits_cfg',
   LEGACY_HABITS_CFG: 'p016_habits_cfg_v2',
   TEMPLATES_CFG: 'ts_v3_templates_cfg',

@@ -35,6 +35,10 @@ export const FICHAS_DIARIAS_HEADERS = Object.freeze([
   'nota_breve', 'raw_state_json', 'updated_at_iso'
 ]);
 
+export const EVENT_HEADERS = Object.freeze([
+  'id_evento', 'timestamp_iso', 'fecha_iso', 'franja', 'origen', 'variable', 'valor', 'notas'
+]);
+
 const numOrNull = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
 
 function findProposed(record, plantillaId) {
@@ -112,7 +116,7 @@ export function computeDayMetrics(record, options = {}) {
     : [];
   const habRegs = record?.registros_habito || {};
   let habitosCumplidosN = 0;
-  let microVictoriasN = (eje1.foco || 0) > 0 ? 1 : 0;
+  let microVictoriasN = 0;
 
   if (activeHabits.length > 0) {
     for (const h of activeHabits) {
@@ -135,6 +139,7 @@ export function computeDayMetrics(record, options = {}) {
       if (reg?.estado === 'cumplido') habitosCumplidosN++;
     }
   }
+  const hasHabitActivity = Object.values(habRegs).some((r) => r && r.estado !== null && r.estado !== undefined);
 
   return {
     has_blocks: hasBlocks,
@@ -146,9 +151,9 @@ export function computeDayMetrics(record, options = {}) {
     task_mins: taskMins,
     sueno_m: suenoM,
     auto_sleep: autoSleep,
-    habitos_cumplidos_n: activeHabits.length > 0 || Object.keys(habRegs).length > 0 ? habitosCumplidosN : null,
+    habitos_cumplidos_n: activeHabits.length > 0 || hasHabitActivity ? habitosCumplidosN : null,
     habitos_total_n: activeHabits.length,
-    micro_victorias_n: hasBlocks || Object.keys(habRegs).length > 0 ? microVictoriasN : null
+    micro_victorias_n: hasHabitActivity ? microVictoriasN : (hasBlocks ? 0 : null)
   };
 }
 

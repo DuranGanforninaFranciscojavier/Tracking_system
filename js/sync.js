@@ -16,6 +16,7 @@ import {
   saveDayRecord,
   saveHabitsCfg,
   saveTemplatesCfg,
+  setProjectsCache,
   setTasksCache
 } from './store.js';
 import { migrateRecordToV3 } from './migrate.js';
@@ -175,7 +176,26 @@ export async function pullBootstrap(fechaIso) {
   if (Array.isArray(data.habits_cfg) && data.habits_cfg.length) saveHabitsCfg(data.habits_cfg);
   if (Array.isArray(data.templates_cfg) && data.templates_cfg.length) saveTemplatesCfg(data.templates_cfg);
   if (Array.isArray(data.pendientes)) setTasksCache(data.pendientes);
-  return { dayRecord, pendientes: Array.isArray(data.pendientes) ? data.pendientes : [] };
+  if (Array.isArray(data.proyectos)) setProjectsCache(data.proyectos);
+  return {
+    dayRecord,
+    pendientes: Array.isArray(data.pendientes) ? data.pendientes : [],
+    proyectos: Array.isArray(data.proyectos) ? data.proyectos : []
+  };
+}
+
+/** @returns {Promise<{ raw_days: object[], errors: string[] }>} */
+export async function fetchAllRawDays() {
+  const data = await getJson('getAllRawDays');
+  return {
+    raw_days: Array.isArray(data.raw_days) ? data.raw_days : [],
+    errors: Array.isArray(data.errors) ? data.errors : []
+  };
+}
+
+/** @param {object} payload */
+export async function postRebuildTelemetry(payload) {
+  return postJson({ action: 'rebuildTelemetry', ...payload });
 }
 
 export async function pushHabitsConfig() {

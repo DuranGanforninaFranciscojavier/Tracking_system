@@ -9,7 +9,7 @@ import {
   normalizeFontSize
 } from './schema.js';
 import { DEFAULT_HABITS_CATALOG, normalizeHabitDefinition } from './catalogs/habits.js';
-import { DEFAULT_TEMPLATES_CATALOG } from './catalogs/templates.js';
+import { DEFAULT_TEMPLATES_CATALOG, normalizeTemplateConfig } from './catalogs/templates.js';
 import { migrateRecordToV3 } from './migrate.js';
 import { computeLogicalDayIso } from './utils/time.js';
 import {
@@ -139,15 +139,28 @@ export function saveHabitsCfg(habitsArr) {
 
 export function getTemplatesCfg() {
   const saved = readJson(STORE_KEYS.TEMPLATES_CFG, null);
-  if (Array.isArray(saved) && saved.length > 0) return saved;
-  return DEFAULT_TEMPLATES_CATALOG.map((t) => ({ id: t.id, nombre: t.nombre, rol: t.rol, estado_vida: t.estado_vida }));
+  const src = Array.isArray(saved) && saved.length > 0 ? saved : [];
+  return DEFAULT_TEMPLATES_CATALOG.map((base) => {
+    const match = src.find((t) => t && t.id === base.id);
+    return normalizeTemplateConfig(match ? { ...base, ...match } : base);
+  });
 }
 
 export function saveTemplatesCfg(templatesArr) {
-  const clean = Array.isArray(templatesArr) ? templatesArr : [];
+  const clean = (Array.isArray(templatesArr) ? templatesArr : []).map(normalizeTemplateConfig).filter(Boolean);
   writeJson(STORE_KEYS.TEMPLATES_CFG, clean);
   notify();
   return clean;
+}
+
+export function getProjectsCache() {
+  const list = readJson(STORE_KEYS.PROJECTS_CACHE, []);
+  return Array.isArray(list) ? list : [];
+}
+
+export function setProjectsCache(projectsArr) {
+  writeJson(STORE_KEYS.PROJECTS_CACHE, Array.isArray(projectsArr) ? projectsArr : []);
+  notify();
 }
 
 export function getCustomCatalog() {

@@ -159,7 +159,25 @@ export const DEFAULT_TEMPLATES_CATALOG = Object.freeze([
 ]);
 
 /**
- * Busca una plantilla por ID integrando overrides de estado_vida del usuario.
+ * Normaliza una entrada de Config_Plantillas garantizando icono (6 columnas).
+ * @param {object} raw
+ * @returns {{ id: string, icono: string, nombre: string, rol: string, estado_vida: string }|null}
+ */
+export function normalizeTemplateConfig(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.id) return null;
+  const base = DEFAULT_TEMPLATES_CATALOG.find((t) => t.id === raw.id);
+  if (!base) return null;
+  return {
+    id: base.id,
+    icono: String(raw.icono || base.icono || '✍️').trim() || base.icono,
+    nombre: String(raw.nombre || base.nombre).trim() || base.nombre,
+    rol: String(raw.rol || base.rol),
+    estado_vida: String(raw.estado_vida || base.estado_vida)
+  };
+}
+
+/**
+ * Busca una plantilla por ID integrando overrides del usuario.
  * @param {string} tplId
  * @param {object[]} [templatesCfg]
  * @returns {object}
@@ -170,7 +188,12 @@ export function getTemplateById(tplId, templatesCfg = []) {
     || DEFAULT_TEMPLATES_CATALOG.find((t) => t.id === 'nota_libre');
   const override = (Array.isArray(templatesCfg) ? templatesCfg : []).find((t) => t && t.id === base.id);
   if (!override) return base;
-  return { ...base, estado_vida: override.estado_vida || base.estado_vida };
+  return {
+    ...base,
+    icono: override.icono || base.icono,
+    nombre: override.nombre || base.nombre,
+    estado_vida: override.estado_vida || base.estado_vida
+  };
 }
 
 /**
