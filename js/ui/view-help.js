@@ -8,16 +8,16 @@ const HELP_BY_VIEW = Object.freeze({
     title: 'Ayuda · Live',
     items: Object.freeze([
       'Hitos: pulsa para marcar ahora; vuelve a pulsar el hito abierto para ocultar su panel. En no laborables se oculta Llegada.',
-      'Tramo: inicia una sesión y añade compañía, detalle o paralelo. En Descanso/Ocio, un tope vencido deriva el exceso automáticamente.',
-      'Tareas y hábitos: los nombres se resumen en 3 palabras; el vínculo interno se mantiene sincronizado.'
+      'Tramo: inicia una sesión y añade compañía, detalle o paralelo. Los chips de tareas se filtran por el modo activo (toggle «Todas»).',
+      'Bandeja de tareas: el botón de la cabecera rota en bucle entre los presets marcados con «En Live». Bandas P5 (fija), P3–4 y P1–2.'
     ])
   }),
   timeline: Object.freeze({
     title: 'Ayuda · Timeline',
     items: Object.freeze([
       'Eje dinámico entre Despertar y Acostarse; se amplía si un bloque supera la hora estimada (corte lógico 05:00).',
-      'Actividad y Compañía van en 1 fila. Usa ✂️ dentro del bloque desplegado para dividir y Guardar/Actualizar para persistir cambios.',
-      'Detalle (etiquetas, Tarea, Hechas de paso y nota), Paralelo (curva 5–25%) y ⚖️ Síntesis se pliegan en 1 línea con resumen.'
+      'Actividad y Compañía van en 1 fila. «Tarea» y «Hechas de paso» se filtran por el modo del bloque (toggle «Todas»).',
+      'Usa ✂️ dentro del bloque desplegado para dividir y Guardar/Actualizar para persistir cambios.'
     ])
   }),
   emocional: Object.freeze({
@@ -31,9 +31,9 @@ const HELP_BY_VIEW = Object.freeze({
   ficha: Object.freeze({
     title: 'Ayuda · Ficha',
     items: Object.freeze([
-      'Resumen de solo lectura de hitos, bloques, registros emocionales y sueño del día.',
-      'Los huecos sin datos permanecen vacíos (null en exportación, nunca 0 falso).',
-      'La nota breve se concatena con " | " sin sobrescribir apuntes previos.'
+      'Los acordeones superiores resumen hitos, actividad, emocional y sueño del día seleccionado.',
+      'La tarjeta inferior «Tareas y Presets» es global (independiente de la fecha): gestiona presets, Inbox, Archivo y árbol 3 niveles.',
+      'Los huecos sin datos permanecen vacíos (null). La nota breve se concatena con " | " sin sobrescribir apuntes previos.'
     ])
   }),
   ajustes: Object.freeze({

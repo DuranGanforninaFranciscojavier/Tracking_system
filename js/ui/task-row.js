@@ -1,0 +1,100 @@
+/**
+ * js/ui/task-row.js — Fila compacta de 1 línea y despliegue de acciones TS-13
+ */
+import { TASK_ENTORNO_META, TASK_MODO_META, TASK_PESO_DOTS, formatShortTaskLabel } from '../utils/tasks.js';
+import { el } from './dom.js';
+
+function shortDue(dateStr) {
+  if (!dateStr || dateStr.length < 10) return '';
+  return `${dateStr.slice(8, 10)}/${dateStr.slice(5, 7)}`;
+}
+
+/**
+ * Construye una fila de tarea compacta de 1 línea con detalle desplegable al tocar.
+ * Nunca muestra IDs técnicos P-XXX.
+ * @param {object} node — Nodo devuelto por buildTaskTree
+ * @param {{
+ *   expandedIds?: Set<string>,
+ *   onToggle?: (id: string) => void,
+ *   onStart?: (node: object) => void,
+ *   onComplete?: (node: object) => void,
+ *   onAddChild?: (node: object) => void,
+ *   onEdit?: (node: object) => void,
+ *   showSinDespiece?: boolean,
+ *   childCountBadge?: number|null,
+ *   taskMins?: number
+ * }} ctx
+ */
+export function createTaskRow(node, ctx = {}) {
+  const expanded = Boolean(ctx.expandedIds?.has(node.id));
+  const prio = node.prioridad_efectiva || 3;
+  const envMeta = node.entorno ? TASK_ENTORNO_META[node.entorno] : null;
+  const pesoDots = node.peso ? TASK_PESO_DOTS[node.peso] : '';
+  const dueTxt = shortDue(node.fecha_limite);
+  const titleSuffix = node.profundidad_real > 1
+    ? (node.padre_icono ? ` ${node.padre_icono}` : '')
+    : (node.icono ? ` ${node.icono}` : '');
+  const displayTitle = `${formatShortTaskLabel(node.titulo, 3)}${titleSuffix}`;
+
+  const classes = [
+    'task-row-wrap',
+    `prio-${Math.min(5, Math.max(1, prio))}`,
+    node.prioridad_heredada ? 'is-inherited' : '',
+    node.estado === 'esperando' ? 'is-waiting' : '',
+    node.es_archivo ? 'is-archived' : ''
+  ].filter(Boolean).join(' ');
+
+  const metaNodes = [];
+  if (ctx.showSinDespiece && node.sin_despiece) {
+    metaNodes.push(el('span', { className: 'task-sin-despiece', textContent: 'sin despiece' }));
+  }
+  if (typeof ctx.childCountBadge === 'number' && ctx.childCountBadge > 0) {
+    metaNodes.push(el('span', { className: 'pill mono', textContent: `${ctx.childCountBadge}` }));
+  }
+  if (node.estado === 'esperando') {
+    metaNodes.push(el('span', { className: 'task-lock', textContent: '⏳', title: node.bloqueo || 'Esperando' }));
+  }
+  if (pesoDots) metaNodes.push(el('span', { className: 'task-peso', textContent: pesoDots, title: node.peso }));
+  if (dueTxt) metaNodes.push(el('span', { className: 'task-due', textContent: dueTxt, title: node.fecha_limite }));
+
+  const rowBtn = el('button', {
+    type: 'button',
+    className: 'task-row-btn',
+    'aria-expanded': String(expanded),
+    title: node.titulo,
+    onClick: () => ctx.onToggle?.(node.id)
+  }, [
+    envMeta ? el('span', { className: 'task-row-env', textContent: envMeta.icon, title: envMeta.label }) : null,
+    el('span', { className: 'task-row-title', textContent: displayTitle }),
+    metaNodes.length ? el('span', { className: 'task-row-meta' }, metaNodes) : null
+  ]);
+
+  let detailEl = null;
+  if (expanded) {
+    const modoMeta = TASK_MODO_META[node.modo_efectivo];
+    const mins = Number(node.minutos_acumulados || 0) + Number(ctx.taskMinsMap?.[node.id] ?? ctx.taskMins ?? 0);
+    const metaParts = [
+      node.ruta?.length ? node.ruta.join(' / ') : '',
+      node.area_efectiva || '',
+      modoMeta ? `${modoMeta.icon} ${modoMeta.label}` : '',
+      mins > 0 ? `${mins}m` : ''
+    ].filter(Boolean);
+
+    const actions = [
+      ctx.onStart ? el('button', { type: 'button', className: 'btn-xs btn-primary', textContent: '▶ Iniciar', onClick: () => ctx.onStart(node) }) : null,
+      ctx.onComplete ? el('button', { type: 'button', className: 'btn-xs', textContent: '✓ Hecha', onClick: () => ctx.onComplete(node) }) : null,
+      ctx.onAddChild && node.puede_tener_hijos ? el('button', { type: 'button', className: 'btn-xs', textContent: '+ Hijo', onClick: () => ctx.onAddChild(node) }) : null,
+      ctx.onEdit ? el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: '✎ Editar', onClick: () => ctx.onEdit(node) }) : null
+    ].filter(Boolean);
+
+    detailEl = el('div', { className: 'task-row-detail' }, [
+      node.titulo && node.titulo !== node.titulo_corto ? el('div', { className: 'task-detail-meta', textContent: node.titulo }) : null,
+      node.siguiente_paso_5m ? el('div', { className: 'task-detail-step', textContent: `⚡ ${node.siguiente_paso_5m}` }) : null,
+      node.estado === 'esperando' && node.bloqueo ? el('div', { className: 'task-detail-meta', textContent: `⏳ ${node.bloqueo}` }) : null,
+      metaParts.length ? el('div', { className: 'task-detail-meta', textContent: metaParts.join(' · ') }) : null,
+      el('div', { className: 'task-detail-actions' }, actions)
+    ]);
+  }
+
+  return el('div', { className: classes }, [rowBtn, detailEl]);
+}

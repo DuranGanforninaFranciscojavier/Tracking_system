@@ -1,0 +1,157 @@
+/**
+ * js/ui/task-editor.js — Formulario alta/edición de tareas 20 cols y acciones optimistas
+ */
+import {
+  enqueueTaskMutation,
+  ensureDayRecord,
+  getActiveDateIso,
+  getHechasPorPadre,
+  getTasksCache,
+  saveDayPatch,
+  setHechasPorPadre,
+  setTasksCache
+} from '../store.js';
+import { scheduleAutoSync } from '../sync.js';
+import {
+  TASK_AREAS, TASK_ENTORNOS, TASK_ENTORNO_META, TASK_ESTADOS,
+  TASK_MODOS, TASK_MODO_META, TASK_PESOS, formatShortTaskLabel, getValidParentOptions
+} from '../utils/tasks.js';
+import { el, showToast } from './dom.js';
+
+/** Guarda una nueva tarea o actualiza una existente en caché local y cola remota. */
+export function upsertTaskAction(existingTask, payload) {
+  const cur = getTasksCache();
+  if (existingTask?.id) {
+    setTasksCache(cur.map((t) => (t.id === existingTask.id ? { ...t, ...payload } : t)));
+    enqueueTaskMutation({ op: 'update', id: existingTask.id, payload });
+    scheduleAutoSync();
+    showToast(`Actualizada: ${formatShortTaskLabel(payload.titulo || existingTask.titulo)}`);
+    return existingTask.id;
+  }
+  const localId = `local_${Date.now().toString(36)}`;
+  const nextObj = {
+    id: localId, ...payload, veces_postergada: 0, minutos_acumulados: 0,
+    creado_en: getActiveDateIso(), actualizado_en: new Date().toISOString(), cerrado_en: ''
+  };
+  setTasksCache([nextObj, ...cur]);
+  enqueueTaskMutation({ op: 'create', local_id: localId, payload });
+  scheduleAutoSync();
+  showToast(`Añadida: ${formatShortTaskLabel(payload.titulo)}`);
+  return localId;
+}
+
+/** Marca una tarea como hecha, incrementa hechas_por_padre optimista y vincula a sesión Live. */
+export function completeTaskAction(task) {
+  if (!task?.id) return;
+  setTasksCache(getTasksCache().filter((x) => x.id !== task.id));
+  if (task.padre_id && task.padre_id !== 'ninguno') {
+    const map = { ...getHechasPorPadre() };
+    map[task.padre_id] = Number(map[task.padre_id] || 0) + 1;
+    setHechasPorPadre(map);
+  }
+  const fechaIso = getActiveDateIso();
+  const day = ensureDayRecord(fechaIso);
+  if (day.checkins?.active_session) {
+    const curMc = day.checkins.active_session.micro_cierres_ids || [];
+    if (!curMc.includes(task.id)) {
+      saveDayPatch(fechaIso, { checkins: { active_session: { ...day.checkins.active_session, micro_cierres_ids: [...curMc, task.id] } } });
+    }
+  }
+  enqueueTaskMutation({ op: 'complete', id: task.id });
+  scheduleAutoSync();
+  showToast(`Hecha: ${formatShortTaskLabel(task.titulo)}`);
+}
+
+/**
+ * Formulario compacto de alta / edición de nodo (sin exponer IDs P-XXX).
+ * @param {{ task?: object|null, initialParentId?: string, treeNodes?: object[], onSave?: () => void, onCancel?: () => void }} opts
+ */
+export function createTaskEditorForm({ task = null, initialParentId = 'ninguno', treeNodes = [], onSave, onCancel }) {
+  const isEdit = Boolean(task?.id);
+  const initPadre = isEdit ? (task.padre_id || 'ninguno') : (initialParentId || 'ninguno');
+  const validParents = getValidParentOptions(treeNodes, isEdit ? task.id : null);
+
+  const inTitle = el('input', { type: 'text', placeholder: 'Título…', required: true, value: task?.titulo || '' });
+  const inStep = el('input', { type: 'text', placeholder: '⚡ Primer paso 5m…', value: task?.siguiente_paso_5m || '' });
+  const inEstado = el('select', { 'aria-label': 'Estado' }, TASK_ESTADOS.map((s) => el('option', { value: s, textContent: s })));
+  inEstado.value = task?.estado || (initPadre !== 'ninguno' ? 'activa' : 'inbox');
+
+  const inPrio = el('select', { 'aria-label': 'Prioridad' }, [
+    el('option', { value: '', textContent: 'Heredar' }),
+    ...([5, 4, 3, 2, 1].map((p) => el('option', { value: String(p), textContent: `P${p}` })))
+  ]);
+  inPrio.value = task ? (task.prioridad !== null && task.prioridad !== '' ? String(task.prioridad) : '') : (initPadre !== 'ninguno' ? '' : '3');
+
+  const inPadre = el('select', { 'aria-label': 'Padre' }, [
+    el('option', { value: 'ninguno', textContent: '— Raíz —' }),
+    ...validParents.map((p) => el('option', { value: p.id, textContent: `${p.icono ? `${p.icono} ` : ''}${p.titulo_corto}`, title: p.titulo }))
+  ]);
+  if (initPadre !== 'ninguno' && Array.from(inPadre.options).some((o) => o.value === initPadre)) inPadre.value = initPadre;
+
+  const inModo = el('select', { 'aria-label': 'Modo' }, [
+    el('option', { value: '', textContent: 'Heredar' }),
+    ...TASK_MODOS.map((m) => el('option', { value: m, textContent: `${TASK_MODO_META[m].icon} ${TASK_MODO_META[m].label}` }))
+  ]);
+  inModo.value = task?.modo_vinculado || (initPadre === 'ninguno' ? 'gestion' : '');
+
+  const inEntorno = el('select', { 'aria-label': 'Entorno' }, [
+    el('option', { value: '', textContent: 'Entorno' }),
+    ...TASK_ENTORNOS.map((en) => el('option', { value: en, textContent: `${TASK_ENTORNO_META[en].icon} ${TASK_ENTORNO_META[en].label}` }))
+  ]);
+  inEntorno.value = task?.entorno || '';
+
+  const inArea = el('select', { 'aria-label': 'Área' }, [
+    el('option', { value: '', textContent: 'Heredar' }),
+    ...TASK_AREAS.map((a) => el('option', { value: a, textContent: a.replace('_', ' / ') }))
+  ]);
+  inArea.value = task?.area || '';
+
+  const inPeso = el('select', { 'aria-label': 'Peso' }, [
+    el('option', { value: '', textContent: 'Peso' }),
+    ...TASK_PESOS.map((w) => el('option', { value: w, textContent: w }))
+  ]);
+  inPeso.value = task?.peso || '';
+
+  const inIcono = el('input', { type: 'text', placeholder: 'Emoji', value: task?.icono || '', maxLength: 4 });
+  const inLimite = el('input', { type: 'date', 'aria-label': 'Fecha límite', value: task?.fecha_limite || '' });
+  const inBloqueo = el('input', { type: 'text', placeholder: 'Bloqueo (si esperando)…', value: task?.bloqueo || '' });
+
+  const form = el('form', {
+    className: 'inline-form task-editor-grid',
+    onSubmit: (e) => {
+      e.preventDefault();
+      const titulo = inTitle.value.trim();
+      if (!titulo) return;
+      const padreId = inPadre.value || 'ninguno';
+      const payload = {
+        titulo,
+        estado: inEstado.value,
+        prioridad: inPrio.value === '' ? (padreId === 'ninguno' ? 3 : '') : Number(inPrio.value),
+        padre_id: padreId,
+        siguiente_paso_5m: inStep.value.trim(),
+        modo_vinculado: inModo.value,
+        entorno: inEntorno.value,
+        area: inArea.value,
+        peso: inPeso.value,
+        icono: inIcono.value.trim(),
+        fecha_limite: inLimite.value,
+        bloqueo: inBloqueo.value.trim()
+      };
+      upsertTaskAction(task, payload);
+      onSave?.();
+    }
+  }, [
+    inTitle,
+    inStep,
+    el('div', { className: 'form-grid-2' }, [inEstado, inPrio]),
+    el('div', { className: 'form-grid-2' }, [inPadre, inModo]),
+    el('div', { className: 'form-grid-2' }, [inEntorno, inPeso]),
+    el('div', { className: 'form-grid-2' }, [inArea, inLimite]),
+    el('div', { className: 'form-grid-2' }, [inIcono, inBloqueo]),
+    el('div', { className: 'row-actions', style: 'justify-content:flex-end;' }, [
+      el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: 'Cancelar', onClick: () => onCancel?.() }),
+      el('button', { type: 'submit', className: 'btn-xs btn-primary', textContent: isEdit ? 'Guardar' : '✓ Añadir' })
+    ])
+  ]);
+  return form;
+}

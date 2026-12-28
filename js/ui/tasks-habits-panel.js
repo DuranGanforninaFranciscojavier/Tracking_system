@@ -1,25 +1,28 @@
 /**
- * js/ui/tasks-habits-panel.js — Bandeja Pendientes A:I y Hábitos de hoy (TS-04)
+ * js/ui/tasks-habits-panel.js — Bandeja Live con bucle de presets y Hábitos de hoy (TS-13)
  */
 import { createTimeBlock } from '../schema.js';
 import { getActiveHabitsForDay } from '../catalogs/habits.js';
 import { computeDayMetrics } from '../projections.js';
 import {
-  enqueueTaskMutation,
   ensureDayRecord,
   getActiveDateIso,
+  getActiveLivePresetId,
   getDayRecord,
   getHabitsCfg,
+  getHechasPorPadre,
+  getTaskPresets,
   getTasksCache,
-  saveDayPatch,
   saveDayRecord,
-  setTasksCache
+  setActiveLivePresetId
 } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
-import { formatShortTaskLabel } from '../utils/tasks.js';
+import { buildTaskTree } from '../utils/tasks.js';
 import { nowLogicalMins, shiftIsoDate } from '../utils/time.js';
-import { el, setChildren, showToast } from './dom.js';
+import { el, setChildren } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
+import { completeTaskAction, createTaskEditorForm } from './task-editor.js';
+import { renderPresetTaskList } from './task-list-renderer.js';
 
 function countWeeklyCompletions(habitId, refFechaIso) {
   let count = 0;
@@ -42,14 +45,9 @@ function syncHabitAutoBlock(day, habit, reg) {
     } else {
       const startM = Math.min(1710, Math.round(nowLogicalMins() / 5) * 5);
       const nb = createTimeBlock({
-        inicio_m: startM,
-        fin_m: Math.min(1740, startM + mins),
-        eje_1_intencion: habit.categoria_default,
-        eje_2_compania: 'solo',
-        objeto_ref_tipo: 'habito',
-        objeto_ref_id: habit.id,
-        objeto_tags: [habit.id],
-        origen: 'auto_habito'
+        inicio_m: startM, fin_m: Math.min(1740, startM + mins),
+        eje_1_intencion: habit.categoria_default, eje_2_compania: 'solo',
+        objeto_ref_tipo: 'habito', objeto_ref_id: habit.id, objeto_tags: [habit.id], origen: 'auto_habito'
       });
       reg.bloque_id = nb.id;
       blocks.push(nb);
@@ -59,61 +57,94 @@ function syncHabitAutoBlock(day, habit, reg) {
 }
 
 /**
- * Renderiza tarjetas de Pendientes Compartidos (A:I) y Hábitos de hoy.
+ * Renderiza tarjetas colapsables de Tareas (solo preset activo con botón de bucle) y Hábitos de hoy.
  * @param {HTMLElement} tasksHost
  * @param {HTMLElement} habitsHost
  * @param {{ onStartTaskSession?: (task: object) => void }} [opts]
  */
 export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
-  let showInboxForm = false;
+  let taskFormState = null; // { task: object|null, parentId: string }
   let tasksCollapsed = false;
   let habitsCollapsed = false;
+  const expandedTaskIds = new Set();
+  const treeOpenIds = new Set();
+  const bandOpenState = { p34: true, p12: false };
   const expandedMeta = new Set();
+
+  function getLivePresets() {
+    const all = getTaskPresets();
+    const inLive = all.filter((p) => p.en_live);
+    return inLive.length ? inLive : [all[0]];
+  }
 
   function renderTasks() {
     const fechaIso = getActiveDateIso();
     const day = ensureDayRecord(fechaIso);
+    const liveMode = day.checkins?.active_session?.eje_1_intencion || null;
+    const livePresets = getLivePresets();
+    const savedId = getActiveLivePresetId();
+    const activeIdx = Math.max(0, livePresets.findIndex((p) => p.id === savedId));
+    const activePreset = livePresets[activeIdx];
+    const tree = buildTaskTree(getTasksCache(), getHechasPorPadre());
     const metrics = computeDayMetrics(day, { habitsCfg: getHabitsCfg() });
-    const focusTasks = getTasksCache().filter((t) => ['hoy', 'semana', 'inbox'].includes(t.estado));
 
-    const form = !tasksCollapsed && showInboxForm ? buildInboxForm(() => { showInboxForm = false; renderTasks(); }) : null;
+    const listHost = el('div');
+    const countShown = tasksCollapsed ? 0 : renderPresetTaskList(listHost, tree, activePreset, {
+      expandedIds: expandedTaskIds,
+      treeOpenIds,
+      bandOpenState,
+      liveMode,
+      onRerender: renderTasks,
+      onToggle: (id) => { if (expandedTaskIds.has(id)) expandedTaskIds.delete(id); else expandedTaskIds.add(id); renderTasks(); },
+      onStart: (node) => opts.onStartTaskSession?.(node),
+      onComplete: (node) => { completeTaskAction(node); renderTasks(); },
+      onAddChild: (node) => { tasksCollapsed = false; taskFormState = { task: null, parentId: node.id }; renderTasks(); },
+      onEdit: (node) => { tasksCollapsed = false; taskFormState = { task: node, parentId: node.padre_id }; renderTasks(); },
+      taskMinsMap: metrics.task_mins
+    });
 
-    const listEl = tasksCollapsed ? null : (focusTasks.length
-      ? el('div', { className: 'item-list' }, focusTasks.slice(0, 12).map((t) => {
-        const totalM = Number(t.minutos_acumulados || 0) + Number(metrics.task_mins[t.id] || 0);
-        return el('div', { className: 'task-item' }, [
-          el('div', { className: 'task-top' }, [
-            el('div', {}, [
-              el('div', { className: 'task-title', textContent: formatShortTaskLabel(t.titulo), title: t.titulo }),
-              t.siguiente_paso_5m ? el('div', { className: 'subtext', textContent: `⚡ ${t.siguiente_paso_5m}` }) : null
-            ]),
-            el('span', { className: 'pill mono', textContent: `${totalM}m` })
-          ]),
-          el('div', { className: 'row-actions' }, [
-            t.proyecto ? el('span', { className: 'contract-meta', textContent: t.proyecto }) : null,
-            el('span', { className: 'contract-meta', textContent: t.estado }),
-            el('button', { type: 'button', className: 'btn-xs btn-primary', textContent: '▶', title: 'Iniciar tramo', 'aria-label': 'Iniciar tramo', onClick: () => opts.onStartTaskSession?.(t) }),
-            el('button', { type: 'button', className: 'btn-xs', textContent: '✓ Hecha', onClick: () => completeTask(t) }),
-            el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: '↪ +1d', onClick: () => postponeTask(t) })
-          ])
-        ]);
-      }))
-      : el('div', { className: 'empty-hint', textContent: 'Sin tareas' }));
+    const loopBtn = el('button', {
+      type: 'button',
+      className: 'preset-loop-btn',
+      title: 'Siguiente vista',
+      'aria-label': `Cambiar vista de tareas (actual: ${activePreset.nombre})`,
+      onClick: () => {
+        const nextPreset = livePresets[(activeIdx + 1) % livePresets.length];
+        setActiveLivePresetId(nextPreset.id);
+        tasksCollapsed = false;
+        renderTasks();
+      }
+    }, [
+      el('span', { textContent: `${activePreset.icono} ${activePreset.nombre}` }),
+      livePresets.length > 1 ? el('span', { className: 'loop-hint', textContent: '↻' }) : null
+    ]);
+
+    const form = !tasksCollapsed && taskFormState
+      ? createTaskEditorForm({
+        task: taskFormState.task,
+        initialParentId: taskFormState.parentId,
+        treeNodes: tree.nodes,
+        onSave: () => { taskFormState = null; renderTasks(); },
+        onCancel: () => { taskFormState = null; renderTasks(); }
+      })
+      : null;
 
     setChildren(tasksHost, [el('section', { className: 'card' }, [
       el('div', { className: 'card-header' }, [
-        el('h2', { className: 'card-title' }, [
-          '📌 Tareas ',
-          el('span', { className: 'pill', textContent: String(focusTasks.length) })
+        el('div', { className: 'row-actions', style: 'gap:0.4rem;' }, [
+          loopBtn,
+          !tasksCollapsed ? el('span', { className: 'pill mono', textContent: String(countShown) }) : null
         ]),
         el('div', { className: 'row-actions' }, [
           el('button', {
             type: 'button',
-            className: `btn-xs${showInboxForm && !tasksCollapsed ? ' is-active' : ''}`,
-            textContent: showInboxForm && !tasksCollapsed ? '✕ Cerrar' : '➕ Nueva',
+            className: `btn-xs${taskFormState && !tasksCollapsed ? ' is-active' : ''}`,
+            textContent: taskFormState && !tasksCollapsed ? '✕' : '➕',
+            title: 'Nueva tarea',
+            'aria-label': 'Nueva tarea',
             onClick: () => {
-              if (tasksCollapsed) { tasksCollapsed = false; showInboxForm = true; }
-              else showInboxForm = !showInboxForm;
+              if (tasksCollapsed) { tasksCollapsed = false; taskFormState = { task: null, parentId: 'ninguno' }; }
+              else taskFormState = taskFormState ? null : { task: null, parentId: 'ninguno' };
               renderTasks();
             }
           }),
@@ -129,81 +160,8 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
         ])
       ]),
       form,
-      listEl
+      tasksCollapsed ? null : listHost
     ])]);
-  }
-
-  function buildInboxForm(onDone) {
-    const inTitle = el('input', { type: 'text', placeholder: 'Título…', required: true });
-    const inStep = el('input', { type: 'text', placeholder: '⚡ Primer paso…' });
-    const inProj = el('input', { type: 'text', placeholder: 'Proyecto' });
-    const inEst = el('select', {}, ['inbox', 'hoy', 'semana'].map((s) => el('option', { value: s, textContent: s })));
-    const inMode = el('select', {}, [['', 'Modo'], ['foco', '🎯 Foco'], ['gestion', '🔧 Gestión'], ['cuidado', '💪 Cuidado'], ['ocio', '🎮 Ocio']].map(([v, l]) => el('option', { value: v, textContent: l })));
-    const inMovil = el('select', {}, [['', 'Móvil'], ['si', '📱 Sí'], ['no', '💻 No']].map(([v, l]) => el('option', { value: v, textContent: l })));
-    const inProp = el('input', { type: 'date', title: 'Propuesta' });
-    const inLim = el('input', { type: 'date', title: 'Límite' });
-
-    const form = el('form', {
-      className: 'inline-form',
-      onSubmit: (e) => {
-        e.preventDefault();
-        const titulo = inTitle.value.trim();
-        if (!titulo) return;
-        const localId = `local_${Date.now().toString(36)}`;
-        const payload = {
-          titulo, estado: inEst.value, siguiente_paso_5m: inStep.value.trim(),
-          proyecto: inProj.value.trim(), modo_sugerido: inMode.value,
-          apto_movil: inMovil.value, fecha_propuesta: inProp.value, fecha_limite: inLim.value
-        };
-        setTasksCache([{ id: localId, ...payload, veces_postergada: 0, minutos_acumulados: 0 }, ...getTasksCache()]);
-        enqueueTaskMutation({ op: 'create', local_id: localId, payload });
-        scheduleAutoSync();
-        showToast(`Añadida: ${formatShortTaskLabel(titulo)}`);
-        onDone();
-      }
-    }, [
-      inTitle, inStep,
-      el('div', { className: 'form-grid-2' }, [inProj, inEst]),
-      el('div', { className: 'form-grid-2' }, [inMode, inMovil]),
-      el('div', { className: 'form-grid-2' }, [
-        el('label', { className: 'field' }, [el('span', { className: 'subtext', textContent: 'Propuesta' }), inProp]),
-        el('label', { className: 'field' }, [el('span', { className: 'subtext', textContent: 'Límite' }), inLim])
-      ]),
-      el('div', { className: 'row-actions', style: 'justify-content:flex-end;' }, [
-        el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: 'Cancelar', onClick: onDone }),
-        el('button', { type: 'submit', className: 'btn-xs btn-primary', textContent: '✓ Añadir' })
-      ])
-    ]);
-    return form;
-  }
-
-  function completeTask(task) {
-    setTasksCache(getTasksCache().filter((x) => x.id !== task.id));
-    const fechaIso = getActiveDateIso();
-    const day = ensureDayRecord(fechaIso);
-    if (day.checkins?.active_session) {
-      const curMc = day.checkins.active_session.micro_cierres_ids || [];
-      if (!curMc.includes(task.id)) {
-        saveDayPatch(fechaIso, { checkins: { active_session: { ...day.checkins.active_session, micro_cierres_ids: [...curMc, task.id] } } });
-      }
-    }
-    enqueueTaskMutation({ op: 'complete', id: task.id });
-    scheduleAutoSync();
-    showToast(`Hecha: ${formatShortTaskLabel(task.titulo)}`);
-    renderTasks();
-  }
-
-  function postponeTask(task) {
-    const nextDate = shiftIsoDate(getActiveDateIso(), 1);
-    const updated = getTasksCache().map((x) => x.id !== task.id ? x : {
-      ...x, fecha_propuesta: nextDate, estado: x.estado === 'hoy' ? 'semana' : x.estado,
-      veces_postergada: Number(x.veces_postergada || 0) + 1
-    });
-    setTasksCache(updated);
-    enqueueTaskMutation({ op: 'postpone', id: task.id, payload: { fecha_propuesta: nextDate } });
-    scheduleAutoSync();
-    showToast(`${formatShortTaskLabel(task.titulo)} → ${nextDate}`);
-    renderTasks();
   }
 
   function renderHabits() {
@@ -225,11 +183,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
         scheduleAutoSync();
         if (rerender) renderHabits();
       };
-
-      const states = h.tipo === 'restriccion'
-        ? [['cumplido', '✓'], ['fallado', '✗'], ['na', 'N/A']]
-        : [['cumplido', '✓'], ['fallado', '✗']];
-
+      const states = h.tipo === 'restriccion' ? [['cumplido', '✓'], ['fallado', '✗'], ['na', 'N/A']] : [['cumplido', '✓'], ['fallado', '✗']];
       const hasMeta = h.tipo === 'con_datos';
       const metaNodes = [];
       if (hasMeta && expandedMeta.has(h.id)) {
@@ -256,7 +210,6 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
           metaNodes.push(createFloatSlider({ label: 'Intensidad', min: 0, max: 10, value: reg.metadatos?.intensidad_0_10 ?? null, leftLabel: '0', rightLabel: '10', onChange: (v) => saveHabit(reg.estado || 'cumplido', { intensidad_0_10: v }, false) }).element);
         }
       }
-
       return el('div', { className: 'habit-item' }, [
         el('div', { className: 'habit-top' }, [
           el('div', {}, [

@@ -16,6 +16,8 @@ import { appendAccumulativeNote } from '../utils/curves.js';
 import { resolveTaskShortLabel } from '../utils/tasks.js';
 import { formatDurationHM, minsToHHMM, shiftIsoDate } from '../utils/time.js';
 import { el, setChildren, showToast } from '../ui/dom.js';
+import { renderFichaTasksCard } from '../ui/ficha-tasks-card.js';
+import { startLinkedLiveSession } from '../ui/live-console.js';
 
 export const viewMeta = Object.freeze({
   id: 'ficha',
@@ -33,11 +35,20 @@ function kv(label, value) {
 }
 
 /**
- * Renderiza la vista consolidada Ficha del día dentro de container.
+ * Renderiza la vista consolidada Ficha del día + tarjeta global de Tareas y Presets.
  * @param {HTMLElement} container
  */
 export function renderView(container) {
-  const fechaIso = getActiveDateIso();
+  const dailyHost = el('div', { className: 'task-editor-grid' });
+  const tasksGlobalHost = el('div');
+  setChildren(container, [dailyHost, tasksGlobalHost]);
+  renderFichaTasksCard(tasksGlobalHost, {
+    onStartTaskSession: (task) => {
+      startLinkedLiveSession(task);
+      if (globalThis.location) globalThis.location.hash = '#live';
+    }
+  });
+
   const openAcc = new Set(['hitos', 'bloques']);
 
   const accProps = (key) => ({
@@ -50,6 +61,7 @@ export function renderView(container) {
   });
 
   function render() {
+    const fechaIso = getActiveDateIso();
     const day = ensureDayRecord(fechaIso);
     const habitsCfg = getHabitsCfg();
     const tasksCache = getTasksCache();
@@ -211,7 +223,7 @@ export function renderView(container) {
       ])
     ]);
 
-    setChildren(container, [topBar, acc1, acc2, acc3, acc4]);
+    setChildren(dailyHost, [topBar, acc1, acc2, acc3, acc4]);
   }
 
   render();

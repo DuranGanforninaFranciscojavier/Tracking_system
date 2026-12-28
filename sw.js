@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tracking-system-v3-1-8';
+const CACHE_NAME = 'tracking-system-v3-2-0';
 const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',
@@ -11,6 +11,7 @@ const ASSETS = [
   './css/controls.css',
   './css/views.css',
   './css/views-extra.css',
+  './css/tasks.css',
   './js/main.js',
   './js/schema.js',
   './js/projections.js',
@@ -25,6 +26,7 @@ const ASSETS = [
   './js/catalogs/axes-tags.js',
   './js/catalogs/habits.js',
   './js/catalogs/templates.js',
+  './js/catalogs/task-presets.js',
   './js/ui/dom.js',
   './js/ui/view-help.js',
   './js/ui/compact-picker.js',
@@ -36,6 +38,11 @@ const ASSETS = [
   './js/ui/sleep-panel.js',
   './js/ui/checkins-panel.js',
   './js/ui/live-console.js',
+  './js/ui/task-row.js',
+  './js/ui/task-editor.js',
+  './js/ui/task-list-renderer.js',
+  './js/ui/preset-editor.js',
+  './js/ui/ficha-tasks-card.js',
   './js/ui/tasks-habits-panel.js',
   './js/ui/block-card-layers.js',
   './js/ui/block-card.js',

@@ -4,7 +4,8 @@
 import { COACTIVIDAD_TIPOS, EJE_1_INTENCION, EJE_2_COMPANIA, createEmotionalRecord } from '../schema.js';
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META, getSuggestedObjectTags } from '../catalogs/axes-tags.js';
 import { isHabitLinkable } from '../catalogs/habits.js';
-import { formatShortTaskLabel, resolveTaskShortLabel } from '../utils/tasks.js';
+import { filterTasksForBlockMode, formatShortTaskLabel, resolveTaskShortLabel } from '../utils/tasks.js';
+import { getHechasPorPadre } from '../store.js';
 import { createCompactMultiSelect } from './compact-picker.js';
 import { el, setChildren } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
@@ -51,11 +52,19 @@ export function buildBlockLayers(draftBlock, opts) {
   } = opts;
   const nlControls = [];
   const coactSlidersHost = el('div', { className: 'field' });
-  const openTasks = tasksCache.filter((t) => ['hoy', 'semana', 'inbox'].includes(t.estado)).slice(0, 25);
+  const hechasPorPadre = getHechasPorPadre();
+  let showAllTasks = false;
+  const getFilteredTasks = () => filterTasksForBlockMode(tasksCache, draftBlock.eje_1_intencion, { includeAll: showAllTasks, hechasPorPadre }).slice(0, 25);
 
   const e1Sel = el('select', { 'aria-label': 'Actividad' }, EJE_1_INTENCION.map((e1) => el('option', { value: e1, textContent: EJE_1_META[e1].label })));
   e1Sel.value = draftBlock.eje_1_intencion;
-  e1Sel.addEventListener('change', () => { draftBlock.eje_1_intencion = e1Sel.value; refreshTags(); onVisualMetaChange(); onLayerChange(); });
+  e1Sel.addEventListener('change', () => {
+    draftBlock.eje_1_intencion = e1Sel.value;
+    refreshTags();
+    refreshTaskSelectors();
+    onVisualMetaChange();
+    onLayerChange();
+  });
 
   const e2Sel = el('select', { 'aria-label': 'Compañía' }, EJE_2_COMPANIA.map((e2) => el('option', { value: e2, textContent: `${EJE_2_META[e2].icon} ${EJE_2_META[e2].label}` })));
   e2Sel.value = draftBlock.eje_2_compania || 'solo';
@@ -77,23 +86,28 @@ export function buildBlockLayers(draftBlock, opts) {
   });
   const refreshTags = () => tagsPicker.refresh(draftBlock.objeto_tags || [], tagOptions());
 
-  const linkSelect = el('select', { 'aria-label': 'Tarea' }, [
-    el('option', { value: '', textContent: 'Ninguna' }),
-    ...openTasks.map((t) => el('option', { value: `tarea:${t.id}`, textContent: `📌 ${formatShortTaskLabel(t.titulo)}`, title: t.titulo })),
-    ...habitsCfg.filter((h) => h.estado_vida === 'activo' && isHabitLinkable(h)).map((h) => el('option', { value: `habito:${h.id}`, textContent: `${h.icono} ${h.nombre}` }))
-  ]);
-  const curLinkVal = draftBlock.objeto_ref_tipo && draftBlock.objeto_ref_id ? `${draftBlock.objeto_ref_tipo}:${draftBlock.objeto_ref_id}` : '';
-  if (curLinkVal && !Array.from(linkSelect.options).some((o) => o.value === curLinkVal)) {
-    const fallbackLbl = draftBlock.objeto_ref_tipo === 'tarea'
-      ? `📌 ${resolveTaskShortLabel(draftBlock.objeto_ref_id, tasksCache)}`
-      : (habitsCfg.find((h) => h.id === draftBlock.objeto_ref_id)?.nombre || 'Vínculo');
-    linkSelect.append(el('option', { value: curLinkVal, textContent: fallbackLbl }));
-  }
-  linkSelect.value = curLinkVal;
+  const linkSelect = el('select', { 'aria-label': 'Tarea' });
+  const populateLinkSelect = () => {
+    const filtered = getFilteredTasks();
+    const curLinkVal = draftBlock.objeto_ref_tipo && draftBlock.objeto_ref_id ? `${draftBlock.objeto_ref_tipo}:${draftBlock.objeto_ref_id}` : '';
+    const optsEls = [
+      el('option', { value: '', textContent: 'Ninguna' }),
+      ...filtered.map((t) => el('option', { value: `tarea:${t.id}`, textContent: `📌 ${formatShortTaskLabel(t.titulo)}`, title: t.titulo })),
+      ...habitsCfg.filter((h) => h.estado_vida === 'activo' && isHabitLinkable(h)).map((h) => el('option', { value: `habito:${h.id}`, textContent: `${h.icono} ${h.nombre}` }))
+    ];
+    setChildren(linkSelect, optsEls);
+    if (curLinkVal && !Array.from(linkSelect.options).some((o) => o.value === curLinkVal)) {
+      const fallbackLbl = draftBlock.objeto_ref_tipo === 'tarea'
+        ? `📌 ${resolveTaskShortLabel(draftBlock.objeto_ref_id, tasksCache)}`
+        : (habitsCfg.find((h) => h.id === draftBlock.objeto_ref_id)?.nombre || 'Vínculo');
+      linkSelect.append(el('option', { value: curLinkVal, textContent: fallbackLbl }));
+    }
+    linkSelect.value = curLinkVal;
+  };
   linkSelect.addEventListener('change', () => { syncPrimaryLink(draftBlock, linkSelect.value); updateDetailSummary(); onLayerChange(); });
 
   const mcOptions = () => {
-    const base = openTasks.map((t) => ({ id: t.id, label: formatShortTaskLabel(t.titulo), title: t.titulo }));
+    const base = getFilteredTasks().map((t) => ({ id: t.id, label: formatShortTaskLabel(t.titulo), title: t.titulo }));
     const seen = new Set(base.map((o) => o.id));
     (draftBlock.micro_cierres_ids || []).forEach((id) => { if (!seen.has(id)) base.push({ id, label: resolveTaskShortLabel(id, tasksCache) }); });
     return base;
@@ -107,6 +121,21 @@ export function buildBlockLayers(draftBlock, opts) {
     }
   });
 
+  const allToggleBtn = el('button', {
+    type: 'button',
+    className: 'btn-xs btn-ghost',
+    textContent: 'Todas',
+    'aria-pressed': 'false',
+    onClick: () => {
+      showAllTasks = !showAllTasks;
+      allToggleBtn.classList.toggle('is-active', showAllTasks);
+      allToggleBtn.setAttribute('aria-pressed', String(showAllTasks));
+      refreshTaskSelectors();
+    }
+  });
+  const refreshTaskSelectors = () => { populateLinkSelect(); mcPicker.refresh(draftBlock.micro_cierres_ids || [], mcOptions()); };
+  populateLinkSelect();
+
   const objText = el('input', {
     type: 'text', placeholder: 'Nota…', 'aria-label': 'Nota', value: draftBlock.objeto_texto || '',
     onInput: () => { draftBlock.objeto_texto = objText.value.trim() || null; updateDetailSummary(); onLayerChange(); }
@@ -114,7 +143,13 @@ export function buildBlockLayers(draftBlock, opts) {
 
   const detailSub = makeSubsec('Detalle', [
     tagsPicker.element,
-    el('label', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Tarea' }), linkSelect]),
+    el('div', { className: 'field' }, [
+      el('div', { className: 'row-actions', style: 'justify-content:space-between;' }, [
+        el('span', { className: 'micro-label', textContent: 'Tarea' }),
+        allToggleBtn
+      ]),
+      linkSelect
+    ]),
     mcPicker.element,
     el('label', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Nota' }), objText])
   ], false);

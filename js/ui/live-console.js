@@ -3,9 +3,9 @@
  */
 import { COACTIVIDAD_TIPOS, EJE_2_COMPANIA, createActiveSession, finalizeActiveSession } from '../schema.js';
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META, getSuggestedObjectTags } from '../catalogs/axes-tags.js';
-import { ensureDayRecord, getActiveDateIso, getTasksCache, saveDayPatch, saveDayRecord } from '../store.js';
+import { ensureDayRecord, getActiveDateIso, getHechasPorPadre, getTasksCache, saveDayPatch, saveDayRecord } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
-import { formatShortTaskLabel, resolveTaskShortLabel } from '../utils/tasks.js';
+import { filterTasksForBlockMode, formatShortTaskLabel, resolveTaskShortLabel } from '../utils/tasks.js';
 import { inferDaySegment, minsToHHMM, nowLogicalMins } from '../utils/time.js';
 import { el, setChildren, showToast } from './dom.js';
 import { createNonlinearPctSlider } from './nonlinear-slider.js';
@@ -17,10 +17,11 @@ function stopLiveTicker() {
   if (liveTickTimer) { clearInterval(liveTickTimer); liveTickTimer = null; }
 }
 
-/** Arranca en 1 toque una sesión en vivo vinculada a una tarea. */
+/** Arranca en 1 toque una sesión en vivo vinculada a una tarea (respetando modo efectivo). */
 export function startLinkedLiveSession(task) {
   const fechaIso = getActiveDateIso();
-  const eje1 = LAUNCH_MODES.includes(task?.modo_sugerido) ? task.modo_sugerido : 'foco';
+  const mode = task?.modo_efectivo || task?.modo_vinculado || task?.modo_sugerido || 'foco';
+  const eje1 = LAUNCH_MODES.includes(mode) ? mode : 'foco';
   const session = createActiveSession({
     eje_1_intencion: eje1,
     eje_2_compania: 'solo',
@@ -37,11 +38,12 @@ export function startLinkedLiveSession(task) {
 /**
  * Monta la consola de inicio y control de tramos en vivo dentro de container.
  * @param {HTMLElement} container
- * @param {{ onBlocksCreated?: () => void }} [opts]
+ * @param {{ onBlocksCreated?: () => void, onSessionChange?: () => void }} [opts]
  */
 export function renderLiveConsole(container, opts = {}) {
   const host = el('section', { className: 'card' });
   container.replaceChildren(host);
+  let showAllTasks = false;
 
   function saveSession(nextSession) {
     saveDayPatch(getActiveDateIso(), { checkins: { active_session: nextSession } });
@@ -62,6 +64,7 @@ export function renderLiveConsole(container, opts = {}) {
     ];
 
     if (!active) {
+      showAllTasks = false;
       nodes.push(el('span', { className: 'micro-label', textContent: 'Actividad' }));
       nodes.push(el('div', { className: 'mode-launcher-grid' }, LAUNCH_MODES.map((m) => {
         const meta = EJE_1_META[m];
@@ -69,7 +72,11 @@ export function renderLiveConsole(container, opts = {}) {
           type: 'button',
           className: 'mode-btn',
           style: `--mode-color: var(${meta.tokenVar});`,
-          onClick: () => { saveSession(createActiveSession({ eje_1_intencion: m, start_m: nowLogicalMins() })); render(); }
+          onClick: () => {
+            saveSession(createActiveSession({ eje_1_intencion: m, start_m: nowLogicalMins() }));
+            render();
+            opts.onSessionChange?.();
+          }
         }, [
           el('span', { className: 'mode-btn-title', textContent: meta.label }),
           el('span', { className: 'mode-btn-sub', textContent: '▶ Iniciar' })
@@ -113,7 +120,10 @@ export function renderLiveConsole(container, opts = {}) {
       });
 
       const allTasks = getTasksCache();
-      const tasks = allTasks.filter((t) => ['hoy', 'semana', 'inbox'].includes(t.estado)).slice(0, 6);
+      const tasks = filterTasksForBlockMode(allTasks, active.eje_1_intencion, {
+        includeAll: showAllTasks,
+        hechasPorPadre: getHechasPorPadre()
+      }).slice(0, 8);
       const tagSuggestions = getSuggestedObjectTags(active.eje_1_intencion, active.eje_2_compania).slice(0, 8);
       const activeRefLbl = active.objeto_ref_tipo === 'tarea' && active.objeto_ref_id
         ? ` · ${resolveTaskShortLabel(active.objeto_ref_id, allTasks)}`
@@ -122,7 +132,7 @@ export function renderLiveConsole(container, opts = {}) {
       nodes.push(el('div', { className: 'active-session-box', style: `--mode-color: var(${meta1.tokenVar});` }, [
         el('div', { className: 'card-header' }, [
           el('div', {}, [el('div', { className: 'field-label', textContent: `${meta1.label}${activeRefLbl}` }), elapsedEl]),
-          el('button', { type: 'button', className: 'btn-xs btn-danger', textContent: '🗑️ Cancelar', onClick: () => { saveSession(null); render(); } })
+          el('button', { type: 'button', className: 'btn-xs btn-danger', textContent: '🗑️ Cancelar', onClick: () => { saveSession(null); render(); opts.onSessionChange?.(); } })
         ]),
         topeHost,
         el('div', { className: 'layer-section' }, [
@@ -132,7 +142,16 @@ export function renderLiveConsole(container, opts = {}) {
           ))
         ]),
         el('div', { className: 'layer-section' }, [
-          el('span', { className: 'micro-label', textContent: 'Detalle' }),
+          el('div', { className: 'row-actions', style: 'justify-content:space-between;' }, [
+            el('span', { className: 'micro-label', textContent: 'Detalle' }),
+            el('button', {
+              type: 'button',
+              className: `btn-xs btn-ghost${showAllTasks ? ' is-active' : ''}`,
+              textContent: 'Todas',
+              'aria-pressed': String(showAllTasks),
+              onClick: () => { showAllTasks = !showAllTasks; render(); }
+            })
+          ]),
           el('div', { className: 'chip-row' }, tagSuggestions.map((tag) => {
             const on = (active.objeto_tags || []).includes(tag);
             return el('button', { type: 'button', className: `chip${on ? ' is-selected' : ''}`, textContent: tag, onClick: () => {
@@ -146,7 +165,7 @@ export function renderLiveConsole(container, opts = {}) {
               const nextMc = (active.micro_cierres_ids || []).includes(t.id) ? active.micro_cierres_ids.filter((x) => x !== t.id) : [...(active.micro_cierres_ids || []), t.id];
               saveSession({ ...active, objeto_ref_tipo: active.objeto_ref_tipo || 'tarea', objeto_ref_id: active.objeto_ref_id || t.id, micro_cierres_ids: nextMc }); render();
             } });
-          })) : null
+          })) : el('span', { className: 'subtext', textContent: 'Sin tareas en este modo' })
         ]),
         el('div', { className: 'layer-section' }, [
           el('span', { className: 'micro-label', textContent: 'Paralelo' }),
@@ -168,6 +187,7 @@ export function renderLiveConsole(container, opts = {}) {
           scheduleAutoSync();
           showToast(created.length > 1 ? 'Cerrado · exceso en deriva' : 'Guardado en Timeline');
           render();
+          opts.onSessionChange?.();
           opts.onBlocksCreated?.();
         } })
       ]));

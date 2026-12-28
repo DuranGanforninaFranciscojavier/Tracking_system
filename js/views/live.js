@@ -38,6 +38,7 @@ export function renderView(container) {
   });
 
   const consoleCtrl = renderLiveConsole(consoleHost, {
-    onBlocksCreated: () => thCtrl.refreshTasks()
+    onBlocksCreated: () => thCtrl.refreshTasks(),
+    onSessionChange: () => thCtrl.refreshTasks()
   });
 }
