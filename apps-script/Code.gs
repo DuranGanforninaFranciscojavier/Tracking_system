@@ -115,20 +115,20 @@ function doGet(e) {
   if (!auth.ok) return jsonResponse_(auth);
   const action = p.action || 'ping', fecha = p.fecha_iso || p.dia_logico;
   try {
-    if (action === 'ping') return jsonResponse_({ ok: true, status: 'Tracking System conector v3.1 (3 capas) activo' });
+    if (action === 'ping') return jsonResponse_({ ok: true, status: 'Tracking System conector v3.2 (3 capas) activo' });
     if (action === 'getDay') {
       if (!fecha) return jsonResponse_({ ok: false, error: 'Falta fecha_iso' });
       const r = readDayRaw_(fecha);
       return jsonResponse_({ ok: true, found: r.found, raw_state: r.raw_state });
     }
-    if (action === 'getPendientes') return jsonResponse_({ ok: true, pendientes: readPendientes_() });
+    if (action === 'getPendientes') return jsonResponse_({ ok: true, pendientes: readPendientes_(), hechas_por_padre: readHechasPorPadre_() });
     if (action === 'getAllRawDays') return jsonResponse_(Object.assign({ ok: true }, readAllRawDays_()));
     if (action === 'getBootstrap') {
       const r = fecha ? readDayRaw_(fecha) : { found: false, raw_state: null };
       return jsonResponse_({
         ok: true, found: r.found, raw_state: r.raw_state,
         habits_cfg: readHabitsCfg_(), templates_cfg: readTemplatesCfg_(),
-        pendientes: readPendientes_(), proyectos: readProyectos_()
+        pendientes: readPendientes_(), hechas_por_padre: readHechasPorPadre_()
       });
     }
     return jsonResponse_({ ok: false, error: 'Acción GET no soportada' });

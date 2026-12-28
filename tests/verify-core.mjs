@@ -11,13 +11,19 @@ import {
   getTimelineAxisBounds, hhmmToLogicalMins, inferSmartMilestone, isWeekendIso,
   minsToHHMM, shiftIsoDate
 } from '../js/utils/time.js';
-import { formatShortTaskLabel, resolveTaskShortLabel } from '../js/utils/tasks.js';
+import {
+  buildTaskTree, filterTasksForBlockMode, formatShortTaskLabel,
+  getValidParentOptions, resolveTaskShortLabel
+} from '../js/utils/tasks.js';
+import {
+  applyPresetToTasks, DEFAULT_TASK_PRESETS, groupByPriorityBands
+} from '../js/catalogs/task-presets.js';
 import {
   appendAccumulativeNote, pctToSliderPos, projectCoactivityMinutes,
   roundFloat2, sliderPosToPct
 } from '../js/utils/curves.js';
 import { getSuggestedObjectTags } from '../js/catalogs/axes-tags.js';
-import { DEFAULT_HABITS_CATALOG } from '../js/catalogs/habits.js';
+import { DEFAULT_HABITS_CATALOG, normalizeHabitDefinition } from '../js/catalogs/habits.js';
 import { normalizeTemplateConfig } from '../js/catalogs/templates.js';
 import {
   CHECKIN_IDS, SCHEMA_VERSION, VALID_FONT_SIZES, VIEW_IDS,
@@ -31,8 +37,8 @@ import {
 import { migrateRecordToV3 } from '../js/migrate.js';
 import { buildTelemetryRebuildPayload, rebuildTelemetryFromRaw } from '../js/rebuild.js';
 import {
-  enqueueTaskMutation, exportFullBackup, getDayRecord, getSyncQueue,
-  getTemplatesCfg, importFullBackup, remapTaskIdsAcrossDays, saveDayPatch, saveDayRecord
+  enqueueTaskMutation, exportFullBackup, getDayRecord, getSyncQueue, getTaskPresets,
+  getTemplatesCfg, importFullBackup, remapTaskIdsAcrossDays, saveDayPatch, saveDayRecord, saveTaskPresets
 } from '../js/store.js';
 import { runAppsScriptTests } from './verify-apps-script.mjs';
 
@@ -196,15 +202,56 @@ assert.ok(getSyncQueue().includes('2026-12-24'));
 enqueueTaskMutation({ op: 'create', local_id: 'local_1', payload: { titulo: 'Prueba' } });
 assert.equal(remapTaskIdsAcrossDays({ local_1: 'P-042' }), 1);
 assert.equal(getDayRecord('2026-12-24').bloques_tiempo[0].objeto_ref_id, 'P-042');
+saveTaskPresets([...DEFAULT_TASK_PRESETS, { id: 'custom_1', icono: '🧪', nombre: 'Custom', layout: 'lista', agrupar_por: 'ninguno', filtros: { estados: ['activa'] }, orden: 'prioridad', en_live: true }]);
 assert.equal(importFullBackup(exportFullBackup()).imported_days >= 1, true);
+assert.ok(getTaskPresets().some((p) => p.id === 'custom_1'));
+
+// 8b. TS-13: recoger_habitacion -> gestion, árbol/herencia/ciclos/anti-H6, presets y filtro por modo
+const recHabit = DEFAULT_HABITS_CATALOG.find((h) => h.id === 'recoger_habitacion');
+assert.equal(recHabit?.grupo, 'gestion'); assert.equal(recHabit?.categoria_default, 'gestion');
+const recMigrated = normalizeHabitDefinition({ id: 'recoger_habitacion', nombre: 'Recoger', grupo: 'cuidado', categoria_default: 'cuidado' });
+assert.equal(recMigrated.grupo, 'gestion'); assert.equal(recMigrated.categoria_default, 'gestion');
+
+const sampleTasks = [
+  { id: 'P-001', titulo: 'Vaciado inicial', estado: 'activa', prioridad: 5, padre_id: 'ninguno', modo_vinculado: 'gestion', area: 'Sistemas', icono: '🧭' },
+  { id: 'P-006', titulo: 'Cribado Google Keep', estado: 'activa', prioridad: '', padre_id: 'P-001', entorno: 'movil', peso: 'micro' },
+  { id: 'P-007', titulo: 'Etiquetar notas', estado: 'activa', prioridad: '', padre_id: 'P-006', entorno: 'pc', peso: 'medio' },
+  { id: 'P-004', titulo: 'CutPlanner', estado: 'activa', prioridad: 5, padre_id: 'ninguno', modo_vinculado: 'foco', area: 'Trabajo', icono: '📐' },
+  { id: 'P-003', titulo: 'Correo Rayca', estado: 'activa', prioridad: 4, padre_id: 'ninguno', fecha_limite: '2027-01-04', modo_vinculado: 'gestion', entorno: 'pc', peso: 'medio' },
+  { id: 'P-002', titulo: 'Pedir filtro coche', estado: 'activa', prioridad: 3, padre_id: 'ninguno', modo_vinculado: 'gestion', entorno: 'calle', peso: 'micro' },
+  { id: 'P-011', titulo: 'Idea congelada', estado: 'pausa', prioridad: 1, padre_id: 'ninguno' },
+  { id: 'P-020', titulo: 'Ciclo A', estado: 'activa', prioridad: 2, padre_id: 'P-021' },
+  { id: 'P-021', titulo: 'Ciclo B', estado: 'activa', prioridad: 2, padre_id: 'P-020' }
+];
+const tree = buildTaskTree(sampleTasks, { 'P-001': 2 });
+assert.equal(tree.byId.get('P-006').prioridad_efectiva, 5); assert.equal(tree.byId.get('P-006').prioridad_heredada, true);
+assert.equal(tree.byId.get('P-006').area_efectiva, 'Sistemas'); assert.equal(tree.byId.get('P-006').modo_efectivo, 'gestion');
+assert.equal(tree.byId.get('P-007').profundidad_real, 3); assert.equal(tree.byId.get('P-007').puede_tener_hijos, false);
+assert.equal(tree.byId.get('P-001').es_contenedor, true); assert.equal(tree.byId.get('P-001').progreso_pct, 67);
+assert.equal(tree.byId.get('P-004').sin_despiece, true); assert.equal(tree.byId.get('P-011').es_archivo, true);
+assert.ok(tree.byId.get('P-020') && tree.byId.get('P-021'));
+assert.ok(!getValidParentOptions(tree.nodes, 'P-001').some((n) => ['P-001', 'P-006', 'P-007', 'P-011'].includes(n.id)));
+
+const presetById = (id) => DEFAULT_TASK_PRESETS.find((p) => p.id === id);
+const ahoraFoco = applyPresetToTasks(tree, presetById('ahora'), { liveMode: 'foco' });
+assert.deepEqual(ahoraFoco.map((n) => n.id), ['P-004']);
+assert.deepEqual(applyPresetToTasks(tree, presetById('vencimientos')).map((n) => n.id), ['P-003']);
+assert.ok(applyPresetToTasks(tree, presetById('remate')).some((n) => n.id === 'P-001'));
+assert.ok(applyPresetToTasks(tree, presetById('salidas')).some((n) => n.id === 'P-002'));
+assert.equal(applyPresetToTasks(tree, presetById('rafagas')).length, 0); // P-006 es contenedor en sampleTasks
+assert.ok(!applyPresetToTasks(tree, presetById('mapa')).some((n) => n.id === 'P-011'));
+const bands = groupByPriorityBands(applyPresetToTasks(tree, presetById('ahora'), { liveMode: null }));
+assert.equal(bands[0].fixed, true); assert.equal(bands[1].defaultOpen, true); assert.equal(bands[2].defaultOpen, false);
+assert.deepEqual(filterTasksForBlockMode(sampleTasks, 'foco').map((n) => n.id), ['P-004']);
+assert.ok(filterTasksForBlockMode(sampleTasks, 'foco', { includeAll: true }).length >= 6);
 
 // 9. Pruebas Apps Script 3 capas (Code.gs + BackupRaw.gs + Planificacion.gs)
 runAppsScriptTests(FICHAS_DIARIAS_HEADERS, EVENT_HEADERS);
 
-// 10. Fronteras arquitectónicas: 0 DOM en núcleo y <= 300 L en todo .js/.css/.gs
+// 10. Fronteras arquitectónicas: 0 DOM en núcleo y <= 300 L en todo .js/.css/.gs/.mjs
 const nonDomFiles = [
   'js/utils/time.js', 'js/utils/curves.js', 'js/utils/tasks.js', 'js/catalogs/axes-tags.js',
-  'js/catalogs/habits.js', 'js/catalogs/templates.js', 'js/schema.js',
+  'js/catalogs/habits.js', 'js/catalogs/templates.js', 'js/catalogs/task-presets.js', 'js/schema.js',
   'js/projections.js', 'js/migrate.js', 'js/store-io.js', 'js/store.js', 'js/sync.js', 'js/rebuild.js'
 ];
 for (const f of nonDomFiles) {
@@ -241,4 +288,4 @@ assert.equal((await pullDayRecord('2026-12-26')).fecha_iso, '2026-12-26');
 const rbRes = await rebuildTelemetryFromRaw();
 assert.equal(rbRes.ok, true); assert.equal(rbRes.days, 1); assert.equal(lastPostBody.action, 'rebuildTelemetry');
 
-console.log('OK — Tests v3.1 (TS-12), micro_victorias_n blindado, 3 capas Apps Script, rebuild desde Raw y límites <= 300 L superados.');
+console.log('OK — Tests v3.2 (TS-13), árbol/herencia 20 cols, presets, 3 capas Apps Script y límites <= 300 L superados.');

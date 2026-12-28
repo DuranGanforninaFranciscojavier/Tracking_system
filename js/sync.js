@@ -16,7 +16,7 @@ import {
   saveDayRecord,
   saveHabitsCfg,
   saveTemplatesCfg,
-  setProjectsCache,
+  setHechasPorPadre,
   setTasksCache
 } from './store.js';
 import { migrateRecordToV3 } from './migrate.js';
@@ -157,6 +157,7 @@ export async function pullPendientes() {
   const data = await getJson('getPendientes');
   const list = Array.isArray(data.pendientes) ? data.pendientes : [];
   setTasksCache(list);
+  if (data.hechas_por_padre && typeof data.hechas_por_padre === 'object') setHechasPorPadre(data.hechas_por_padre);
   return list;
 }
 
@@ -173,11 +174,11 @@ export async function pullBootstrap(fechaIso) {
   if (Array.isArray(data.habits_cfg) && data.habits_cfg.length) saveHabitsCfg(data.habits_cfg);
   if (Array.isArray(data.templates_cfg) && data.templates_cfg.length) saveTemplatesCfg(data.templates_cfg);
   if (Array.isArray(data.pendientes)) setTasksCache(data.pendientes);
-  if (Array.isArray(data.proyectos)) setProjectsCache(data.proyectos);
+  if (data.hechas_por_padre && typeof data.hechas_por_padre === 'object') setHechasPorPadre(data.hechas_por_padre);
   return {
     dayRecord,
     pendientes: Array.isArray(data.pendientes) ? data.pendientes : [],
-    proyectos: Array.isArray(data.proyectos) ? data.proyectos : []
+    hechas_por_padre: data.hechas_por_padre || {}
   };
 }
 
@@ -224,6 +225,7 @@ export async function flushTasksMutations() {
     clearTasksQueue();
     if (data.id_map) remapTaskIdsAcrossDays(data.id_map);
     if (Array.isArray(data.pendientes)) setTasksCache(data.pendientes);
+    if (data.hechas_por_padre && typeof data.hechas_por_padre === 'object') setHechasPorPadre(data.hechas_por_padre);
     return { ok: true, applied: Number(data.applied || 0), id_map: data.id_map || {} };
   } catch (err) {
     return { ok: false, applied: 0, error: err.message };

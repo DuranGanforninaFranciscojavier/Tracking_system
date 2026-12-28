@@ -10,6 +10,7 @@ import {
 } from './schema.js';
 import { DEFAULT_HABITS_CATALOG, normalizeHabitDefinition } from './catalogs/habits.js';
 import { DEFAULT_TEMPLATES_CATALOG, normalizeTemplateConfig } from './catalogs/templates.js';
+import { DEFAULT_TASK_PRESETS, normalizeTaskPreset } from './catalogs/task-presets.js';
 import { migrateRecordToV3 } from './migrate.js';
 import { computeLogicalDayIso } from './utils/time.js';
 import {
@@ -153,13 +154,38 @@ export function saveTemplatesCfg(templatesArr) {
   return clean;
 }
 
-export function getProjectsCache() {
-  const list = readJson(STORE_KEYS.PROJECTS_CACHE, []);
-  return Array.isArray(list) ? list : [];
+export function getHechasPorPadre() {
+  const obj = readJson(STORE_KEYS.HECHAS_POR_PADRE, {});
+  return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
 }
 
-export function setProjectsCache(projectsArr) {
-  writeJson(STORE_KEYS.PROJECTS_CACHE, Array.isArray(projectsArr) ? projectsArr : []);
+export function setHechasPorPadre(map) {
+  const clean = map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+  writeJson(STORE_KEYS.HECHAS_POR_PADRE, clean);
+  notify();
+}
+
+export function getTaskPresets() {
+  const saved = readJson(STORE_KEYS.TASK_PRESETS, null);
+  const src = Array.isArray(saved) && saved.length > 0 ? saved : DEFAULT_TASK_PRESETS;
+  const clean = src.map(normalizeTaskPreset).filter(Boolean);
+  return clean.length > 0 ? clean : DEFAULT_TASK_PRESETS.map(normalizeTaskPreset);
+}
+
+export function saveTaskPresets(presetsArr) {
+  const clean = (Array.isArray(presetsArr) ? presetsArr : []).map(normalizeTaskPreset).filter(Boolean);
+  const finalArr = clean.length > 0 ? clean : DEFAULT_TASK_PRESETS.map(normalizeTaskPreset);
+  writeJson(STORE_KEYS.TASK_PRESETS, finalArr);
+  notify();
+  return finalArr;
+}
+
+export function getActiveLivePresetId() {
+  return readJson(STORE_KEYS.ACTIVE_LIVE_PRESET, null);
+}
+
+export function setActiveLivePresetId(presetId) {
+  writeJson(STORE_KEYS.ACTIVE_LIVE_PRESET, presetId ? String(presetId) : null);
   notify();
 }
 
@@ -231,6 +257,7 @@ export function exportFullBackup() {
   return buildFullBackup({
     habits_cfg: getHabitsCfg(),
     templates_cfg: getTemplatesCfg(),
+    task_presets: getTaskPresets(),
     custom_catalog: getCustomCatalog(),
     appearance: getAppearance()
   });

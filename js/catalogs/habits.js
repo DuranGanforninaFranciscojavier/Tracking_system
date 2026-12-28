@@ -118,6 +118,11 @@ export const DEFAULT_HABITS_CATALOG = Object.freeze([
     id: 'hora_objetivo_sueno', icono: '🛏️', nombre: 'Acostarse antes de 00:00', tipo: 'restriccion', grupo: 'cuidado',
     vinculable: false, estado_vida: 'sugerencia', cadencia: 'laborables', semanal_n: 0,
     franja: 'noche', categoria_default: '', micro_victoria: true, meta_schema: {}
+  }),
+  rawHabit({
+    id: 'recoger_habitacion', icono: '🛋️', nombre: 'Recoger habitación', tipo: 'accion', grupo: 'gestion',
+    vinculable: true, estado_vida: 'sugerencia', cadencia: 'semanal_n', semanal_n: 3,
+    franja: 'tarde', categoria_default: 'gestion', micro_victoria: true, meta_schema: {}
   })
 ]);
 
@@ -128,7 +133,7 @@ const DEFAULT_HABIT_MAP = Object.freeze(
 const NON_LINKABLE_IDS = new Set(['ducha', 'comer_sin_movil', 'cenar_sin_movil', 'alimentacion_kefir']);
 
 /**
- * Normaliza una definición de hábito v2.x/v3.0 garantizando sufijos _m/_pct/_0_10 en meta_schema.
+ * Normaliza una definición de hábito v2.x/v3.x garantizando sufijos _m/_pct/_0_10 en meta_schema.
  * @param {object} raw
  * @returns {object|null}
  */
@@ -154,8 +159,12 @@ export function normalizeHabitDefinition(raw) {
   const estadoVida = HABIT_ESTADOS_VIDA.includes(raw.estado_vida) ? raw.estado_vida : (def?.estado_vida || 'sugerencia');
   const cadencia = HABIT_CADENCIAS.includes(raw.cadencia) ? raw.cadencia : (def?.cadencia || 'diario');
   const franja = HABIT_FRANJAS.includes(raw.franja) ? raw.franja : (def?.franja || 'todo_el_dia');
-  const catDef = String(raw.categoria_default ?? def?.categoria_default ?? '');
-  const grupoRaw = raw.grupo || ms.grupo || def?.grupo || catDef;
+  let catDef = String(raw.categoria_default ?? def?.categoria_default ?? '');
+  let grupoRaw = raw.grupo || ms.grupo || def?.grupo || catDef;
+  if (id === 'recoger_habitacion') {
+    if (!grupoRaw || grupoRaw === 'cuidado') grupoRaw = 'gestion';
+    if (!catDef || catDef === 'cuidado') catDef = 'gestion';
+  }
   const grupo = HABIT_GRUPOS.includes(grupoRaw) ? grupoRaw : 'cuidado';
 
   return {

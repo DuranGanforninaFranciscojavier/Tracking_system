@@ -115,32 +115,31 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
     new vm.Script(src, { filename: file }).runInContext(ctx);
   }
 
-  // Paridad exacta de cabeceras
+  // Paridad exacta de cabeceras (v3.2 — 20 cols en Pendientes/Hechas, sin Proyectos)
   const gsFichas = Array.from(vm.runInContext('FICHAS_DIARIAS_HEADERS', ctx));
   const gsEvents = Array.from(vm.runInContext('EVENT_HEADERS', ctx));
   const gsTplHdr = Array.from(vm.runInContext('TEMPLATES_CFG_HEADERS', ctx));
   const gsHabHdr = Array.from(vm.runInContext('HABITS_CFG_HEADERS', ctx));
   const gsPendHdr = Array.from(vm.runInContext('PENDIENTES_HEADERS', ctx));
-  const gsProyHdr = Array.from(vm.runInContext('PROYECTOS_HEADERS', ctx));
 
   assert.equal(gsFichas.length, 42);
   assert.deepEqual(gsFichas, [...expectedFichasHeaders]);
   assert.deepEqual(gsEvents, [...expectedEventHeaders]);
   assert.deepEqual(gsTplHdr, ['id', 'icono', 'nombre', 'rol', 'estado_vida', 'updated_at_iso']);
   assert.equal(gsHabHdr.length, 14);
-  assert.equal(gsPendHdr.length, 16);
-  assert.deepEqual(gsProyHdr, ['id', 'emoji', 'nombre', 'estado', 'nota']);
+  assert.equal(gsPendHdr.length, 20);
+  assert.equal(gsPendHdr[0], 'id');
+  assert.equal(gsPendHdr[4], 'padre_id');
+  assert.equal(gsPendHdr[8], 'modo_vinculado');
+  assert.equal(gsPendHdr[19], 'cerrado_en');
+  assert.equal(vm.runInContext('typeof PROYECTOS_HEADERS', ctx), 'undefined');
+  assert.equal(vm.runInContext('typeof SHEET_PROYECTOS', ctx), 'undefined');
   for (const forbidden of ['valencia_m10_10', 'energia_m10_10', 'energia_0_10', 'cansancio_0_10', 'lab_desgaste_0_10', 'descanso_0_10']) {
     assert.ok(!gsFichas.includes(forbidden), `Cabecera obsoleta presente: ${forbidden}`);
   }
 
   const callGet = (params) => JSON.parse(ctx.doGet({ parameter: { token: 'secret-123', ...params } }).getContent());
   const callPost = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify({ token: 'secret-123', ...body }) } }).getContent());
-
-  // Precargar Proyectos en Planificación Personal
-  const proySheet = planSs.insertSheet('Proyectos');
-  proySheet.appendRow(gsProyHdr);
-  proySheet.appendRow(['PR-1', '🛠️', 'CutPlanner', 'activo', 'Prioridad']);
 
   // 1. upsertDay -> escribe Capa 1 (Backup_Raw) y Capa 3 (Telemetría), SIN sobrescribir Config de Capa 2
   const sampleRaw = { schema_version: '3.1', fecha_iso: '2026-12-27', bloques_tiempo: [], registros_habito: {}, registros_emocionales: [] };
@@ -159,7 +158,7 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
   assert.equal(planSs.getSheetByName('Config_Habitos'), null);
   assert.equal(planSs.getSheetByName('Config_Plantillas'), null);
 
-  // 1b. saveHabitsCfg y saveTemplatesCfg (solo desde Ajustes) -> escriben Capa 2 + Backup_Raw/config/
+  // 1b. saveHabitsCfg y saveTemplatesCfg -> escriben Capa 2 + Backup_Raw/config/
   const habRes = callPost({ action: 'saveHabitsCfg', habits_cfg: [{ id: 'ducha', icono: '🚿', nombre: 'Ducha', micro_victoria: true }] });
   const tplRes = callPost({ action: 'saveTemplatesCfg', templates_cfg: [{ id: 'nota_libre', icono: '📝', nombre: 'Nota libre', rol: 'libre', estado_vida: 'activo' }] });
   assert.equal(habRes.ok, true);
@@ -171,13 +170,52 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
   assert.equal(telemetrySs.getSheetByName('Config_Plantillas'), null);
   assert.equal(planSs.getSheetByName('Config_Plantillas')._data()[1][1], '📝');
 
+  // 1c. mutatePendientes 20 cols (create raíz prio 3, create hijo con herencia prio vacía + fallbacks, update, complete 1:1)
+  const mutRes = callPost({
+    action: 'mutatePendientes',
+    mutations: [
+      { op: 'create', local_id: 'loc_root', payload: { titulo: 'Vaciado inicial', estado: 'hoy', icono: '🧭', area: 'Sistemas' } },
+      { op: 'create', local_id: 'loc_child1', payload: { titulo: 'Cribado Keep', estado: 'semana', proyecto: 'loc_root', modo_sugerido: 'foco', entorno: 'movil', peso: 'medio' } },
+      { op: 'create', local_id: 'loc_child2', payload: { titulo: 'Limpiar notas', estado: 'activa', padre_id: 'loc_root', prioridad: '' } },
+      { op: 'update', id: 'loc_child2', payload: { entorno: 'pc', modo_sugerido: 'gestion' } },
+      { op: 'complete', id: 'loc_child1' }
+    ]
+  });
+  assert.equal(mutRes.ok, true);
+  assert.equal(mutRes.applied, 5);
+  assert.equal(mutRes.id_map.loc_root, 'P-001');
+  const rootTask = mutRes.pendientes.find((t) => t.id === 'P-001');
+  const child2 = mutRes.pendientes.find((t) => t.id === 'P-003');
+  assert.equal(rootTask.estado, 'activa');
+  assert.equal(rootTask.prioridad, 3);
+  assert.equal(child2.padre_id, 'P-001');
+  assert.equal(child2.prioridad, ''); // Preserva vacío para herencia
+  assert.equal(child2.modo_vinculado, 'gestion');
+  assert.equal(child2.entorno, 'pc');
+  const hechasData = planSs.getSheetByName('Hechas')._data();
+  assert.equal(hechasData[0].length, 20);
+  assert.equal(hechasData[1].length, 20);
+  assert.equal(hechasData[1][0], 'P-002');
+  assert.equal(hechasData[1][2], 'hecha');
+  assert.equal(hechasData[1][4], 'P-001');
+  assert.equal(hechasData[1][8], 'foco');
+  // Fila no-'hecha' en Hechas no debe contar en hechas_por_padre
+  planSs.getSheetByName('Hechas').appendRow(['P-099', 'Descartada', 'descartada', 2, 'P-001', '', '', '', '', '', '', '', '', '', 0, 0, '', '', '', '']);
+  assert.deepEqual(mutRes.hechas_por_padre, { 'P-001': 1 });
+  assert.ok(planSs.getSheetByName('Log_Pendientes')._data().length >= 5);
+
+  const pendGet = callGet({ action: 'getPendientes' });
+  assert.equal(pendGet.ok, true);
+  assert.deepEqual(pendGet.hechas_por_padre, { 'P-001': 1 });
+  assert.equal(pendGet.hechas, undefined);
+
   // 2. Fallback PENDIENTES_SHEET_ID cuando falta PLANIFICACION_SHEET_ID
   props.delete('PLANIFICACION_SHEET_ID');
   props.set('PENDIENTES_SHEET_ID', 'sheet-legacy');
   const boot = callGet({ action: 'getBootstrap', fecha_iso: '2026-12-27' });
   assert.equal(boot.ok, true);
-  assert.equal(boot.proyectos.length, 1);
-  assert.equal(boot.proyectos[0].nombre, 'CutPlanner');
+  assert.equal(boot.proyectos, undefined);
+  assert.deepEqual(boot.hechas_por_padre, { 'P-001': 1 });
   assert.equal(boot.templates_cfg[0].icono, '📝');
   props.set('PLANIFICACION_SHEET_ID', 'sheet-plan');
 
@@ -196,7 +234,7 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
     fichas_rows: [gsFichas.map((h) => (h === 'fecha_iso' ? '2026-12-27' : null))],
     eventos_headers: gsEvents,
     eventos_rows: [gsEvents.map((h) => (h === 'id_evento' ? 'ev_new' : null))],
-    schema_snapshot: { schema_version: '3.1', days_count: 1 }
+    schema_snapshot: { schema_version: '3.2', days_count: 1 }
   });
   assert.equal(reb.ok, true);
   assert.equal(reb.fichas_rebuilt, 1);

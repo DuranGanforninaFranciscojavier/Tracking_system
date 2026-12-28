@@ -289,6 +289,7 @@ export function migrateFullBackupToV3(rawBackup) {
     days,
     habits_cfg: habitsCfg,
     templates_cfg: templatesCfg,
+    task_presets: Array.isArray(rawBackup.task_presets) ? rawBackup.task_presets : [],
     custom_catalog: rawBackup.custom_catalog || null,
     appearance: rawBackup.appearance || null
   };

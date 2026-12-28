@@ -12,7 +12,9 @@ export const STORE_KEYS = Object.freeze({
   SYNC_QUEUE: 'ts_v3_sync_queue',
   TASKS_CACHE: 'ts_v3_tasks_cache',
   TASKS_QUEUE: 'ts_v3_tasks_queue',
-  PROJECTS_CACHE: 'ts_v3_projects_cache',
+  HECHAS_POR_PADRE: 'ts_v3_hechas_por_padre',
+  TASK_PRESETS: 'ts_v3_task_presets',
+  ACTIVE_LIVE_PRESET: 'ts_v3_active_live_preset',
   HABITS_CFG: 'ts_v3_habits_cfg',
   LEGACY_HABITS_CFG: 'p016_habits_cfg_v2',
   TEMPLATES_CFG: 'ts_v3_templates_cfg',
@@ -112,6 +114,7 @@ export function applyFullBackup(backupData, enqueueFn, saveAppearanceFn) {
   });
   if (migrated.habits_cfg.length) writeJson(STORE_KEYS.HABITS_CFG, migrated.habits_cfg);
   if (migrated.templates_cfg.length) writeJson(STORE_KEYS.TEMPLATES_CFG, migrated.templates_cfg);
+  if (Array.isArray(migrated.task_presets) && migrated.task_presets.length) writeJson(STORE_KEYS.TASK_PRESETS, migrated.task_presets);
   if (migrated.custom_catalog) writeJson(STORE_KEYS.CUSTOM_CATALOG, migrated.custom_catalog);
   if (migrated.appearance) saveAppearanceFn(migrated.appearance);
   return { imported_days: dates.length };
