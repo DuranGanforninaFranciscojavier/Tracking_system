@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laboratorio Oráculo R2 — Simulador y Gráficas de Calibración</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --card: #1b1b1f;
+      --card-2: #222228;
+      --border: #2a2a30;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --violet: #a855f7;
+      --radius: 10px;
+      --font: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #33333b; border-radius: 3px; }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(18, 18, 18, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .topbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 10px var(--amber);
+    }
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand span {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 99px;
+    }
+
+    .scenarios {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover { border-color: #4b5563; background: var(--card-2); }
+    .btn.active {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+    .btn-primary {
+      background: var(--amber);
+      color: #121212;
+      border-color: var(--amber);
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: #fbbf24; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+
+    /* KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); }
+    .kpi-val { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .kpi-val.amber { color: var(--amber); }
+    .kpi-val.red { color: var(--red); }
+    .kpi-val.cyan { color: var(--cyan); }
+    .kpi-val.emerald { color: var(--emerald); }
+
+    /* Main Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+      min-height: calc(100vh - 110px);
+    }
+    .layout.sidebar-collapsed {
+      grid-template-columns: 0px minmax(0, 1fr);
+    }
+
+    /* Sidebar Parameters */
+    .sidebar {
+      background: #16161a;
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      max-height: calc(100vh - 110px);
+      position: sticky;
+      top: 110px;
+      transition: all 0.2s ease;
+    }
+    .layout.sidebar-collapsed .sidebar {
+      padding: 0;
+      overflow: hidden;
+      border-right: none;
+    }
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-header h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+    .param-group {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .param-group summary {
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255,255,255,0.02);
+    }
+    .param-group summary:hover { background: rgba(255,255,255,0.04); }
+    .param-body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); }
+
+    .slider-row { display: flex; flex-direction: column; gap: 3px; }
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+    .slider-top label { color: #d1d5db; }
+    .slider-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--amber);
+      font-weight: 600;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 5px;
+      background: #2e2e36;
+      border-radius: 3px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--amber);
+      cursor: pointer;
+      border: 2px solid #121212;
+    }
+
+    /* Main Content */
+    .main {
+      padding: 16px;
+      min-width: 0;
+    }
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--card); }
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--text);
+      border-color: var(--border);
+      box-shadow: inset 0 -2px 0 var(--amber);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Cards & Controls */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .card-title { font-size: 14px; font-weight: 700; }
+    .card-sub { font-size: 12px; color: var(--muted); }
+
+    /* Toggle Switch */
+    .mode-switch {
+      display: inline-flex;
+      background: #121215;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .mode-switch button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-switch button.active {
+      background: var(--card-2);
+      color: var(--amber);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+
+    /* Day Cards */
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 12px;
+    }
+    .day-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .day-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .day-title { font-weight: 700; font-size: 13px; }
+    .day-meta { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .progress-track {
+      height: 6px;
+      background: #27272f;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--cyan);
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+    .progress-fill.emerg { background: var(--red); }
+
+    /* Action Blocks & Task Rows */
+    .action-block {
+      background: #151519;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--amber);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .action-block.capa1-only { border-left-color: var(--cyan); }
+    .block-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .task-item {
+      background: var(--card);
+      border: 1px solid #26262c;
+      border-radius: 6px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .task-item.dragged {
+      border-style: dashed;
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.04);
+      margin-left: 10px;
+    }
+    .task-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .task-name {
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    .task-name span.title-txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .imp-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .imp-5 { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .imp-4 { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); }
+    .imp-3 { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .imp-2 { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+    .imp-1 { background: rgba(156, 163, 175, 0.15); color: #d1d5db; border: 1px solid rgba(156, 163, 175, 0.3); }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+      background: #26262e;
+      color: #d1d5db;
+      font-variant-numeric: tabular-nums;
+    }
+    .badge.real { background: rgba(56, 189, 248, 0.14); color: var(--cyan); }
+    .badge.ej { background: rgba(168, 85, 247, 0.16); color: #c084fc; }
+    .badge.emerg { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge.warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge.ok { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .badge.inherit { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
+
+    /* Charts */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+    }
+    svg.chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+    .chart-tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 100;
+      background: rgba(18, 18, 22, 0.96);
+      border: 1px solid #3f3f48;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: var(--text);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      display: none;
+      max-width: 260px;
+    }
+    .task-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .task-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      background: #151519;
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .task-chip input { accent-color: var(--amber); }
+    .crossings-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    /* Radar Bars */
+    .radar-row {
+      display: grid;
+      grid-template-columns: 220px 1fr 140px;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 0;
+      border-bottom: 1px solid #24242b;
+      font-size: 12px;
+    }
+    .stacked-bar {
+      height: 16px;
+      background: #141418;
+      border-radius: 4px;
+      display: flex;
+      overflow: hidden;
+      border: 1px solid #282830;
+    }
+    .seg-env { background: var(--cyan); }
+    .seg-mode { background: var(--violet); }
+    .seg-imp { background: var(--amber); }
+
+    /* Editor Table */
+    .table-wrap { overflow-x: auto; }
+    table.editor-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.editor-table th, table.editor-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    table.editor-table th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+    table.editor-table input[type="text"],
+    table.editor-table input[type="number"],
+    table.editor-table input[type="date"],
+    table.editor-table select {
+      background: #121215;
+      color: var(--text);
+      border: 1px solid #32323a;
+      border-radius: 5px;
+      padding: 3px 6px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+    .select-dark {
+      background: #121215;
+      color: var(--text);
+      border: 1px solid #32323a;
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static;
+        max-height: none;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .layout.sidebar-collapsed .sidebar { display: none; }
+      .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+      .radar-row { grid-template-columns: 1fr; gap: 4px; }
+    }
+    @media (max-width: 520px) {
+      .days-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header & Scenarios -->
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <h1>Laboratorio Oráculo R2</h1>
+        <span>Base: Mar 29 Dic 2026</span>
+      </div>
+      <div class="scenarios" id="scenarioBtns">
+        <button class="btn active" data-scenario="default">1. Real + Huecos (R2)</button>
+        <button class="btn" data-scenario="crisis">2. Crisis R&lt;1 + Dependencia</button>
+        <button class="btn" data-scenario="sequia">3. Sequía prolongada</button>
+        <button class="btn" data-scenario="arrastre">4. Test Arrastre (Coche/Hablar/PC)</button>
+      </div>
+    </div>
+    <div class="kpi-strip">
+      <div class="kpi-card">
+        <span class="kpi-label">Corte Imp 5 vs Imp 2 (15m)</span>
+        <span class="kpi-val amber" id="kpiCorte">—</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Tareas en Compresión (R &lt; 1)</span>
+        <span class="kpi-val red" id="kpiEmerg">—</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Arrastradas en Capa 2</span>
+        <span class="kpi-val emerald" id="kpiDrag">—</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Días para vaciar cola</span>
+        <span class="kpi-val cyan" id="kpiDays">—</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout" id="appLayout">
+    <!-- Collapsible Parameters Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <h2>Parámetros R2</h2>
+        <button class="btn btn-sm" id="btnResetR2">↺ Restaurar R2</button>
+      </div>
+
+      <details class="param-group" open>
+        <summary>Capa 1 · Valor Base y Hofstadter</summary>
+        <div class="param-body">
+          <div class="slider-row">
+            <div class="slider-top"><label>Hofstadter (×)</label><span class="slider-val" id="val-hofstadter">1.23</span></div>
+            <input type="range" id="p-hofstadter" min="1.00" max="1.60" step="0.01" value="1.23">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label>Base importancia (b)</label><span class="slider-val" id="val-b">2.60</span></div>
+            <input type="range" id="p-b" min="1.50" max="4.00" step="0.05" value="2.60">
+          </div>
+        </div>
+      </details>
+
+      <details class="param-group" open>
+        <summary>Urgencia · Ratio de Capacidad R</summary>
+        <div class="param-body">
+          <div class="slider-row">
+            <div class="slider-top"><label>Amplitud límite (A)</label><span class="slider-val" id="val-A">105.00</span></div>
+            <input type="range" id="p-A" min="10" max="250" step="5" value="105">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label>Pendiente (β)</label><span class="slider-val" id="val-beta">0.85</span></div>
+            <input type="range" id="p-beta" min="0.30" max="1.50" step="0.05" value="0.85">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label>Amplitud preferible (A_pref)</label><span class="slider-val" id="val-A_pref">8.00</span></div>
+            <input type="range" id="p-A_pref" min="1" max="30" step="1" value="8">
+          </div>
+        </div>
+      </details>
+
+      <details class="param-group">
+        <summary>Horarios y Capacidad Útil</summary>
+        <div class="param-body">
+          <div class="slider-row">
+            <div class="slider-top"><label>Útil hoy restante (m)</label><span class="slider-val" id="val-util_hoy">150</span></div>
+            <input type="range" id="p-util_hoy" min="30" max="360" step="15" value="150">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label>Útil laborable (m/d)</label><span class="slider-val" id="val-util_lab">180</span></div>
+            <input type="range" id="p-util_lab" min="60" max="360" step="15" value="180">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label>Útil finde (m/d)</label><span class="slider-val" id="val-util_finde">360</span></div>
+            <input type="range" id="p-util_finde" min="120" max="600" step="15" value="360">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label>Ocio elástico comprimible (m/d)</label><span class="slider-val" id="val-ocio_elastico">120</span></div>
+            <input type="range" id="p-ocio_elastico" min="0" max="240" step="15" value="120">
+          </div>
+        </div>
+      </details>
+
+      <details class="param-group">
+        <summary>Anti-abandono · Días de Sequía</summary>
+        <div class="param-body">
+          <div class="slider-row">
+            <div class="slider-top"><label>Sequía Foco (días)</label><span class="slider-val" id="val-seq_foco">0</span></div>
+            <input type="range" id="p-seq_foco" min="0" max="8" step="1" value="0">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label>Sequía Gestión (días)</label><span class="slider-val" id="val-seq_gestion">0</span></div>
+            <input type="range" id="p-seq_gestion" min="0" max="8" step="1" value="0">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label>Sequía Cuidado (días)</label><span class="slider-val" id="val-seq_cuidado">0</span></div>
+            <input type="range" id="p-seq_cuidado" min="0" max="8" step="1" value="0">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label>Umbral sequía (días)</label><span class="slider-val" id="val-umbral_seq">2</span></div>
+            <input type="range" id="p-umbral_seq" min="1" max="5" step="1" value="2">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label>Empuje sequía (+niv/d)</label><span class="slider-val" id="val-empuje_sequia">0.50</span></div>
+            <input type="range" id="p-empuje_sequia" min="0.00" max="1.50" step="0.10" value="0.50">
+          </div>
+        </div>
+      </details>
+
+      <details class="param-group">
+        <summary>Capa 2 · Pesos de Arrastre</summary>
+        <div class="param-body">
+          <div class="slider-row"><div class="slider-top"><label>Entorno: Coche</label><span class="slider-val" id="val-w_coche">10</span></div><input type="range" id="p-w_coche" min="0" max="15" step="1" value="10"></div>
+          <div class="slider-row"><div class="slider-top"><label>Entorno: Calle</label><span class="slider-val" id="val-w_calle">8</span></div><input type="range" id="p-w_calle" min="0" max="15" step="1" value="8"></div>
+          <div class="slider-row"><div class="slider-top"><label>Entorno: Hablar</label><span class="slider-val" id="val-w_hablar">7</span></div><input type="range" id="p-w_hablar" min="0" max="15" step="1" value="7"></div>
+          <div class="slider-row"><div class="slider-top"><label>Entorno: PC</label><span class="slider-val" id="val-w_pc">7</span></div><input type="range" id="p-w_pc" min="0" max="15" step="1" value="7"></div>
+          <div class="slider-row"><div class="slider-top"><label>Entorno: Casa</label><span class="slider-val" id="val-w_casa">3</span></div><input type="range" id="p-w_casa" min="0" max="15" step="1" value="3"></div>
+          <div class="slider-row"><div class="slider-top"><label>Entorno: Móvil</label><span class="slider-val" id="val-w_movil">1</span></div><input type="range" id="p-w_movil" min="0" max="15" step="1" value="1"></div>
+          <div class="slider-row"><div class="slider-top"><label>Modo: Foco</label><span class="slider-val" id="val-m_foco">6</span></div><input type="range" id="p-m_foco" min="0" max="12" step="1" value="6"></div>
+          <div class="slider-row"><div class="slider-top"><label>Modo: Gestión</label><span class="slider-val" id="val-m_gestion">3</span></div><input type="range" id="p-m_gestion" min="0" max="12" step="1" value="3"></div>
+          <div class="slider-row"><div class="slider-top"><label>Modo: Cuidado</label><span class="slider-val" id="val-m_cuidado">3</span></div><input type="range" id="p-m_cuidado" min="0" max="12" step="1" value="3"></div>
+          <div class="slider-row"><div class="slider-top"><label>Escala Imp Arrastre (0–X)</label><span class="slider-val" id="val-escala_imp">6.00</span></div><input type="range" id="p-escala_imp" min="0" max="12" step="0.5" value="6"></div>
+        </div>
+      </details>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main">
+      <div class="tabs-bar">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button class="btn btn-sm" id="btnToggleSidebar">☰ Parámetros</button>
+          <div class="tabs" id="mainTabs">
+            <button class="tab-btn active" data-tab="plan">1. Plan en Bloques</button>
+            <button class="tab-btn" data-tab="charts">2. Gráficas y Cruces</button>
+            <button class="tab-btn" data-tab="radar">3. Radar de Arrastre</button>
+            <button class="tab-btn" data-tab="editor">4. Editor de Tareas</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 1: PLAN EN BLOQUES -->
+      <section class="tab-panel active" id="tab-plan">
+        <div class="card" style="padding:10px 14px;">
+          <div class="card-header" style="margin-bottom:0;">
+            <div>
+              <div class="card-title">Simulación de Plan Diario</div>
+              <div class="card-sub">Compara el orden puro de Capa 1 frente al empaquetado cohesivo por Anclas + Arrastre de Capa 2.</div>
+            </div>
+            <div class="mode-switch" id="planModeSwitch">
+              <button data-mode="capa1">Capa 1 (Orden Base)</button>
+              <button class="active" data-mode="capa2">Capa 1 + Capa 2 (Bloques)</button>
+            </div>
+          </div>
+        </div>
+        <div class="days-grid" id="daysGrid"></div>
+      </section>
+
+      <!-- TAB 2: GRÁFICAS DE EVOLUCIÓN Y CRUCES -->
+      <section class="tab-panel" id="tab-charts">
+        <!-- Gráfica A -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Gráfica A — Evolución Temporal de Prioridad y Puntos de Cruce (Día 0 a Día 12)</div>
+              <div class="card-sub">Escala logarítmica. Simula el paso de los días (caída de R + aumento de sequía) y marca los adelantos exactos.</div>
+            </div>
+          </div>
+          <div class="task-picker" id="chartATaskPicker"></div>
+          <div class="chart-wrap"><svg class="chart-svg" id="svgChartA" viewBox="0 0 860 320"></svg></div>
+          <div class="crossings-list" id="crossingsList"></div>
+        </div>
+
+        <!-- Gráfica B -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Gráfica B — Curva de Urgencia vs Ratio de Capacidad R</div>
+              <div class="card-sub">Multiplicador U_limite(R) y U_propuesta(R) con zonas de riesgo y posición real de tus tareas con fecha.</div>
+            </div>
+          </div>
+          <div class="chart-wrap"><svg class="chart-svg" id="svgChartB" viewBox="0 0 860 280"></svg></div>
+        </div>
+
+        <!-- Gráfica C -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Gráfica C — Frontera Importancia vs Duración (Dilema A vs B)</div>
+              <div class="card-sub" id="chartCSubtitle">Curvas de Valor Base por minuto (b^(imp-1) / dur_eff) y punto de corte natural.</div>
+            </div>
+          </div>
+          <div class="chart-wrap"><svg class="chart-svg" id="svgChartC" viewBox="0 0 860 280"></svg></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: RADAR DE ARRASTRE -->
+      <section class="tab-panel" id="tab-radar">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Radar de Atracción (Capa 2)</div>
+              <div class="card-sub">Desglose de Atracción = (Entorno + Modo + Importancia) / Duración efectiva y veredicto del Candado de Plazos.</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <label for="radarAnchorSelect" style="font-size:12px; color:var(--muted);">Tarea Ancla:</label>
+              <select id="radarAnchorSelect" class="select-dark"></select>
+            </div>
+          </div>
+          <div style="display:flex; gap:12px; font-size:11px; color:var(--muted); margin-bottom:10px;">
+            <span><span style="display:inline-block;width:10px;height:10px;background:var(--cyan);border-radius:2px;margin-right:4px;"></span>Entorno</span>
+            <span><span style="display:inline-block;width:10px;height:10px;background:var(--violet);border-radius:2px;margin-right:4px;"></span>Modo</span>
+            <span><span style="display:inline-block;width:10px;height:10px;background:var(--amber);border-radius:2px;margin-right:4px;"></span>Importancia</span>
+          </div>
+          <div id="radarContainer"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: EDITOR DE TAREAS -->
+      <section class="tab-panel" id="tab-editor">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Editor de Tareas en Vivo</div>
+              <div class="card-sub">Activa, edita o añade tareas para ver el impacto instantáneo en el Oráculo R2.</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnAddTask">+ Nueva tarea de prueba</button>
+          </div>
+          <div class="table-wrap">
+            <table class="editor-table">
+              <thead>
+                <tr>
+                  <th>On</th>
+                  <th>ID</th>
+                  <th>Título</th>
+                  <th>Imp</th>
+                  <th>Est (m)</th>
+                  <th>Modo</th>
+                  <th>Entorno</th>
+                  <th>Límite</th>
+                  <th>Preferible</th>
+                  <th>Bloqueada por</th>
+                </tr>
+              </thead>
+              <tbody id="editorTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="chart-tooltip" id="tooltip"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTES, DATOS INICIALES Y PARÁMETROS POR DEFECTO (ORÁCULO R2)
+    // =========================================================================
+    const BASE_DATE_STR = '2026-12-29'; // Martes 29 Dic 2026
+
+    const DEFAULT_PARAMS = {
+      hofstadter: 1.23,
+      b: 2.60,
+      A: 105,
+      beta: 0.85,
+      A_pref: 8,
+      util_hoy: 150,
+      util_lab: 180,
+      util_finde: 360,
+      ocio_elastico: 120,
+      seq_foco: 0,
+      seq_gestion: 0,
+      seq_cuidado: 0,
+      umbral_seq: 2,
+      empuje_sequia: 0.50,
+      w_coche: 10,
+      w_calle: 8,
+      w_hablar: 7,
+      w_pc: 7,
+      w_casa: 3,
+      w_movil: 1,
+      m_foco: 6,
+      m_gestion: 3,
+      m_cuidado: 3,
+      escala_imp: 6.0
+    };
+
+    const INITIAL_TASKS = [
+      { id: 'P-006', titulo: 'Cribado y migración de Google Keep', imp: 5, est: 35, modo: 'gestion', entorno: 'movil', area: 'Sistemas', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-002', titulo: 'Coche: pedir filtro a tito', imp: 4, est: 15, modo: 'gestion', entorno: 'calle', area: 'Vehiculo', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-003', titulo: 'Contestar correo de Rayca', imp: 4, est: 35, modo: 'gestion', entorno: 'pc', area: 'Trabajo', limite: '2027-01-04', pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-004', titulo: 'CutPlanner (siguiente bloque)', imp: 5, est: 90, modo: 'foco', entorno: 'pc', area: 'Trabajo', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-007', titulo: 'Volver al diario y aclarar metas', imp: 2, est: 35, modo: 'foco', entorno: 'movil', area: 'Personal_Salud', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-008', titulo: 'Luz fototerapia (decidir)', imp: 2, est: 15, modo: 'gestion', entorno: 'movil', area: 'Personal_Salud', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-010', titulo: 'Subvención y Bizum banco', imp: 2, est: 15, modo: 'gestion', entorno: 'movil', area: 'Finanzas', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-012', titulo: 'Puerta valla: diseñar solución', imp: 2, est: 35, modo: 'foco', entorno: 'movil', area: 'Hogar_Familia', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-014', titulo: 'Cerradura inteligente: elegir', imp: 2, est: 35, modo: 'gestion', entorno: 'movil', area: 'Hogar_Familia', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-015', titulo: 'Dos repetidores academia (tía)', imp: 3, est: 15, modo: 'gestion', entorno: 'movil', area: 'Hogar_Familia', limite: '2027-01-04', pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-016', titulo: 'Tracking System (evolución)', imp: 3, est: 90, modo: 'foco', entorno: 'pc', area: 'Sistemas', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-018', titulo: 'Recoger Celsius y aspiradora (tita)', imp: 4, est: 15, modo: 'gestion', entorno: 'coche', area: 'Hogar_Familia', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      { id: 'P-019', titulo: 'Reparar aspiradora (tita)', imp: 3, est: 35, modo: 'gestion', entorno: 'casa', area: 'Hogar_Familia', limite: null, pref: '2027-01-05', bloqueadaPor: 'P-018', real: true, active: true },
+      { id: 'P-020', titulo: 'Chino: perchas y pila portátil', imp: 2, est: 15, modo: 'gestion', entorno: 'calle', area: 'Sistemas', limite: null, pref: null, bloqueadaPor: null, real: true, active: true },
+      // 5 Tareas de ejemplo [EJ]
+      { id: 'E-01', titulo: '[EJ] Entreno fuerza/acondicionamiento', imp: 3, est: 45, modo: 'cuidado', entorno: 'casa', area: 'Personal_Salud', limite: null, pref: null, bloqueadaPor: null, real: false, active: true },
+      { id: 'E-02', titulo: '[EJ] Llamar cita médica/dentista', imp: 4, est: 10, modo: 'cuidado', entorno: 'hablar', area: 'Personal_Salud', limite: null, pref: '2027-01-02', bloqueadaPor: null, real: false, active: true },
+      { id: 'E-03', titulo: '[EJ] Llamar taller carpintería', imp: 3, est: 15, modo: 'gestion', entorno: 'hablar', area: 'Trabajo', limite: null, pref: '2027-01-03', bloqueadaPor: null, real: false, active: true },
+      { id: 'E-04', titulo: '[EJ] Proyecto largo (módulo completo)', imp: 5, est: 300, modo: 'foco', entorno: 'pc', area: 'Trabajo', limite: null, pref: null, bloqueadaPor: null, real: false, active: true },
+      { id: 'E-05', titulo: '[EJ] Gasolinera / anticongelante', imp: 1, est: 10, modo: 'gestion', entorno: 'coche', area: 'Vehiculo', limite: null, pref: null, bloqueadaPor: null, real: false, active: true }
+    ];
+
+    const ENV_EMOJI = { coche: '🚗', calle: '🚶', hablar: '🗣️', pc: '💻', casa: '🏠', movil: '📱' };
+    const CHART_COLORS = ['#f59e0b', '#38bdf8', '#10b981', '#ef4444', '#a855f7', '#ec4899', '#eab308', '#14b8a6'];
+
+    let state = {
+      params: { ...DEFAULT_PARAMS },
+      tasks: INITIAL_TASKS.map(t => ({ ...t })),
+      planMode: 'capa2',
+      activeTab: 'plan',
+      chartASelected: ['P-004', 'P-003', 'P-015', 'P-018', 'P-019', 'E-01', 'E-02', 'E-04'],
+      radarAnchorId: 'P-018'
+    };
+
+    // =========================================================================
+    // 2. UTILIDADES DE FECHAS Y CALENDARIO DE CAPACIDAD ÚTIL
+    // =========================================================================
+    function parseDate(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(dateStr, days) {
+      const d = parseDate(dateStr);
+      d.setDate(d.getDate() + days);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function diffDays(fromStr, toStr) {
+      const a = parseDate(fromStr);
+      const b = parseDate(toStr);
+      return Math.round((b - a) / 86400000);
+    }
+
+    function formatDayLabel(dayIdx) {
+      const d = parseDate(addDays(BASE_DATE_STR, dayIdx));
+      const days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+      const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+      const prefix = dayIdx === 0 ? 'Hoy · ' : '';
+      return `Día ${dayIdx + 1} (${prefix}${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]})`;
+    }
+
+    function getDayCapacity(dayIdx, params, compressed = false) {
+      const d = parseDate(addDays(BASE_DATE_STR, dayIdx));
+      const dow = d.getDay();
+      const isWeekend = (dow === 0 || dow === 6);
+      let base = dayIdx === 0 ? params.util_hoy : (isWeekend ? params.util_finde : params.util_lab);
+      if (compressed) base += params.ocio_elastico;
+      return base;
+    }
+
+    function getCapUntilDate(targetDateStr, params, compressed = false, startDayOffset = 0) {
+      if (!targetDateStr) return Infinity;
+      const delta = diffDays(addDays(BASE_DATE_STR, startDayOffset), targetDateStr);
+      if (delta < 0) return 0;
+      let sum = 0;
+      for (let i = 0; i <= delta; i++) {
+        sum += getDayCapacity(startDayOffset + i, params, compressed);
+      }
+      return sum;
+    }
+
+    // =========================================================================
+    // 3. MOTOR MATEMÁTICO EXACTO (ORÁCULO R2)
+    // =========================================================================
+    function getEnvWeight(env, p) {
+      return p['w_' + env] ?? 1;
+    }
+    function getModeWeight(modo, p) {
+      return p['m_' + modo] ?? 3;
+    }
+    function getSeqDays(modo, p) {
+      return p['seq_' + modo] ?? 0;
+    }
+
+    function computeEffectiveDeadlines(activeTasks, params, compressed = false, startDayOffset = 0) {
+      const map = new Map();
+      activeTasks.forEach(t => {
+        const dur_eff = t.est * params.hofstadter;
+        map.set(t.id, {
+          capLimite: t.limite ? getCapUntilDate(t.limite, params, compressed, startDayOffset) : Infinity,
+          capPref: t.pref ? getCapUntilDate(t.pref, params, compressed, startDayOffset) : Infinity,
+          inheritedFrom: null,
+          dur_eff
+        });
+      });
+
+      // Herencia inversa de dependencias (propagación hacia atrás)
+      for (let pass = 0; pass < 3; pass++) {
+        activeTasks.forEach(t => {
+          if (t.bloqueadaPor && map.has(t.bloqueadaPor)) {
+            const child = map.get(t.id);
+            const parent = map.get(t.bloqueadaPor);
+            if (child.capLimite < Infinity) {
+              const reqLim = Math.max(0, child.capLimite - child.dur_eff);
+              if (reqLim < parent.capLimite) {
+                parent.capLimite = reqLim;
+                parent.inheritedFrom = t.id;
+              }
+            }
+            if (child.capPref < Infinity) {
+              const reqPref = Math.max(0, child.capPref - child.dur_eff);
+              if (reqPref < parent.capPref) {
+                parent.capPref = reqPref;
+                if (!parent.inheritedFrom) parent.inheritedFrom = t.id;
+              }
+            }
+          }
+        });
+      }
+      return map;
+    }
+
+    function runOracleSimulation(tasksList, params) {
+      const activeTasks = tasksList.filter(t => t.active);
+      const effNormal = computeEffectiveDeadlines(activeTasks, params, false, 0);
+      const effComp = computeEffectiveDeadlines(activeTasks, params, true, 0);
+
+      // --- CAPA 1: Simulación paso a paso en reloj acumulado t ---
+      const unscheduled = new Set(activeTasks.map(t => t.id));
+      const scheduledSet = new Set();
+      const capa1Order = [];
+      let tClock = 0;
+      let anyEmergency = false;
+
+      while (unscheduled.size > 0) {
+        let best = null;
+        let bestEval = null;
+
+        for (const id of unscheduled) {
+          const task = activeTasks.find(x => x.id === id);
+          if (task.bloqueadaPor && unscheduled.has(task.bloqueadaPor)) continue;
+
+          const dur_eff = task.est * params.hofstadter;
+          const seqDays = getSeqDays(task.modo, params);
+          const seqBonus = params.empuje_sequia * Math.max(0, seqDays - params.umbral_seq);
+          const imp_eff = task.imp + seqBonus;
+          const valor_base = Math.pow(params.b, imp_eff - 1) / dur_eff;
+
+          const dlN = effNormal.get(id);
+          const dlC = effComp.get(id);
+
+          let R_lim = Infinity, U_lim = 1, modo_emergencia = false;
+          if (dlN.capLimite < Infinity) {
+            const libreN = Math.max(0, dlN.capLimite - tClock);
+            R_lim = libreN / dur_eff;
+            if (R_lim < 1) {
+              modo_emergencia = true;
+              anyEmergency = true;
+              const libreC = dlC.capLimite - tClock;
+              R_lim = libreC / dur_eff;
+            }
+            U_lim = 1 + params.A * Math.exp(-params.beta * Math.max(-1.5, R_lim));
+          }
+
+          let R_pref = Infinity, U_pref = 1;
+          if (dlN.capPref < Infinity) {
+            const libreP = Math.max(0, dlN.capPref - tClock);
+            R_pref = libreP / dur_eff;
+            U_pref = 1 + params.A_pref * Math.exp(-params.beta * Math.max(0, R_pref));
+          }
+
+          const U_eff = Math.max(U_lim, U_pref);
+          const score = valor_base * U_eff;
+
+          if (!bestEval || score > bestEval.score) {
+            best = task;
+            bestEval = {
+              task, dur_eff, imp_eff, seqBonus, valor_base,
+              R_lim, R_pref, U_lim, U_pref, U_eff, score,
+              modo_emergencia,
+              inheritedFrom: dlN.inheritedFrom,
+              capLimite: modo_emergencia ? dlC.capLimite : dlN.capLimite,
+              capPref: dlN.capPref
+            };
+          }
+        }
+
+        if (!best) break; // fallback anti-ciclo
+        bestEval.t_start = tClock;
+        tClock += bestEval.dur_eff;
+        bestEval.t_end = tClock;
+        capa1Order.push(bestEval);
+        unscheduled.delete(best.id);
+        scheduledSet.add(best.id);
+      }
+
+      // Asignar días para Capa 1 pura (cortes limpios por día)
+      const capa1Days = buildDaysFromSequence(capa1Order.map(e => ({ anchor: e, dragged: [] })), params, anyEmergency);
+
+      // --- CAPA 2: Empaquetado por Efecto Arrastre ---
+      const remIds = new Set(capa1Order.map(e => e.task.id));
+      const evalById = new Map(capa1Order.map(e => [e.task.id, e]));
+      const capa2Days = [];
+      let dayIdx = 0;
+      let totalDragged = 0;
+      let globalClock = 0;
+
+      while (remIds.size > 0 && dayIdx < 45) {
+        const dayCap = getDayCapacity(dayIdx, params, anyEmergency);
+        let dayUsed = 0;
+        const blocks = [];
+
+        while (remIds.size > 0) {
+          // Buscar siguiente Ancla disponible en orden Capa 1
+          const anchorEval = capa1Order.find(e =>
+            remIds.has(e.task.id) &&
+            (!e.task.bloqueadaPor || !remIds.has(e.task.bloqueadaPor))
+          );
+          if (!anchorEval) break;
+
+          // Corte limpio: si el ancla no cabe en lo que queda de día y ya hay bloques hoy, pasar al día siguiente
+          if (dayUsed > 0 && dayUsed + anchorEval.dur_eff > dayCap) break;
+
+          remIds.delete(anchorEval.task.id);
+          dayUsed += anchorEval.dur_eff;
+          globalClock += anchorEval.dur_eff;
+
+          const block = { anchor: anchorEval, dragged: [] };
+
+          // Evaluar candidatas de arrastre hacia este Ancla
+          let keepDragging = true;
+          while (keepDragging && remIds.size > 0) {
+            keepDragging = false;
+            const candidates = [];
+
+            for (const cid of remIds) {
+              const ce = evalById.get(cid);
+              const ct = ce.task;
+              if (ct.bloqueadaPor && remIds.has(ct.bloqueadaPor)) continue;
+
+              const shareEnv = ct.entorno === anchorEval.task.entorno;
+              const shareMode = ct.modo === anchorEval.task.modo;
+              if (!shareEnv && !shareMode) continue;
+
+              const wEnv = shareEnv ? getEnvWeight(ct.entorno, params) : 0;
+              const wMode = shareMode ? getModeWeight(ct.modo, params) : 0;
+              const wImp = (params.escala_imp / 4) * (ct.imp - 1);
+              const attraction = (wEnv + wMode + wImp) / ce.dur_eff;
+
+              candidates.push({ ce, attraction, wEnv, wMode, wImp, shareEnv, shareMode });
+            }
+
+            candidates.sort((a, b) => b.attraction - a.attraction);
+
+            for (const cand of candidates) {
+              // Candado (a): debe caber en el tiempo útil restante del día (sin partir tareas)
+              if (dayUsed + cand.ce.dur_eff > dayCap) continue;
+
+              // Candado (b): verificar que adelantar esta tarea no hace incumplir ninguna fecha límite o preferible pendiente
+              let safe = true;
+              const simClockAfter = globalClock + cand.ce.dur_eff;
+              for (const oid of remIds) {
+                if (oid === cand.ce.task.id) continue;
+                const oe = evalById.get(oid);
+                if (oe.capLimite < Infinity && (simClockAfter + oe.dur_eff) > oe.capLimite) {
+                  safe = false; break;
+                }
+                if (oe.capPref < Infinity && (simClockAfter + oe.dur_eff) > oe.capPref) {
+                  safe = false; break;
+                }
+              }
+
+              if (safe) {
+                remIds.delete(cand.ce.task.id);
+                dayUsed += cand.ce.dur_eff;
+                globalClock += cand.ce.dur_eff;
+                block.dragged.push(cand);
+                totalDragged++;
+                keepDragging = true;
+                break;
+              }
+            }
+          }
+
+          blocks.push(block);
+          if (dayUsed >= dayCap) break;
+        }
+
+        capa2Days.push({
+          dayIdx,
+          label: formatDayLabel(dayIdx),
+          dayCap,
+          dayUsed,
+          compressed: anyEmergency,
+          blocks
+        });
+        dayIdx++;
+      }
+
+      return { capa1Order, capa1Days, capa2Days, totalDragged, anyEmergency, effNormal, effComp };
+    }
+
+    function buildDaysFromSequence(blocksSeq, params, compressed) {
+      const days = [];
+      let dayIdx = 0;
+      let idx = 0;
+      while (idx < blocksSeq.length && dayIdx < 45) {
+        const dayCap = getDayCapacity(dayIdx, params, compressed);
+        let dayUsed = 0;
+        const blocks = [];
+        while (idx < blocksSeq.length) {
+          const b = blocksSeq[idx];
+          const dur = b.anchor.dur_eff;
+          if (dayUsed > 0 && dayUsed + dur > dayCap) break;
+          blocks.push(b);
+          dayUsed += dur;
+          idx++;
+        }
+        days.push({ dayIdx, label: formatDayLabel(dayIdx), dayCap, dayUsed, compressed, blocks });
+        dayIdx++;
+      }
+      return days;
+    }
+
+    // =========================================================================
+    // 4. RENDERIZADO DE UI (KPIs, TAB 1 PLAN, TAB 3 RADAR, TAB 4 EDITOR)
+    // =========================================================================
+    function renderAll() {
+      const sim = runOracleSimulation(state.tasks, state.params);
+
+      // KPIs
+      const corteMin = 15 * Math.pow(state.params.b, 3);
+      document.getElementById('kpiCorte').textContent = `${(corteMin / 60).toFixed(2)} h`;
+      const emergCount = sim.capa1Order.filter(e => e.modo_emergencia).length;
+      document.getElementById('kpiEmerg').textContent = emergCount > 0 ? `${emergCount} (Activa)` : '0';
+      document.getElementById('kpiDrag').textContent = `${sim.totalDragged} tareas`;
+      document.getElementById('kpiDays').textContent = `${sim.capa2Days.length} días`;
+
+      renderPlanTab(sim);
+      renderChartsTab(sim);
+      renderRadarTab(sim);
+      renderEditorTab();
+    }
+
+    function renderPlanTab(sim) {
+      const grid = document.getElementById('daysGrid');
+      const days = state.planMode === 'capa1' ? sim.capa1Days : sim.capa2Days;
+      grid.innerHTML = days.map(day => {
+        const pct = Math.min(100, Math.round((day.dayUsed / day.dayCap) * 100));
+        const blocksHtml = day.blocks.map(blk => {
+          const a = blk.anchor;
+          const t = a.task;
+          const isC1 = state.planMode === 'capa1';
+          const blockTitle = isC1
+            ? `<span>Orden #${sim.capa1Order.indexOf(a) + 1}</span><span>Score ${a.score.toFixed(2)}</span>`
+            : `<span>⚓ Ancla · ${ENV_EMOJI[t.entorno]} ${t.entorno.toUpperCase()} / ${t.modo}</span><span>${blk.dragged.length} arrastradas</span>`;
+
+          const draggedHtml = blk.dragged.map(d => {
+            const reasons = [];
+            if (d.shareEnv) reasons.push(`+${d.wEnv} ${d.ce.task.entorno}`);
+            if (d.shareMode) reasons.push(`+${d.wMode} ${d.ce.task.modo}`);
+            reasons.push(`+${d.wImp.toFixed(1)} imp`);
+            return renderTaskRow(d.ce, true, `🧲 Atr ${d.attraction.toFixed(2)} (${reasons.join(', ')})`);
+          }).join('');
+
+          return `
+            <div class="action-block ${isC1 ? 'capa1-only' : ''}">
+              <div class="block-label">${blockTitle}</div>
+              ${renderTaskRow(a, false, null)}
+              ${draggedHtml}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="day-card">
+            <div class="day-head">
+              <div class="day-title">${day.label}</div>
+              <div class="day-meta">${Math.round(day.dayUsed)} / ${day.dayCap}m (${pct}%)${day.compressed ? ' · 🔥' : ''}</div>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill ${day.compressed ? 'emerg' : ''}" style="width:${pct}%"></div>
+            </div>
+            ${blocksHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTaskRow(ev, isDragged, dragText) {
+      const t = ev.task;
+      const badges = [];
+      badges.push(`<span class="badge ${t.real ? 'real' : 'ej'}">${t.real ? 'REAL' : 'EJ'}</span>`);
+      badges.push(`<span class="badge">${ENV_EMOJI[t.entorno] || ''} ${t.modo}</span>`);
+      badges.push(`<span class="badge">${t.est}m → ${Math.round(ev.dur_eff)}m</span>`);
+      if (ev.R_lim < Infinity) {
+        const cls = ev.modo_emergencia ? 'emerg' : (ev.R_lim <= 2 ? 'warn' : '');
+        badges.push(`<span class="badge ${cls}">R=${ev.R_lim.toFixed(1)} · U=${ev.U_lim.toFixed(1)}×</span>`);
+      } else if (ev.R_pref < Infinity) {
+        badges.push(`<span class="badge">Pref R=${ev.R_pref.toFixed(1)} · U=${ev.U_pref.toFixed(1)}×</span>`);
+      }
+      if (ev.modo_emergencia) badges.push(`<span class="badge emerg">Compresión R&lt;1</span>`);
+      if (ev.inheritedFrom) badges.push(`<span class="badge inherit">Herencia ← ${ev.inheritedFrom}</span>`);
+      if (ev.seqBonus > 0) badges.push(`<span class="badge warn">Sequía +${ev.seqBonus.toFixed(1)}</span>`);
+      if (dragText) badges.push(`<span class="badge ok">${dragText}</span>`);
+
+      return `
+        <div class="task-item ${isDragged ? 'dragged' : ''}">
+          <div class="task-top">
+            <div class="task-name">
+              <span class="imp-pill imp-${t.imp}">${t.imp}</span>
+              <span class="title-txt" title="${t.titulo}">${t.id} · ${t.titulo}</span>
+            </div>
+          </div>
+          <div class="badges">${badges.join('')}</div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. GRÁFICAS SVG INTERACTIVAS (A, B, C) + TOOLTIP
+    // =========================================================================
+    const tooltip = document.getElementById('tooltip');
+    function showTip(evt, html) {
+      tooltip.innerHTML = html;
+      tooltip.style.display = 'block';
+      const x = Math.min(window.innerWidth - 270, evt.clientX + 12);
+      const y = Math.min(window.innerHeight - 120, evt.clientY + 12);
+      tooltip.style.left = x + 'px';
+      tooltip.style.top = y + 'px';
+    }
+    function hideTip() { tooltip.style.display = 'none'; }
+
+    function renderChartsTab(sim) {
+      renderChartA();
+      renderChartB(sim);
+      renderChartC(sim);
+    }
+
+    // --- GRÁFICA A: Evolución Día 0 a Día 12 + Cruces ---
+    function renderChartA() {
+      const activeTasks = state.tasks.filter(t => t.active);
+      const picker = document.getElementById('chartATaskPicker');
+      picker.innerHTML = activeTasks.map(t => {
+        const checked = state.chartASelected.includes(t.id) ? 'checked' : '';
+        return `<label class="task-chip"><input type="checkbox" value="${t.id}" ${checked}>${t.id} ${t.titulo.slice(0, 20)}</label>`;
+      }).join('');
+      picker.querySelectorAll('input').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const id = cb.value;
+          if (cb.checked) {
+            if (!state.chartASelected.includes(id)) state.chartASelected.push(id);
+          } else {
+            state.chartASelected = state.chartASelected.filter(x => x !== id);
+          }
+          renderChartA();
+        });
+      });
+
+      const selected = activeTasks.filter(t => state.chartASelected.includes(t.id));
+      const daysCount = 12;
+      const p = state.params;
+
+      // Calcular series día 0..12
+      const series = selected.map((task, sIdx) => {
+        const pts = [];
+        for (let d = 0; d <= daysCount; d++) {
+          const eff = computeEffectiveDeadlines(activeTasks, p, false, d);
+          const dl = eff.get(task.id);
+          const dur_eff = task.est * p.hofstadter;
+          const seqD = getSeqDays(task.modo, p) + d;
+          const imp_eff = task.imp + p.empuje_sequia * Math.max(0, seqD - p.umbral_seq);
+          const vb = Math.pow(p.b, imp_eff - 1) / dur_eff;
+          let U_lim = 1, U_pref = 1;
+          if (dl.capLimite < Infinity) {
+            const R = dl.capLimite / dur_eff;
+            U_lim = 1 + p.A * Math.exp(-p.beta * Math.max(-1.5, R));
+          }
+          if (dl.capPref < Infinity) {
+            const R = dl.capPref / dur_eff;
+            U_pref = 1 + p.A_pref * Math.exp(-p.beta * Math.max(0, R));
+          }
+          const score = vb * Math.max(U_lim, U_pref);
+          pts.push({ d, score, logS: Math.log10(Math.max(1e-4, score)) });
+        }
+        return { task, color: CHART_COLORS[sIdx % CHART_COLORS.length], pts };
+      });
+
+      // Detectar cruces
+      const crossings = [];
+      for (let i = 0; i < series.length; i++) {
+        for (let j = i + 1; j < series.length; j++) {
+          const A = series[i], B = series[j];
+          for (let d = 0; d < daysCount; d++) {
+            const diff0 = A.pts[d].logS - B.pts[d].logS;
+            const diff1 = A.pts[d + 1].logS - B.pts[d + 1].logS;
+            if ((diff0 < 0 && diff1 > 0) || (diff0 > 0 && diff1 < 0)) {
+              const frac = Math.abs(diff0) / (Math.abs(diff0) + Math.abs(diff1));
+              const xCross = d + frac;
+              const yCross = A.pts[d].logS + frac * (A.pts[d + 1].logS - A.pts[d].logS);
+              const winner = diff1 > 0 ? A.task : B.task;
+              const loser = diff1 > 0 ? B.task : A.task;
+              crossings.push({ xCross, yCross, winner, loser });
+            }
+          }
+        }
+      }
+
+      const svg = document.getElementById('svgChartA');
+      const W = 860, H = 320, padL = 54, padR = 20, padT = 20, padB = 34;
+      const allLogs = series.flatMap(s => s.pts.map(pt => pt.logS));
+      const minY = allLogs.length ? Math.floor(Math.min(...allLogs)) : -2;
+      const maxY = allLogs.length ? Math.ceil(Math.max(...allLogs)) : 2;
+      const mapX = d => padL + (d / daysCount) * (W - padL - padR);
+      const mapY = ly => H - padB - ((ly - minY) / Math.max(0.5, maxY - minY)) * (H - padT - padB);
+
+      let html = '';
+      // Grid
+      for (let ly = minY; ly <= maxY; ly++) {
+        const y = mapY(ly);
+        html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#26262e" stroke-dasharray="3 3"/>`;
+        html += `<text x="${padL - 8}" y="${y + 4}" fill="#9ca3af" font-size="10" text-anchor="end">10^${ly}</text>`;
+      }
+      for (let d = 0; d <= daysCount; d++) {
+        const x = mapX(d);
+        html += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="#202027"/>`;
+        html += `<text x="${x}" y="${H - 12}" fill="#9ca3af" font-size="10" text-anchor="middle">D+${d}</text>`;
+      }
+
+      // Lines
+      series.forEach(s => {
+        const dPath = s.pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${mapX(pt.d).toFixed(1)},${mapY(pt.logS).toFixed(1)}`).join(' ');
+        html += `<path d="${dPath}" fill="none" stroke="${s.color}" stroke-width="2.2" opacity="0.9"/>`;
+        s.pts.forEach(pt => {
+          html += `<circle cx="${mapX(pt.d)}" cy="${mapY(pt.logS)}" r="3.5" fill="${s.color}" class="tip-pt"
+            data-tip="<b>${s.task.id} · ${s.task.titulo}</b><br>Día +${pt.d}<br>Score: <b>${pt.score.toFixed(3)}</b>"/>`;
+        });
+      });
+
+      // Crossings
+      crossings.forEach(c => {
+        const cx = mapX(c.xCross), cy = mapY(c.yCross);
+        html += `<circle cx="${cx}" cy="${cy}" r="6" fill="none" stroke="#ffffff" stroke-width="2" class="tip-pt"
+          data-tip="<b>⚡ Punto de Cruce (Día +${c.xCross.toFixed(1)})</b><br>${c.winner.id} adelanta a ${c.loser.id}"/>`;
+      });
+
+      svg.innerHTML = html;
+      bindTooltips(svg);
+
+      const cList = document.getElementById('crossingsList');
+      cList.innerHTML = crossings.length
+        ? crossings.slice(0, 8).map(c => `<span class="badge warn">⚡ Día +${c.xCross.toFixed(1)}: ${c.winner.id} adelanta a ${c.loser.id}</span>`).join('')
+        : '<span class="badge">Sin cruces detectados entre las tareas seleccionadas en 12 días.</span>';
+    }
+
+    // --- GRÁFICA B: Curva de Urgencia vs Ratio R ---
+    function renderChartB(sim) {
+      const svg = document.getElementById('svgChartB');
+      const W = 860, H = 280, padL = 56, padR = 24, padT = 22, padB = 34;
+      const p = state.params;
+      const maxR = 12;
+      const maxU = Math.max(60, 1 + p.A);
+
+      const mapX = r => padL + (Math.min(maxR, Math.max(0, r)) / maxR) * (W - padL - padR);
+      const mapY = u => H - padB - (Math.log10(Math.max(1, u)) / Math.log10(maxU)) * (H - padT - padB);
+
+      let html = '';
+      // Shaded vertical zones
+      const zones = [
+        { r0: 0, r1: 1, col: 'rgba(239,68,68,0.16)', lbl: 'R<1 Compresión' },
+        { r0: 1, r1: 2, col: 'rgba(249,115,22,0.13)', lbl: '1–2 Urgencia' },
+        { r0: 2, r1: 5, col: 'rgba(245,158,11,0.09)', lbl: '2–5 Atención' },
+        { r0: 10, r1: 12, col: 'rgba(156,163,175,0.07)', lbl: '≥10 Tranquila' }
+      ];
+      zones.forEach(z => {
+        const x0 = mapX(z.r0), x1 = mapX(z.r1);
+        html += `<rect x="${x0}" y="${padT}" width="${x1 - x0}" height="${H - padT - padB}" fill="${z.col}"/>`;
+        html += `<text x="${(x0 + x1) / 2}" y="${padT + 12}" fill="#d1d5db" font-size="9" text-anchor="middle">${z.lbl}</text>`;
+      });
+
+      // Y ticks
+      [1, 2.5, 5, 10, 20, 50, 100].forEach(u => {
+        if (u > maxU) return;
+        const y = mapY(u);
+        const eqNiv = Math.log(u) / Math.log(p.b);
+        html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#26262e" stroke-dasharray="3 3"/>`;
+        html += `<text x="${padL - 6}" y="${y + 3}" fill="#9ca3af" font-size="10" text-anchor="end">${u}× (+${eqNiv.toFixed(1)})</text>`;
+      });
+      for (let r = 0; r <= maxR; r++) {
+        const x = mapX(r);
+        html += `<text x="${x}" y="${H - 12}" fill="#9ca3af" font-size="10" text-anchor="middle">R=${r}</text>`;
+      }
+
+      // Curves
+      let pathLim = '', pathPref = '';
+      for (let i = 0; i <= 120; i++) {
+        const r = (i / 120) * maxR;
+        const uL = 1 + p.A * Math.exp(-p.beta * r);
+        const uP = 1 + p.A_pref * Math.exp(-p.beta * r);
+        pathLim += `${i === 0 ? 'M' : 'L'}${mapX(r).toFixed(1)},${mapY(uL).toFixed(1)} `;
+        pathPref += `${i === 0 ? 'M' : 'L'}${mapX(r).toFixed(1)},${mapY(uP).toFixed(1)} `;
+      }
+      html += `<path d="${pathLim}" fill="none" stroke="#ef4444" stroke-width="2.5"/>`;
+      html += `<path d="${pathPref}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 4"/>`;
+
+      // Actual dated tasks
+      sim.capa1Order.forEach(ev => {
+        if (ev.R_lim < Infinity) {
+          const rx = Math.max(0, Math.min(maxR, ev.R_lim));
+          html += `<circle cx="${mapX(rx)}" cy="${mapY(ev.U_lim)}" r="5.5" fill="#ef4444" stroke="#fff" stroke-width="1.5" class="tip-pt"
+            data-tip="<b>${ev.task.id} · ${ev.task.titulo}</b><br>Límite: ${ev.task.limite || 'Heredada'}<br>R = ${ev.R_lim.toFixed(2)} · U = ${ev.U_lim.toFixed(2)}×"/>`;
+        } else if (ev.R_pref < Infinity) {
+          const rx = Math.max(0, Math.min(maxR, ev.R_pref));
+          html += `<circle cx="${mapX(rx)}" cy="${mapY(ev.U_pref)}" r="5" fill="#38bdf8" stroke="#fff" stroke-width="1.5" class="tip-pt"
+            data-tip="<b>${ev.task.id} · ${ev.task.titulo}</b><br>Preferible: ${ev.task.pref || 'Heredada'}<br>R = ${ev.R_pref.toFixed(2)} · U = ${ev.U_pref.toFixed(2)}×"/>`;
+        }
+      });
+
+      svg.innerHTML = html;
+      bindTooltips(svg);
+    }
+
+    // --- GRÁFICA C: Frontera Importancia vs Duración ---
+    function renderChartC(sim) {
+      const svg = document.getElementById('svgChartC');
+      const W = 860, H = 280, padL = 54, padR = 24, padT = 22, padB = 34;
+      const p = state.params;
+      const maxDur = 360;
+      const corteMin = 15 * Math.pow(p.b, 3);
+      document.getElementById('chartCSubtitle').textContent =
+        `Corte actual Imp 5 vs Imp 2 (15m): ${(corteMin / 60).toFixed(2)} h (${Math.round(corteMin)} min) con b = ${p.b.toFixed(2)}.`;
+
+      const mapX = m => padL + (Math.min(maxDur, m) / maxDur) * (W - padL - padR);
+      const minLog = -3, maxLog = 1.5;
+      const mapY = v => H - padB - ((Math.log10(Math.max(1e-3, v)) - minLog) / (maxLog - minLog)) * (H - padT - padB);
+
+      let html = '';
+      [-3, -2, -1, 0, 1].forEach(ly => {
+        const y = mapY(Math.pow(10, ly));
+        html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#26262e" stroke-dasharray="3 3"/>`;
+        html += `<text x="${padL - 8}" y="${y + 3}" fill="#9ca3af" font-size="10" text-anchor="end">10^${ly}</text>`;
+      });
+      [15, 60, 120, 180, 240, 300, 360].forEach(m => {
+        const x = mapX(m);
+        html += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="#202027"/>`;
+        html += `<text x="${x}" y="${H - 12}" fill="#9ca3af" font-size="10" text-anchor="middle">${m}m</text>`;
+      });
+
+      const impColors = { 5: '#ef4444', 4: '#f59e0b', 3: '#38bdf8', 2: '#a855f7', 1: '#6b7280' };
+      for (let imp = 1; imp <= 5; imp++) {
+        let dPath = '';
+        for (let m = 5; m <= maxDur; m += 5) {
+          const val = Math.pow(p.b, imp - 1) / (m * p.hofstadter);
+          dPath += `${m === 5 ? 'M' : 'L'}${mapX(m).toFixed(1)},${mapY(val).toFixed(1)} `;
+        }
+        html += `<path d="${dPath}" fill="none" stroke="${impColors[imp]}" stroke-width="2"/>`;
+        html += `<text x="${W - padR - 4}" y="${mapY(Math.pow(p.b, imp - 1) / (maxDur * p.hofstadter)) - 4}" fill="${impColors[imp]}" font-size="10" text-anchor="end">Imp ${imp}</text>`;
+      }
+
+      // Corte vertical line
+      if (corteMin <= maxDur) {
+        const cx = mapX(corteMin);
+        html += `<line x1="${cx}" y1="${padT}" x2="${cx}" y2="${H - padB}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+        html += `<text x="${cx + 4}" y="${padT + 12}" fill="#f59e0b" font-size="10">Corte ${(corteMin / 60).toFixed(1)}h</text>`;
+      }
+
+      // Plot tasks
+      sim.capa1Order.forEach(ev => {
+        const t = ev.task;
+        const cx = mapX(t.est), cy = mapY(ev.valor_base);
+        html += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${impColors[t.imp]}" stroke="#121212" stroke-width="1.2" class="tip-pt"
+          data-tip="<b>${t.id} · ${t.titulo}</b><br>Imp: ${t.imp} | Est: ${t.est}m<br>Valor base: ${ev.valor_base.toFixed(4)}"/>`;
+      });
+
+      svg.innerHTML = html;
+      bindTooltips(svg);
+    }
+
+    function bindTooltips(svgEl) {
+      svgEl.querySelectorAll('.tip-pt').forEach(el => {
+        el.addEventListener('mouseenter', e => showTip(e, el.getAttribute('data-tip')));
+        el.addEventListener('mousemove', e => showTip(e, el.getAttribute('data-tip')));
+        el.addEventListener('mouseleave', hideTip);
+        el.addEventListener('touchstart', e => {
+          const touch = e.touches[0];
+          showTip({ clientX: touch.clientX, clientY: touch.clientY }, el.getAttribute('data-tip'));
+        }, { passive: true });
+      });
+    }
+
+    // =========================================================================
+    // 6. TAB 3: RADAR DE ARRASTRE (CAPA 2)
+    // =========================================================================
+    function renderRadarTab(sim) {
+      const sel = document.getElementById('radarAnchorSelect');
+      const activeTasks = state.tasks.filter(t => t.active);
+      if (!activeTasks.some(t => t.id === state.radarAnchorId) && activeTasks.length) {
+        state.radarAnchorId = activeTasks[0].id;
+      }
+      sel.innerHTML = activeTasks.map(t =>
+        `<option value="${t.id}" ${t.id === state.radarAnchorId ? 'selected' : ''}>${t.id} · ${t.titulo} (${ENV_EMOJI[t.entorno]} ${t.entorno} / ${t.modo})</option>`
+      ).join('');
+
+      const anchor = activeTasks.find(t => t.id === state.radarAnchorId);
+      const container = document.getElementById('radarContainer');
+      if (!anchor) { container.innerHTML = ''; return; }
+
+      const p = state.params;
+      const rows = activeTasks.filter(t => t.id !== anchor.id).map(t => {
+        const dur_eff = t.est * p.hofstadter;
+        const shareEnv = t.entorno === anchor.entorno;
+        const shareMode = t.modo === anchor.modo;
+        const wEnv = shareEnv ? getEnvWeight(t.entorno, p) : 0;
+        const wMode = shareMode ? getModeWeight(t.modo, p) : 0;
+        const wImp = (p.escala_imp / 4) * (t.imp - 1);
+        const totalNum = (shareEnv || shareMode) ? (wEnv + wMode + wImp) : 0;
+        const attraction = totalNum / dur_eff;
+
+        let verdict = 'Entra al bloque', vCls = 'ok';
+        if (!shareEnv && !shareMode) { verdict = 'Sin afinidad'; vCls = ''; }
+        else if (t.bloqueadaPor && t.bloqueadaPor !== anchor.id) { verdict = `Bloqueada (${t.bloqueadaPor})`; vCls = 'warn'; }
+        else if (dur_eff + anchor.est * p.hofstadter > p.util_hoy) { verdict = 'Excede día hoy'; vCls = 'warn'; }
+
+        return { t, dur_eff, wEnv, wMode, wImp, attraction, verdict, vCls };
+      }).sort((a, b) => b.attraction - a.attraction);
+
+      const maxAtr = Math.max(0.1, ...rows.map(r => r.attraction));
+      container.innerHTML = rows.map(r => {
+        const scale = (r.attraction / maxAtr) * 100;
+        const sumW = Math.max(0.001, r.wEnv + r.wMode + r.wImp);
+        const pEnv = (r.wEnv / sumW) * scale;
+        const pMode = (r.wMode / sumW) * scale;
+        const pImp = (r.wImp / sumW) * scale;
+        return `
+          <div class="radar-row">
+            <div>
+              <strong>${r.t.id}</strong> ${r.t.titulo.slice(0, 26)}
+              <div style="font-size:10px;color:var(--muted);">${ENV_EMOJI[r.t.entorno]} ${r.t.entorno} · ${r.t.modo} · ${r.t.est}m · Imp ${r.t.imp}</div>
+            </div>
+            <div>
+              <div class="stacked-bar">
+                <div class="seg-env" style="width:${pEnv}%" title="Entorno: +${r.wEnv}"></div>
+                <div class="seg-mode" style="width:${pMode}%" title="Modo: +${r.wMode}"></div>
+                <div class="seg-imp" style="width:${pImp}%" title="Importancia: +${r.wImp.toFixed(1)}"></div>
+              </div>
+              <div style="font-size:10px;color:var(--muted);margin-top:2px;">Atracción: <strong style="color:var(--text);">${r.attraction.toFixed(3)}</strong></div>
+            </div>
+            <div style="text-align:right;"><span class="badge ${r.vCls}">${r.verdict}</span></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. TAB 4: EDITOR DE TAREAS INLINE
+    // =========================================================================
+    function renderEditorTab() {
+      const tbody = document.getElementById('editorTbody');
+      tbody.innerHTML = state.tasks.map((t, idx) => `
+        <tr>
+          <td><input type="checkbox" data-idx="${idx}" data-f="active" ${t.active ? 'checked' : ''}></td>
+          <td><span class="badge ${t.real ? 'real' : 'ej'}">${t.id}</span></td>
+          <td><input type="text" data-idx="${idx}" data-f="titulo" value="${t.titulo}" style="width:210px;"></td>
+          <td><input type="number" data-idx="${idx}" data-f="imp" min="1" max="5" value="${t.imp}" style="width:48px;"></td>
+          <td><input type="number" data-idx="${idx}" data-f="est" min="5" max="600" step="5" value="${t.est}" style="width:60px;"></td>
+          <td>
+            <select data-idx="${idx}" data-f="modo">
+              ${['foco','gestion','cuidado'].map(m => `<option value="${m}" ${t.modo===m?'selected':''}>${m}</option>`).join('')}
+            </select>
+          </td>
+          <td>
+            <select data-idx="${idx}" data-f="entorno">
+              ${['pc','movil','coche','calle','hablar','casa'].map(e => `<option value="${e}" ${t.entorno===e?'selected':''}>${e}</option>`).join('')}
+            </select>
+          </td>
+          <td><input type="date" data-idx="${idx}" data-f="limite" value="${t.limite || ''}"></td>
+          <td><input type="date" data-idx="${idx}" data-f="pref" value="${t.pref || ''}"></td>
+          <td><input type="text" data-idx="${idx}" data-f="bloqueadaPor" value="${t.bloqueadaPor || ''}" placeholder="ID" style="width:65px;"></td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('input, select').forEach(el => {
+        el.addEventListener('change', () => {
+          const idx = Number(el.dataset.idx);
+          const f = el.dataset.f;
+          if (f === 'active') state.tasks[idx].active = el.checked;
+          else if (f === 'imp' || f === 'est') state.tasks[idx][f] = Math.max(1, Number(el.value));
+          else if (f === 'limite' || f === 'pref' || f === 'bloqueadaPor') state.tasks[idx][f] = el.value.trim() || null;
+          else state.tasks[idx][f] = el.value;
+          renderAll();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 8. ESCENARIOS PRECONFIGURADOS Y EVENTOS
+    // =========================================================================
+    function syncSlidersFromParams() {
+      Object.keys(DEFAULT_PARAMS).forEach(k => {
+        const input = document.getElementById('p-' + k);
+        const label = document.getElementById('val-' + k);
+        if (input) input.value = state.params[k];
+        if (label) {
+          const isFloat = ['hofstadter','b','A','beta','A_pref','empuje_sequia','escala_imp'].includes(k);
+          label.textContent = isFloat ? Number(state.params[k]).toFixed(2) : state.params[k];
+        }
+      });
+    }
+
+    function applyScenario(name) {
+      state.params = { ...DEFAULT_PARAMS };
+      state.tasks = INITIAL_TASKS.map(t => ({ ...t }));
+
+      if (name === 'crisis') {
+        const p19 = state.tasks.find(t => t.id === 'P-019');
+        if (p19) p19.limite = '2026-12-31';
+        state.tasks.push({
+          id: 'C-01', titulo: '[CRISIS] Entrega urgente cliente', imp: 5, est: 180,
+          modo: 'foco', entorno: 'pc', area: 'Trabajo', limite: '2026-12-30',
+          pref: null, bloqueadaPor: null, real: false, active: true
+        });
+      } else if (name === 'sequia') {
+        state.params.seq_cuidado = 5;
+        state.params.seq_foco = 4;
+        state.params.seq_gestion = 0;
+      } else if (name === 'arrastre') {
+        state.params.util_hoy = 210;
+        state.planMode = 'capa2';
+        updatePlanModeButtons();
+      }
+
+      document.querySelectorAll('#scenarioBtns .btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.scenario === name);
+      });
+      syncSlidersFromParams();
+      renderAll();
+    }
+
+    function updatePlanModeButtons() {
+      document.querySelectorAll('#planModeSwitch button').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === state.planMode);
+      });
+    }
+
+    // Bind sliders
+    Object.keys(DEFAULT_PARAMS).forEach(k => {
+      const input = document.getElementById('p-' + k);
+      if (!input) return;
+      input.addEventListener('input', () => {
+        state.params[k] = Number(input.value);
+        syncSlidersFromParams();
+        renderAll();
+      });
+    });
+
+    document.getElementById('btnResetR2').addEventListener('click', () => applyScenario('default'));
+    document.getElementById('btnToggleSidebar').addEventListener('click', () => {
+      document.getElementById('appLayout').classList.toggle('sidebar-collapsed');
+    });
+
+    document.querySelectorAll('#scenarioBtns .btn').forEach(b => {
+      b.addEventListener('click', () => applyScenario(b.dataset.scenario));
+    });
+
+    document.querySelectorAll('#mainTabs .tab-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        state.activeTab = b.dataset.tab;
+        document.querySelectorAll('#mainTabs .tab-btn').forEach(x => x.classList.toggle('active', x === b));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + state.activeTab));
+      });
+    });
+
+    document.getElementById('planModeSwitch').querySelectorAll('button').forEach(b => {
+      b.addEventListener('click', () => {
+        state.planMode = b.dataset.mode;
+        updatePlanModeButtons();
+        renderAll();
+      });
+    });
+
+    document.getElementById('radarAnchorSelect').addEventListener('change', e => {
+      state.radarAnchorId = e.target.value;
+      renderRadarTab(runOracleSimulation(state.tasks, state.params));
+    });
+
+    document.getElementById('btnAddTask').addEventListener('click', () => {
+      const nextNum = state.tasks.length + 1;
+      state.tasks.push({
+        id: `T-${String(nextNum).padStart(2, '0')}`,
+        titulo: '[EJ] Nueva tarea de prueba',
+        imp: 3, est: 25, modo: 'gestion', entorno: 'pc',
+        area: 'General', limite: null, pref: null, bloqueadaPor: null,
+        real: false, active: true
+      });
+      renderAll();
+    });
+
+    // Init
+    syncSlidersFromParams();
+    renderAll();
+  </script>
+</body>
+</html>
