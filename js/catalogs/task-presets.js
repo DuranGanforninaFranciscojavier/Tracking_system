@@ -2,7 +2,7 @@
  * js/catalogs/task-presets.js — Presets de vistas configurables para Tareas (v3.2)
  * PROHIBIDO tocar el DOM desde este módulo.
  */
-import { TASK_MODOS, TASK_PESO_ORDER } from '../utils/tasks.js';
+import { TASK_MODOS } from '../utils/tasks.js';
 
 export const PRESET_LAYOUTS = Object.freeze(['lista', 'arbol', 'agrupada']);
 export const PRESET_GROUPINGS = Object.freeze(['ninguno', 'prioridad_bandas', 'entorno', 'area', 'remate']);
@@ -114,13 +114,18 @@ function compareNodes(a, b, orden) {
     if (fa !== fb) return fa.localeCompare(fb);
   } else if (orden === 'progreso_desc') {
     if (b.progreso_pct !== a.progreso_pct) return b.progreso_pct - a.progreso_pct;
-  } else if (orden === 'peso_asc') {
-    const pa = TASK_PESO_ORDER[a.peso] || 2;
-    const pb = TASK_PESO_ORDER[b.peso] || 2;
+  } else if (orden === 'peso_asc' || orden === 'estimado_asc') {
+    const pa = a.estimado_m_efectivo ?? 9999;
+    const pb = b.estimado_m_efectivo ?? 9999;
     if (pa !== pb) return pa - pb;
   }
-  if (b.prioridad_efectiva !== a.prioridad_efectiva) return b.prioridad_efectiva - a.prioridad_efectiva;
+  if (b.importancia_efectiva !== a.importancia_efectiva) return b.importancia_efectiva - a.importancia_efectiva;
   return a.titulo_corto.localeCompare(b.titulo_corto);
+}
+
+function matchesLegacyPesoBucket(estM, weights) {
+  if (estM === null || estM === undefined) return false;
+  return weights.some((w) => (w === 'micro' ? estM <= 20 : (w === 'medio' ? estM > 20 && estM <= 50 : estM > 50)));
 }
 
 /**
@@ -145,7 +150,7 @@ export function applyPresetToTasks(tree, preset, opts = {}) {
     if (f.con_fecha_limite && !n.fecha_limite) return false;
     if (effMode && n.modo_efectivo !== effMode) return false;
     if (Array.isArray(f.entornos) && f.entornos.length && !f.entornos.includes(n.entorno)) return false;
-    if (Array.isArray(f.pesos) && f.pesos.length && !f.pesos.includes(n.peso)) return false;
+    if (Array.isArray(f.pesos) && f.pesos.length && !matchesLegacyPesoBucket(n.estimado_m_efectivo, f.pesos)) return false;
     if (Array.isArray(f.areas) && f.areas.length && !f.areas.includes(n.area_efectiva)) return false;
     return true;
   });
@@ -155,13 +160,13 @@ export function applyPresetToTasks(tree, preset, opts = {}) {
 }
 
 /**
- * Agrupa una lista plana en las 3 bandas obligatorias de prioridad (5 fija, 3–4 abierta, 1–2 plegada).
+ * Agrupa una lista plana en las 3 bandas numéricas de importancia (5 fija, 3–4 abierta, 1–2 plegada).
  * @param {object[]} nodes
  */
 export function groupByPriorityBands(nodes = []) {
   return [
-    { id: 'p5', label: 'P5', fixed: true, defaultOpen: true, items: nodes.filter((n) => n.prioridad_efectiva >= 5) },
-    { id: 'p34', label: 'P3–4', fixed: false, defaultOpen: true, items: nodes.filter((n) => n.prioridad_efectiva >= 3 && n.prioridad_efectiva <= 4) },
-    { id: 'p12', label: 'P1–2', fixed: false, defaultOpen: false, items: nodes.filter((n) => n.prioridad_efectiva <= 2) }
+    { id: 'p5', label: '5', fixed: true, defaultOpen: true, items: nodes.filter((n) => n.importancia_efectiva >= 5) },
+    { id: 'p34', label: '3–4', fixed: false, defaultOpen: true, items: nodes.filter((n) => n.importancia_efectiva >= 3 && n.importancia_efectiva <= 4) },
+    { id: 'p12', label: '1–2', fixed: false, defaultOpen: false, items: nodes.filter((n) => n.importancia_efectiva <= 2) }
   ];
 }

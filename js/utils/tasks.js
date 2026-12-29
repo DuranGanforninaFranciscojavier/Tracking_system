@@ -58,14 +58,51 @@ export function resolveTaskShortLabel(taskId, tasksCache = []) {
   return formatShortTaskLabel(idStr, 3);
 }
 
-function parseRawPrio(val) {
+export const LEGACY_PESO_TO_MIN = Object.freeze({ micro: 15, medio: 35, profundo: 90 });
+
+/**
+ * Parsea importancia numérica pura 1–5 (acepta defensivamente prefijo P1–P5).
+ * @param {unknown} val
+ * @returns {number|null}
+ */
+export function parseImportancia(val) {
   if (val === '' || val === null || val === undefined) return null;
-  const n = Math.round(Number(val));
+  const cleaned = String(val).trim().replace(/^p/i, '');
+  if (!cleaned) return null;
+  const n = Math.round(Number(cleaned));
   return Number.isFinite(n) && n >= 1 && n <= 5 ? n : null;
 }
 
 /**
- * Normaliza una tarea cruda (20 cols v3.2 o legado v3.1) preservando prioridad null si hereda.
+ * Parsea estimado_m (entero >= 1 min). Convierte valores legacy micro/medio/profundo.
+ * @param {unknown} val
+ * @returns {number|null}
+ */
+export function parseEstimadoM(val) {
+  if (val === '' || val === null || val === undefined) return null;
+  const s = String(val).trim().toLowerCase();
+  if (LEGACY_PESO_TO_MIN[s]) return LEGACY_PESO_TO_MIN[s];
+  const n = Math.round(Number(s));
+  return Number.isFinite(n) && n >= 1 ? n : null;
+}
+
+/**
+ * Formatea minutos estimados de forma compacta ('15m', '1h', '1h 30m' o '').
+ * @param {number|null|undefined} mins
+ * @returns {string}
+ */
+export function formatEstimadoM(mins) {
+  if (mins === null || mins === undefined || !Number.isFinite(Number(mins))) return '';
+  const total = Math.round(Number(mins));
+  if (total <= 0) return '';
+  if (total < 60) return `${total}m`;
+  const h = Math.floor(total / 60);
+  const rem = total % 60;
+  return rem === 0 ? `${h}h` : `${h}h ${String(rem).padStart(2, '0')}m`;
+}
+
+/**
+ * Normaliza una tarea cruda (20 cols v3.3 o legado v3.2/v3.1) preservando importancia null si hereda.
  * @param {object} raw
  * @returns {object|null}
  */
@@ -80,8 +117,9 @@ export function normalizeTaskNode(raw) {
   const rawModo = String(raw.modo_vinculado !== undefined && raw.modo_vinculado !== '' ? raw.modo_vinculado : (raw.modo_sugerido || '')).trim().toLowerCase();
   const modo = TASK_MODOS.includes(rawModo) ? rawModo : '';
   const rawEnt = String(raw.entorno || '').trim().toLowerCase();
-  const rawPeso = String(raw.peso || '').trim().toLowerCase();
   const rawArea = String(raw.area || '').trim();
+  const impRaw = raw.importancia !== undefined && raw.importancia !== '' ? raw.importancia : raw.prioridad;
+  const estRaw = raw.estimado_m !== undefined && raw.estimado_m !== '' ? raw.estimado_m : raw.peso;
   const fProp = String(raw.fecha_propuesta || '').trim().slice(0, 10);
   const fLim = String(raw.fecha_limite || '').trim().slice(0, 10);
 
@@ -90,7 +128,7 @@ export function normalizeTaskNode(raw) {
     titulo: String(raw.titulo || '').trim(),
     titulo_corto: formatShortTaskLabel(raw.titulo, 3),
     estado,
-    prioridad: parseRawPrio(raw.prioridad),
+    importancia: parseImportancia(impRaw),
     padre_id: padreId,
     siguiente_paso_5m: String(raw.siguiente_paso_5m || '').trim(),
     fecha_propuesta: fProp,
@@ -98,7 +136,7 @@ export function normalizeTaskNode(raw) {
     modo_vinculado: modo,
     entorno: TASK_ENTORNOS.includes(rawEnt) ? rawEnt : '',
     area: TASK_AREAS.includes(rawArea) ? rawArea : '',
-    peso: TASK_PESOS.includes(rawPeso) ? rawPeso : '',
+    estimado_m: parseEstimadoM(estRaw),
     bloqueo: String(raw.bloqueo || '').trim(),
     icono: String(raw.icono || '').trim(),
     veces_postergada: Number(raw.veces_postergada || 0) || 0,
@@ -111,7 +149,7 @@ export function normalizeTaskNode(raw) {
 }
 
 /**
- * Construye el árbol de tareas con detección de ciclos, tope 3 niveles, herencia y progreso anti-H6.
+ * Construye el árbol de tareas con detección de ciclos, tope 3 niveles, herencia, suma estimado_m y progreso anti-H6.
  * @param {object[]} tasksCache
  * @param {Record<string, number>} [hechasPorPadre]
  */
@@ -122,7 +160,6 @@ export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
     if (n && !byId.has(n.id)) byId.set(n.id, { ...n, hijos_abiertos_ids: [] });
   }
 
-  // Enlazar hijos evitando ciclos y auto-referencias
   const hasCycle = (nodeId, candidateParentId) => {
     const seen = new Set([nodeId]);
     let cur = candidateParentId;
@@ -137,8 +174,6 @@ export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
   for (const node of byId.values()) {
     if (node.padre_id !== 'ninguno' && byId.has(node.padre_id) && !hasCycle(node.id, node.padre_id)) {
       byId.get(node.padre_id).hijos_abiertos_ids.push(node.id);
-    } else if (node.padre_id !== 'ninguno' && !byId.has(node.padre_id)) {
-      // Padre ya cerrado o ausente: conservar padre_id como referencia, tratar visualmente como raíz segura
     } else if (node.padre_id !== 'ninguno' && hasCycle(node.id, node.padre_id)) {
       node.padre_id = 'ninguno';
     }
@@ -153,8 +188,8 @@ export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
     node.nivel = parent ? Math.min(MAX_TASK_DEPTH, parent.nivel + 1) : 1;
     node.profundidad_real = parent ? parent.profundidad_real + 1 : 1;
     node.puede_tener_hijos = node.profundidad_real < MAX_TASK_DEPTH;
-    node.prioridad_efectiva = node.prioridad !== null ? node.prioridad : (parent ? parent.prioridad_efectiva : 3);
-    node.prioridad_heredada = node.prioridad === null && Boolean(parent);
+    node.importancia_efectiva = node.importancia !== null ? node.importancia : (parent ? parent.importancia_efectiva : 3);
+    node.importancia_heredada = node.importancia === null && Boolean(parent);
     node.area_efectiva = node.area || (parent ? parent.area_efectiva : '');
     node.modo_efectivo = node.modo_vinculado || (parent ? parent.modo_efectivo : 'gestion');
     node.padre_icono = parent ? (parent.icono || parent.padre_icono || '') : '';
@@ -162,7 +197,7 @@ export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
     node.hijos_abiertos_n = node.hijos_abiertos_ids.length;
     node.es_contenedor = node.hijos_abiertos_n > 0;
     node.es_hoja = node.hijos_abiertos_n === 0;
-    node.es_archivo = node.estado === 'pausa' && node.prioridad_efectiva === 1;
+    node.es_archivo = node.estado === 'pausa' && node.importancia_efectiva === 1;
     node.sin_despiece = node.profundidad_real === 1 && Boolean(node.icono) && node.hijos_abiertos_n === 0;
     node.hechas_hijos_n = Math.max(0, Number(hechasPorPadre?.[node.id] || 0));
     node.total_hijos_n = node.hechas_hijos_n + node.hijos_abiertos_n;
@@ -170,13 +205,37 @@ export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
     resolved.add(node.id);
     return node;
   };
-
   for (const node of byId.values()) resolveNode(node);
 
-  // Determinar siguiente hijo accionable para Remate (anti-H6)
+  // Agregación bottom-up de estimado_m desde hijos abiertos + cálculo T_rest
+  const estResolved = new Set();
+  const resolveEstimado = (node) => {
+    if (estResolved.has(node.id)) return node.estimado_m_efectivo;
+    if (node.hijos_abiertos_ids.length > 0) {
+      let sum = 0, anyEst = false;
+      for (const cid of node.hijos_abiertos_ids) {
+        const child = byId.get(cid);
+        if (!child) continue;
+        const cEst = resolveEstimado(child);
+        if (cEst !== null) { sum += cEst; anyEst = true; }
+      }
+      node.estimado_m_efectivo = anyEst ? sum : node.estimado_m;
+      node.estimado_agregado = anyEst;
+    } else {
+      node.estimado_m_efectivo = node.estimado_m;
+      node.estimado_agregado = false;
+    }
+    node.tiempo_restante_m = node.estimado_m_efectivo !== null
+      ? Math.max(0, node.estimado_m_efectivo - node.minutos_acumulados)
+      : null;
+    estResolved.add(node.id);
+    return node.estimado_m_efectivo;
+  };
+  for (const node of byId.values()) resolveEstimado(node);
+
   const findNextLeaf = (node) => {
     const kids = node.hijos_abiertos_ids.map((id) => byId.get(id)).filter(Boolean)
-      .sort((a, b) => (a.estado === 'activa' ? 0 : 1) - (b.estado === 'activa' ? 0 : 1) || b.prioridad_efectiva - a.prioridad_efectiva);
+      .sort((a, b) => (a.estado === 'activa' ? 0 : 1) - (b.estado === 'activa' ? 0 : 1) || b.importancia_efectiva - a.importancia_efectiva);
     for (const k of kids) {
       if (k.es_hoja) return k;
       const deeper = findNextLeaf(k);
@@ -184,9 +243,7 @@ export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
     }
     return null;
   };
-  for (const node of byId.values()) {
-    node.siguiente_hijo = node.es_contenedor ? findNextLeaf(node) : null;
-  }
+  for (const node of byId.values()) node.siguiente_hijo = node.es_contenedor ? findNextLeaf(node) : null;
 
   const nodes = [...byId.values()];
   const roots = nodes.filter((n) => n.padre_id === 'ninguno' || !byId.has(n.padre_id));
@@ -225,5 +282,5 @@ export function filterTasksForBlockMode(tasksCache, blockMode, { includeAll = fa
   return nodes
     .filter((n) => !n.es_archivo && n.estado !== 'pausa')
     .filter((n) => !applyMode || n.modo_efectivo === modeClean)
-    .sort((a, b) => (a.es_hoja === b.es_hoja ? 0 : (a.es_hoja ? -1 : 1)) || b.prioridad_efectiva - a.prioridad_efectiva);
+    .sort((a, b) => (a.es_hoja === b.es_hoja ? 0 : (a.es_hoja ? -1 : 1)) || b.importancia_efectiva - a.importancia_efectiva);
 }

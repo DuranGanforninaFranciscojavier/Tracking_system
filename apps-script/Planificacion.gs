@@ -13,15 +13,14 @@ const SHEET_PENDIENTES_LOG = 'Log_Pendientes';
 const HABITS_CFG_HEADERS = ['id', 'icono', 'nombre', 'tipo', 'grupo', 'estado_vida', 'cadencia', 'semanal_n', 'franja', 'categoria_default', 'micro_victoria', 'vinculable', 'meta_schema_json', 'updated_at_iso'];
 const TEMPLATES_CFG_HEADERS = ['id', 'icono', 'nombre', 'rol', 'estado_vida', 'updated_at_iso'];
 const PENDIENTES_HEADERS = [
-  'id', 'titulo', 'estado', 'prioridad', 'padre_id', 'siguiente_paso_5m',
-  'fecha_propuesta', 'fecha_limite', 'modo_vinculado',
-  'entorno', 'area', 'peso', 'bloqueo', 'icono',
-  'veces_postergada', 'minutos_acumulados', 'contexto',
-  'creado_en', 'actualizado_en', 'cerrado_en'
+  'id', 'titulo', 'estado', 'importancia', 'padre_id', 'siguiente_paso_5m',
+  'fecha_propuesta', 'fecha_limite', 'modo_vinculado', 'entorno', 'area', 'estimado_m',
+  'bloqueo', 'icono', 'veces_postergada', 'minutos_acumulados', 'contexto', 'creado_en', 'actualizado_en', 'cerrado_en'
 ];
 const PENDIENTES_LOG_HEADERS = ['timestamp', 'id', 'campo', 'valor_anterior', 'valor_nuevo', 'origen'];
 const TASK_VALID_ESTADOS = ['inbox', 'activa', 'esperando', 'pausa'];
 const TASK_VALID_MODOS = ['gestion', 'foco', 'cuidado'];
+const LEGACY_PESO_MIN = { micro: 15, medio: 35, profundo: 90 };
 
 function getPlanificacionSpreadsheet_() {
   const props = PropertiesService.getScriptProperties();
@@ -41,8 +40,7 @@ function normalizeTaskPadre_(raw, idMap) {
 
 function normalizeTaskEstado_(raw) {
   const s = String(raw || '').trim().toLowerCase();
-  if (s === 'hoy' || s === 'semana') return 'activa';
-  return TASK_VALID_ESTADOS.indexOf(s) >= 0 ? s : 'inbox';
+  return (s === 'hoy' || s === 'semana') ? 'activa' : (TASK_VALID_ESTADOS.indexOf(s) >= 0 ? s : 'inbox');
 }
 
 function normalizeTaskModo_(raw) {
@@ -51,12 +49,18 @@ function normalizeTaskModo_(raw) {
 }
 
 function normalizeTaskPrio_(raw, padreId, allowEmptyChild) {
-  if (raw === '' || raw === null || raw === undefined) {
-    return allowEmptyChild && padreId !== 'ninguno' ? '' : 3;
-  }
-  const n = Math.round(Number(raw));
-  if (!isFinite(n) || n < 1 || n > 5) return allowEmptyChild && padreId !== 'ninguno' ? '' : 3;
-  return n;
+  const cleaned = (raw === '' || raw === null || raw === undefined) ? '' : String(raw).trim().replace(/^p/i, '');
+  if (!cleaned) return allowEmptyChild && padreId !== 'ninguno' ? '' : 3;
+  const n = Math.round(Number(cleaned));
+  return (!isFinite(n) || n < 1 || n > 5) ? (allowEmptyChild && padreId !== 'ninguno' ? '' : 3) : n;
+}
+
+function normalizeTaskEstimado_(raw) {
+  if (raw === '' || raw === null || raw === undefined) return '';
+  const s = String(raw).trim().toLowerCase();
+  if (LEGACY_PESO_MIN[s]) return LEGACY_PESO_MIN[s];
+  const n = Math.round(Number(s));
+  return isFinite(n) && n >= 1 ? n : '';
 }
 
 function readPendientes_() {
@@ -69,14 +73,14 @@ function readPendientes_() {
     const o = rowToObj_(res.headers, values[i]);
     const padreId = normalizeTaskPadre_(o.padre_id !== undefined && o.padre_id !== '' ? o.padre_id : o.proyecto, null);
     const modo = normalizeTaskModo_(o.modo_vinculado !== undefined && o.modo_vinculado !== '' ? o.modo_vinculado : o.modo_sugerido);
-    const prioRaw = o.prioridad;
-    const prio = prioRaw === '' || prioRaw === null || prioRaw === undefined
-      ? ''
-      : (isFinite(Number(prioRaw)) ? Math.max(1, Math.min(5, Math.round(Number(prioRaw)))) : '');
+    const impRaw = o.importancia !== undefined && o.importancia !== '' ? o.importancia : o.prioridad;
+    const impStr = (impRaw === '' || impRaw === null || impRaw === undefined) ? '' : String(impRaw).trim().replace(/^p/i, '');
+    const estRaw = o.estimado_m !== undefined && o.estimado_m !== '' ? o.estimado_m : o.peso;
     const out = {};
     PENDIENTES_HEADERS.forEach((h) => { out[h] = o[h] !== undefined && o[h] !== null ? o[h] : ''; });
     out.estado = normalizeTaskEstado_(o.estado);
-    out.prioridad = prio;
+    out.importancia = !impStr || !isFinite(Number(impStr)) ? '' : Math.max(1, Math.min(5, Math.round(Number(impStr))));
+    out.estimado_m = normalizeTaskEstimado_(estRaw);
     out.padre_id = padreId;
     out.modo_vinculado = modo;
     if (String(out.fecha_propuesta).length > 10) out.fecha_propuesta = String(out.fecha_propuesta).slice(0, 10);
@@ -212,25 +216,23 @@ function recalculateTaskMinutes_() {
 
 function buildTaskObj_(newId, p, idMap, todayStr, nowIso) {
   const padreId = normalizeTaskPadre_(p.padre_id !== undefined && p.padre_id !== '' ? p.padre_id : p.proyecto, idMap);
-  const est = normalizeTaskEstado_(p.estado);
-  const modo = normalizeTaskModo_(p.modo_vinculado !== undefined && p.modo_vinculado !== '' ? p.modo_vinculado : p.modo_sugerido);
+  const impRaw = p.importancia !== undefined ? p.importancia : p.prioridad;
+  const estRaw = p.estimado_m !== undefined ? p.estimado_m : p.peso;
   return {
-    id: newId, titulo: String(p.titulo || '').trim(), estado: est,
-    prioridad: normalizeTaskPrio_(p.prioridad, padreId, true), padre_id: padreId,
+    id: newId, titulo: String(p.titulo || '').trim(), estado: normalizeTaskEstado_(p.estado),
+    importancia: normalizeTaskPrio_(impRaw, padreId, true), padre_id: padreId,
     siguiente_paso_5m: String(p.siguiente_paso_5m || '').trim(),
     fecha_propuesta: String(p.fecha_propuesta || ''), fecha_limite: String(p.fecha_limite || ''),
-    modo_vinculado: modo, entorno: String(p.entorno || '').trim(),
-    area: String(p.area || '').trim(), peso: String(p.peso || '').trim(),
-    bloqueo: String(p.bloqueo || '').trim(), icono: String(p.icono || '').trim(),
+    modo_vinculado: normalizeTaskModo_(p.modo_vinculado !== undefined && p.modo_vinculado !== '' ? p.modo_vinculado : p.modo_sugerido),
+    entorno: String(p.entorno || '').trim(), area: String(p.area || '').trim(),
+    estimado_m: normalizeTaskEstimado_(estRaw), bloqueo: String(p.bloqueo || '').trim(), icono: String(p.icono || '').trim(),
     veces_postergada: 0, minutos_acumulados: 0, contexto: String(p.contexto || '').trim(),
     creado_en: todayStr, actualizado_en: nowIso, cerrado_en: ''
   };
 }
 
 function applyTaskMutations_(mutations) {
-  if (!Array.isArray(mutations) || !mutations.length) {
-    return { id_map: {}, applied: 0, pendientes: readPendientes_(), hechas_por_padre: readHechasPorPadre_() };
-  }
+  if (!Array.isArray(mutations) || !mutations.length) return { id_map: {}, applied: 0, pendientes: readPendientes_(), hechas_por_padre: readHechasPorPadre_() };
   const pendSs = getPlanificacionSpreadsheet_();
   const pendRes = getOrCreateSheet_(pendSs, SHEET_PENDIENTES, PENDIENTES_HEADERS);
   const hechasRes = getOrCreateSheet_(pendSs, SHEET_HECHAS, PENDIENTES_HEADERS);
@@ -240,7 +242,7 @@ function applyTaskMutations_(mutations) {
   const hVals = hechasRes.sheet.getDataRange().getValues();
   const ids = vals.slice(1).map((r) => String(r[cIdx('id')] || '').trim()).concat(hVals.slice(1).map((r) => String(r[hechasRes.headers.indexOf('id')] || '').trim())).filter(Boolean);
   const idMap = {}, logRows = [], nowIso = new Date().toISOString(), todayStr = nowIso.slice(0, 10);
-  const mutable = ['titulo', 'estado', 'prioridad', 'padre_id', 'siguiente_paso_5m', 'fecha_propuesta', 'fecha_limite', 'modo_vinculado', 'entorno', 'area', 'peso', 'bloqueo', 'icono', 'contexto'];
+  const mutable = ['titulo', 'estado', 'importancia', 'padre_id', 'siguiente_paso_5m', 'fecha_propuesta', 'fecha_limite', 'modo_vinculado', 'entorno', 'area', 'estimado_m', 'bloqueo', 'icono', 'contexto'];
   let applied = 0;
 
   mutations.forEach((mut) => {
@@ -265,8 +267,7 @@ function applyTaskMutations_(mutations) {
       logRows.push([nowIso, targetId, 'estado', oldEst, 'hecha', origen]);
       applied++; vals = pendRes.sheet.getDataRange().getValues();
     } else if (mut.op === 'postpone') {
-      const newDate = String((mut.payload && mut.payload.fecha_propuesta) || '');
-      const oldDate = cellDateStr_(vals[rowNum][cIdx('fecha_propuesta')]);
+      const newDate = String((mut.payload && mut.payload.fecha_propuesta) || ''), oldDate = cellDateStr_(vals[rowNum][cIdx('fecha_propuesta')]);
       const newCnt = newDate && (!oldDate || newDate > oldDate) ? Number(vals[rowNum][cIdx('veces_postergada')] || 0) + 1 : Number(vals[rowNum][cIdx('veces_postergada')] || 0);
       if (newDate) pendRes.sheet.getRange(rowNum + 1, cIdx('fecha_propuesta') + 1).setValue(newDate);
       pendRes.sheet.getRange(rowNum + 1, cIdx('veces_postergada') + 1).setValue(newCnt);
@@ -276,18 +277,18 @@ function applyTaskMutations_(mutations) {
     } else if (mut.op === 'update') {
       const p = mut.payload || {}, nextRow = rowToObj_(headers, vals[rowNum]);
       const nextPadre = p.padre_id !== undefined ? normalizeTaskPadre_(p.padre_id, idMap) : (p.proyecto !== undefined ? normalizeTaskPadre_(p.proyecto, idMap) : normalizeTaskPadre_(nextRow.padre_id, idMap));
+      const pImp = p.importancia !== undefined ? p.importancia : p.prioridad;
+      const pEst = p.estimado_m !== undefined ? p.estimado_m : p.peso;
       mutable.forEach((field) => {
         const val = field === 'padre_id' ? nextPadre
           : (field === 'modo_vinculado' ? (p.modo_vinculado !== undefined ? normalizeTaskModo_(p.modo_vinculado) : (p.modo_sugerido !== undefined ? normalizeTaskModo_(p.modo_sugerido) : undefined))
             : (field === 'estado' && p.estado !== undefined ? normalizeTaskEstado_(p.estado)
-              : (field === 'prioridad' && p.prioridad !== undefined ? normalizeTaskPrio_(p.prioridad, nextPadre, true) : p[field])));
+              : (field === 'importancia' && pImp !== undefined ? normalizeTaskPrio_(pImp, nextPadre, true)
+                : (field === 'estimado_m' && pEst !== undefined ? normalizeTaskEstimado_(pEst) : p[field]))));
         if (val === undefined) return;
         const oldVal = String(nextRow[field] === undefined || nextRow[field] === null ? '' : nextRow[field]);
         const newStr = String(val === null ? '' : val);
-        if (oldVal !== newStr) {
-          pendRes.sheet.getRange(rowNum + 1, cIdx(field) + 1).setValue(cellOut_(val));
-          logRows.push([nowIso, targetId, field, oldVal, newStr, origen]);
-        }
+        if (oldVal !== newStr) { pendRes.sheet.getRange(rowNum + 1, cIdx(field) + 1).setValue(cellOut_(val)); logRows.push([nowIso, targetId, field, oldVal, newStr, origen]); }
       });
       pendRes.sheet.getRange(rowNum + 1, cIdx('actualizado_en') + 1).setValue(nowIso);
       applied++; vals = pendRes.sheet.getDataRange().getValues();

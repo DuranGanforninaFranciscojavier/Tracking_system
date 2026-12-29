@@ -14,9 +14,16 @@ import {
 import { scheduleAutoSync } from '../sync.js';
 import {
   TASK_AREAS, TASK_ENTORNOS, TASK_ENTORNO_META, TASK_ESTADOS,
-  TASK_MODOS, TASK_MODO_META, TASK_PESOS, formatShortTaskLabel, getValidParentOptions
+  TASK_MODOS, TASK_MODO_META, formatShortTaskLabel, getValidParentOptions, parseEstimadoM
 } from '../utils/tasks.js';
 import { el, showToast } from './dom.js';
+
+function labeledField(labelText, controlEl) {
+  return el('label', { className: 'field' }, [
+    el('span', { className: 'micro-label', textContent: labelText }),
+    controlEl
+  ]);
+}
 
 /** Guarda una nueva tarea o actualiza una existente en caché local y cola remota. */
 export function upsertTaskAction(existingTask, payload) {
@@ -63,7 +70,7 @@ export function completeTaskAction(task) {
 }
 
 /**
- * Formulario compacto de alta / edición de nodo (sin exponer IDs P-XXX).
+ * Formulario compacto de alta / edición de nodo v3.3 con etiquetas <label> visibles en todos los campos.
  * @param {{ task?: object|null, initialParentId?: string, treeNodes?: object[], onSave?: () => void, onCancel?: () => void }} opts
  */
 export function createTaskEditorForm({ task = null, initialParentId = 'ninguno', treeNodes = [], onSave, onCancel }) {
@@ -76,11 +83,12 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
   const inEstado = el('select', { 'aria-label': 'Estado' }, TASK_ESTADOS.map((s) => el('option', { value: s, textContent: s })));
   inEstado.value = task?.estado || (initPadre !== 'ninguno' ? 'activa' : 'inbox');
 
-  const inPrio = el('select', { 'aria-label': 'Prioridad' }, [
+  const inImportancia = el('select', { 'aria-label': 'Importancia' }, [
     el('option', { value: '', textContent: 'Heredar' }),
-    ...([5, 4, 3, 2, 1].map((p) => el('option', { value: String(p), textContent: `P${p}` })))
+    ...([5, 4, 3, 2, 1].map((p) => el('option', { value: String(p), textContent: String(p) })))
   ]);
-  inPrio.value = task ? (task.prioridad !== null && task.prioridad !== '' ? String(task.prioridad) : '') : (initPadre !== 'ninguno' ? '' : '3');
+  const rawImp = task ? (task.importancia ?? task.prioridad) : null;
+  inImportancia.value = task ? (rawImp !== null && rawImp !== undefined && rawImp !== '' ? String(rawImp) : '') : (initPadre !== 'ninguno' ? '' : '3');
 
   const inPadre = el('select', { 'aria-label': 'Padre' }, [
     el('option', { value: 'ninguno', textContent: '— Raíz —' }),
@@ -95,10 +103,16 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
   inModo.value = task?.modo_vinculado || (initPadre === 'ninguno' ? 'gestion' : '');
 
   const inEntorno = el('select', { 'aria-label': 'Entorno' }, [
-    el('option', { value: '', textContent: 'Entorno' }),
+    el('option', { value: '', textContent: 'Sin definir' }),
     ...TASK_ENTORNOS.map((en) => el('option', { value: en, textContent: `${TASK_ENTORNO_META[en].icon} ${TASK_ENTORNO_META[en].label}` }))
   ]);
   inEntorno.value = task?.entorno || '';
+
+  const initEst = task ? (parseEstimadoM(task.estimado_m ?? task.peso) ?? '') : '';
+  const inEstimado = el('input', {
+    type: 'number', min: '1', max: '1440', step: '1', placeholder: 'ej. 30',
+    'aria-label': 'Estimación en minutos', value: initEst === '' ? '' : String(initEst)
+  });
 
   const inArea = el('select', { 'aria-label': 'Área' }, [
     el('option', { value: '', textContent: 'Heredar' }),
@@ -106,15 +120,10 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
   ]);
   inArea.value = task?.area || '';
 
-  const inPeso = el('select', { 'aria-label': 'Peso' }, [
-    el('option', { value: '', textContent: 'Peso' }),
-    ...TASK_PESOS.map((w) => el('option', { value: w, textContent: w }))
-  ]);
-  inPeso.value = task?.peso || '';
-
-  const inIcono = el('input', { type: 'text', placeholder: 'Emoji', value: task?.icono || '', maxLength: 4 });
+  const inPropuesta = el('input', { type: 'date', 'aria-label': 'Fecha propuesta', value: task?.fecha_propuesta || '' });
   const inLimite = el('input', { type: 'date', 'aria-label': 'Fecha límite', value: task?.fecha_limite || '' });
-  const inBloqueo = el('input', { type: 'text', placeholder: 'Bloqueo (si esperando)…', value: task?.bloqueo || '' });
+  const inIcono = el('input', { type: 'text', placeholder: 'Emoji', value: task?.icono || '', maxLength: 4 });
+  const inBloqueo = el('input', { type: 'text', placeholder: 'Si esperando…', value: task?.bloqueo || '' });
 
   const form = el('form', {
     className: 'inline-form task-editor-grid',
@@ -123,17 +132,19 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
       const titulo = inTitle.value.trim();
       if (!titulo) return;
       const padreId = inPadre.value || 'ninguno';
+      const estNum = inEstimado.value.trim() === '' ? '' : (parseEstimadoM(inEstimado.value) ?? '');
       const payload = {
         titulo,
         estado: inEstado.value,
-        prioridad: inPrio.value === '' ? (padreId === 'ninguno' ? 3 : '') : Number(inPrio.value),
+        importancia: inImportancia.value === '' ? (padreId === 'ninguno' ? 3 : '') : Number(inImportancia.value),
         padre_id: padreId,
         siguiente_paso_5m: inStep.value.trim(),
         modo_vinculado: inModo.value,
         entorno: inEntorno.value,
         area: inArea.value,
-        peso: inPeso.value,
+        estimado_m: estNum,
         icono: inIcono.value.trim(),
+        fecha_propuesta: inPropuesta.value,
         fecha_limite: inLimite.value,
         bloqueo: inBloqueo.value.trim()
       };
@@ -141,13 +152,14 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
       onSave?.();
     }
   }, [
-    inTitle,
-    inStep,
-    el('div', { className: 'form-grid-2' }, [inEstado, inPrio]),
-    el('div', { className: 'form-grid-2' }, [inPadre, inModo]),
-    el('div', { className: 'form-grid-2' }, [inEntorno, inPeso]),
-    el('div', { className: 'form-grid-2' }, [inArea, inLimite]),
-    el('div', { className: 'form-grid-2' }, [inIcono, inBloqueo]),
+    labeledField('Título', inTitle),
+    labeledField('Primer paso (5m)', inStep),
+    el('div', { className: 'form-grid-2' }, [labeledField('Estado', inEstado), labeledField('Importancia (1–5)', inImportancia)]),
+    el('div', { className: 'form-grid-2' }, [labeledField('Padre', inPadre), labeledField('Modo', inModo)]),
+    el('div', { className: 'form-grid-2' }, [labeledField('Entorno', inEntorno), labeledField('Estimación (min)', inEstimado)]),
+    el('div', { className: 'form-grid-2' }, [labeledField('Fecha propuesta', inPropuesta), labeledField('Fecha límite', inLimite)]),
+    el('div', { className: 'form-grid-2' }, [labeledField('Área', inArea), labeledField('Icono', inIcono)]),
+    labeledField('Bloqueo', inBloqueo),
     el('div', { className: 'row-actions', style: 'justify-content:flex-end;' }, [
       el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: 'Cancelar', onClick: () => onCancel?.() }),
       el('button', { type: 'submit', className: 'btn-xs btn-primary', textContent: isEdit ? 'Guardar' : '✓ Añadir' })

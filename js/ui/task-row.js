@@ -1,7 +1,7 @@
 /**
- * js/ui/task-row.js — Fila compacta de 1 línea y despliegue de acciones TS-13
+ * js/ui/task-row.js — Fila compacta de 1 línea y despliegue de acciones v3.3 (TS-16)
  */
-import { TASK_ENTORNO_META, TASK_MODO_META, TASK_PESO_DOTS, formatShortTaskLabel } from '../utils/tasks.js';
+import { TASK_ENTORNO_META, TASK_MODO_META, formatEstimadoM, formatShortTaskLabel } from '../utils/tasks.js';
 import { el } from './dom.js';
 
 function shortDue(dateStr) {
@@ -11,25 +11,15 @@ function shortDue(dateStr) {
 
 /**
  * Construye una fila de tarea compacta de 1 línea con detalle desplegable al tocar.
- * Nunca muestra IDs técnicos P-XXX.
+ * Nunca muestra IDs técnicos P-XXX ni etiquetas P1–P5.
  * @param {object} node — Nodo devuelto por buildTaskTree
- * @param {{
- *   expandedIds?: Set<string>,
- *   onToggle?: (id: string) => void,
- *   onStart?: (node: object) => void,
- *   onComplete?: (node: object) => void,
- *   onAddChild?: (node: object) => void,
- *   onEdit?: (node: object) => void,
- *   showSinDespiece?: boolean,
- *   childCountBadge?: number|null,
- *   taskMins?: number
- * }} ctx
+ * @param {object} ctx
  */
 export function createTaskRow(node, ctx = {}) {
   const expanded = Boolean(ctx.expandedIds?.has(node.id));
-  const prio = node.prioridad_efectiva || 3;
+  const imp = node.importancia_efectiva || 3;
   const envMeta = node.entorno ? TASK_ENTORNO_META[node.entorno] : null;
-  const pesoDots = node.peso ? TASK_PESO_DOTS[node.peso] : '';
+  const estLabel = formatEstimadoM(node.estimado_m_efectivo);
   const dueTxt = shortDue(node.fecha_limite);
   const titleSuffix = node.profundidad_real > 1
     ? (node.padre_icono ? ` ${node.padre_icono}` : '')
@@ -38,8 +28,8 @@ export function createTaskRow(node, ctx = {}) {
 
   const classes = [
     'task-row-wrap',
-    `prio-${Math.min(5, Math.max(1, prio))}`,
-    node.prioridad_heredada ? 'is-inherited' : '',
+    `prio-${Math.min(5, Math.max(1, imp))}`,
+    node.importancia_heredada ? 'is-inherited' : '',
     node.estado === 'esperando' ? 'is-waiting' : '',
     node.es_archivo ? 'is-archived' : ''
   ].filter(Boolean).join(' ');
@@ -54,7 +44,12 @@ export function createTaskRow(node, ctx = {}) {
   if (node.estado === 'esperando') {
     metaNodes.push(el('span', { className: 'task-lock', textContent: '⏳', title: node.bloqueo || 'Esperando' }));
   }
-  if (pesoDots) metaNodes.push(el('span', { className: 'task-peso', textContent: pesoDots, title: node.peso }));
+  if (estLabel) {
+    const estTitle = node.minutos_acumulados > 0 && node.tiempo_restante_m !== null
+      ? `Restante: ${formatEstimadoM(node.tiempo_restante_m) || '0m'}`
+      : (node.estimado_agregado ? 'Suma de subtareas abiertas' : 'Estimación');
+    metaNodes.push(el('span', { className: 'task-peso mono', textContent: `${node.estimado_agregado ? '∑' : ''}${estLabel}`, title: estTitle }));
+  }
   if (dueTxt) metaNodes.push(el('span', { className: 'task-due', textContent: dueTxt, title: node.fecha_limite }));
 
   const rowBtn = el('button', {
@@ -75,9 +70,13 @@ export function createTaskRow(node, ctx = {}) {
     const mins = Number(node.minutos_acumulados || 0) + Number(ctx.taskMinsMap?.[node.id] ?? ctx.taskMins ?? 0);
     const metaParts = [
       node.ruta?.length ? node.ruta.join(' / ') : '',
+      `Imp ${imp}${node.importancia_heredada ? ' (h)' : ''}`,
       node.area_efectiva || '',
       modoMeta ? `${modoMeta.icon} ${modoMeta.label}` : '',
-      mins > 0 ? `${mins}m` : ''
+      node.fecha_propuesta ? `📅 Pref: ${shortDue(node.fecha_propuesta)}` : '',
+      node.fecha_limite ? `⏰ Límite: ${shortDue(node.fecha_limite)}` : '',
+      mins > 0 ? `${mins}m hecho` : '',
+      mins > 0 && node.tiempo_restante_m !== null ? `Rest: ${formatEstimadoM(node.tiempo_restante_m) || '0m'}` : ''
     ].filter(Boolean);
 
     const actions = [

@@ -43,6 +43,7 @@ import {
 import { runAppsScriptTests } from './verify-apps-script.mjs';
 import { runTs14Tests } from './verify-ts14.mjs';
 import { runTs15Tests } from './verify-ts15.mjs';
+import { runTs16Tests } from './verify-ts16.mjs';
 
 // 1. time.js — corte 05:00, sueño cruzando medianoche, hito inteligente y eje Timeline dinámico
 assert.equal(computeLogicalDayIso(new Date(2026, 11, 27, 2, 30)), '2026-12-26');
@@ -226,7 +227,7 @@ const sampleTasks = [
   { id: 'P-021', titulo: 'Ciclo B', estado: 'activa', prioridad: 2, padre_id: 'P-020' }
 ];
 const tree = buildTaskTree(sampleTasks, { 'P-001': 2 });
-assert.equal(tree.byId.get('P-006').prioridad_efectiva, 5); assert.equal(tree.byId.get('P-006').prioridad_heredada, true);
+assert.equal(tree.byId.get('P-006').importancia_efectiva, 5); assert.equal(tree.byId.get('P-006').importancia_heredada, true);
 assert.equal(tree.byId.get('P-006').area_efectiva, 'Sistemas'); assert.equal(tree.byId.get('P-006').modo_efectivo, 'gestion');
 assert.equal(tree.byId.get('P-007').profundidad_real, 3); assert.equal(tree.byId.get('P-007').puede_tener_hijos, false);
 assert.equal(tree.byId.get('P-001').es_contenedor, true); assert.equal(tree.byId.get('P-001').progreso_pct, 67);
@@ -247,10 +248,11 @@ assert.equal(bands[0].fixed, true); assert.equal(bands[1].defaultOpen, true); as
 assert.deepEqual(filterTasksForBlockMode(sampleTasks, 'foco').map((n) => n.id), ['P-004']);
 assert.ok(filterTasksForBlockMode(sampleTasks, 'foco', { includeAll: true }).length >= 6);
 
-// 9. Pruebas Apps Script 3 capas (Code.gs + BackupRaw.gs + Planificacion.gs), TS-14 y TS-15
+// 9. Pruebas Apps Script 3 capas (Code.gs + BackupRaw.gs + Planificacion.gs), TS-14, TS-15 y TS-16
 runAppsScriptTests(FICHAS_DIARIAS_HEADERS, EVENT_HEADERS);
 runTs14Tests();
 runTs15Tests();
+runTs16Tests();
 
 // 10. Fronteras arquitectónicas: 0 DOM en núcleo y <= 300 L en todo .js/.css/.gs/.mjs
 const nonDomFiles = [
@@ -292,4 +294,4 @@ assert.equal((await pullDayRecord('2026-12-26')).fecha_iso, '2026-12-26');
 const rbRes = await rebuildTelemetryFromRaw();
 assert.equal(rbRes.ok, true); assert.equal(rbRes.days, 1); assert.equal(lastPostBody.action, 'rebuildTelemetry');
 
-console.log('OK — Tests v3.2.2 (TS-13..TS-15), árbol/herencia 20 cols, hitos-tramo, franjas dinámicas, 3 capas y <= 300 L superados.');
+console.log('OK — Tests v3.3 (TS-13..TS-16), árbol/herencia 20 cols, importancia/estimado_m, hitos-tramo, franjas dinámicas, 3 capas y <= 300 L superados.');
