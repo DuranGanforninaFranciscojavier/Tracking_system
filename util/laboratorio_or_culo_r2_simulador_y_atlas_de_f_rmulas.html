@@ -226,6 +226,8 @@
     .main {
       padding: 16px;
       min-width: 0;
+      container-type: inline-size;
+      container-name: workspace;
     }
     .tabs-bar {
       display: flex;
@@ -654,6 +656,42 @@
     .toast.show { opacity: 1; transform: translateY(0); }
 
     /* Responsive */
+    #formulaCardsContainer {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    #formulaCardsContainer .formula-card {
+      margin-bottom: 0;
+      min-width: 0;
+    }
+    @container workspace (min-width: 1020px) {
+      #formulaCardsContainer {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+      }
+      #formulaCardsContainer .formula-card {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr auto;
+        align-items: stretch;
+        gap: 12px;
+      }
+    }
+    @container workspace (min-width: 1120px) {
+      #tab-charts.active {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+      }
+      #tab-charts .card {
+        margin-bottom: 0;
+        min-width: 0;
+      }
+      #tab-charts .card:first-child {
+        grid-column: 1 / -1;
+      }
+    }
     @media (max-width: 1060px) {
       .focus-grid, .formula-card { grid-template-columns: 1fr; }
       .kpi-grid { grid-template-columns: repeat(3, 1fr); }
