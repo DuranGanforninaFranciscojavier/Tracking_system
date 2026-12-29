@@ -6,6 +6,7 @@
 import { SCHEMA_VERSION } from './schema.js';
 import { migrateFullBackupToV3 } from './migrate.js';
 import { normalizeWorkSchedule } from './utils/day-slots.js';
+import { normalizePlanningConfig } from './utils/calibration.js';
 
 export const STORE_KEYS = Object.freeze({
   DAY_PREFIX: 'ts_v3_day_',
@@ -21,7 +22,8 @@ export const STORE_KEYS = Object.freeze({
   TEMPLATES_CFG: 'ts_v3_templates_cfg',
   CUSTOM_CATALOG: 'ts_v3_custom_catalog',
   APPEARANCE: 'ts_v3_appearance',
-  WORK_SCHEDULE: 'ts_v3_work_schedule'
+  WORK_SCHEDULE: 'ts_v3_work_schedule',
+  PLANNING_CONFIG: 'ts_v3_planning_config'
 });
 
 const memoryFallback = new Map();
@@ -117,6 +119,25 @@ export function writeWorkSchedule(sched) {
   return clean;
 }
 
+export function readPlanningConfig() {
+  return normalizePlanningConfig(readJson(STORE_KEYS.PLANNING_CONFIG, null));
+}
+
+export function writePlanningConfig(cfg) {
+  const clean = normalizePlanningConfig(cfg);
+  writeJson(STORE_KEYS.PLANNING_CONFIG, clean);
+  return clean;
+}
+
+export function readAllLocalDayRecords() {
+  const out = [];
+  for (const k of listDayKeys()) {
+    const rec = readJson(k, null);
+    if (rec && rec.fecha_iso) out.push(rec);
+  }
+  return out;
+}
+
 export function applyFullBackup(backupData, enqueueFn, saveAppearanceFn) {
   const migrated = migrateFullBackupToV3(backupData);
   const dates = Object.keys(migrated.days);
@@ -130,5 +151,6 @@ export function applyFullBackup(backupData, enqueueFn, saveAppearanceFn) {
   if (migrated.custom_catalog) writeJson(STORE_KEYS.CUSTOM_CATALOG, migrated.custom_catalog);
   if (migrated.appearance) saveAppearanceFn(migrated.appearance);
   if (backupData?.horario_laboral) writeWorkSchedule(backupData.horario_laboral);
+  if (backupData?.planning_config) writePlanningConfig(backupData.planning_config);
   return { imported_days: dates.length };
 }

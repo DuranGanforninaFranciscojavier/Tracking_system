@@ -10,8 +10,8 @@ import { migrateRecordToV3 } from './migrate.js';
 import { clampRetroactiveStartM, computeLogicalDayIso, nowLogicalMins } from './utils/time.js';
 import { closeActiveSessionIntoDay } from './utils/span-milestones.js';
 import {
-  STORE_KEYS, applyFullBackup, buildFullBackup, readJson, readWorkSchedule,
-  remapTaskIdsInStorage, writeJson, writeWorkSchedule
+  STORE_KEYS, applyFullBackup, buildFullBackup, readAllLocalDayRecords, readJson,
+  readPlanningConfig, readWorkSchedule, remapTaskIdsInStorage, writeJson, writePlanningConfig, writeWorkSchedule
 } from './store-io.js';
 
 let activeDateIso = computeLogicalDayIso();
@@ -257,6 +257,9 @@ export function remapTaskIdsAcrossDays(idMap) {
 
 export const getWorkSchedule = () => readWorkSchedule();
 export const saveWorkSchedule = (s) => { const n = writeWorkSchedule(s); notify(); return n; };
+export const getPlanningConfig = () => readPlanningConfig();
+export const savePlanningConfig = (c) => { const n = writePlanningConfig(c); notify(); return n; };
+export const listLocalDayRecords = () => readAllLocalDayRecords();
 
 export function exportFullBackup() {
   return buildFullBackup({
@@ -265,7 +268,8 @@ export function exportFullBackup() {
     task_presets: getTaskPresets(),
     custom_catalog: getCustomCatalog(),
     appearance: getAppearance(),
-    horario_laboral: getWorkSchedule()
+    horario_laboral: getWorkSchedule(),
+    planning_config: getPlanningConfig()
   });
 }
 

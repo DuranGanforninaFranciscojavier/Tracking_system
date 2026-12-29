@@ -1,4 +1,4 @@
-# REPO_MAP — Tracking System v3.3 (TS-16)
+# REPO_MAP — Tracking System v3.4 (TS-18)
 
 Actualizado: 2026-12-29 · Tope duro: `<= 300` líneas por archivo `.js`/`.css`/`.gs`/`.mjs` · Cero DOM fuera de `js/main.js`, `js/ui/` y `js/views/`.
 
@@ -22,15 +22,15 @@ Actualizado: 2026-12-29 · Tope duro: `<= 300` líneas por archivo `.js`/`.css`/
 | `index.html` | 70 | Recurso |
 | `js/catalogs/axes-tags.js` | 119 | `EJE_1_META`, `EJE_2_META`, `COACTIVIDAD_META`, `OBJECT_TAGS_MATRIX`, `getSuggestedObjectTags` |
 | `js/catalogs/habits.js` | 278 | `HABIT_TIPOS`, `HABIT_ESTADOS_VIDA`, `HABIT_CADENCIAS`, `HABIT_FRANJAS`, `HABIT_GRUPOS`, `HABIT_FUNCTIONAL_GROUPS`, `HABIT_FUNCTIONAL_GROUP_META`, `MAX_RECOMMENDED_ACTIVE_HABITS`, `FRANJA_ORDER`, `FRANJA_LABELS`, `DEFAULT_HABITS_CATALOG`, `SPAN_MILESTONE_IDS`, `SPAN_MILESTONE_HABITS`, `isSpanMilestoneId`, `getSpanMilestoneDef`, `isSpanMilestoneBlock`, `getHabitFunctionalGroup`, `normalizeHabitDefinition`, `getHabitGroup`, `isHabitLinkable`, `getActiveHabitsForDay` |
-| `js/catalogs/task-presets.js` | 172 | `PRESET_LAYOUTS`, `PRESET_GROUPINGS`, `PRESET_ORDERS`, `DEFAULT_TASK_PRESETS`, `INBOX_VIEW_PRESET`, `ARCHIVO_VIEW_PRESET`, `normalizeTaskPreset`, `applyPresetToTasks`, `groupByPriorityBands` |
+| `js/catalogs/task-presets.js` | 184 | `PRESET_LAYOUTS`, `PRESET_GROUPINGS`, `PRESET_ORDERS`, `DEFAULT_TASK_PRESETS`, `INBOX_VIEW_PRESET`, `ARCHIVO_VIEW_PRESET`, `normalizeTaskPreset`, `applyPresetToTasks`, `groupByPriorityBands` |
 | `js/catalogs/templates.js` | 229 | `MAX_EMOTIONS_PER_RECORD`, `MAX_FACTORS_PER_RECORD`, `DEFAULT_FACTOR_CATALOGS`, `DEFAULT_EMOTIONS`, `EMOTION_ICONS`, `BLOCK_SYNTHESIS_TEMPLATE`, `DEFAULT_TEMPLATES_CATALOG`, `normalizeTemplateConfig`, `getTemplateById`, `mergeFactorCatalog`, `mergeEmotionCatalog` |
 | `js/main.js` | 114 | `navigateTo`, `initApp` |
 | `js/migrate.js` | 296 | `LEGACY_COACT_MAP`, `migrateLegacyBlockToV3`, `migrateRecordToV3`, `migrateFullBackupToV3` |
 | `js/projections.js` | 274 | `FICHAS_DIARIAS_HEADERS`, `EVENT_HEADERS`, `computeDayMetrics`, `projectDayToSheetRow`, `buildDailyCsv`, `buildAtomicEvents` |
 | `js/rebuild.js` | 97 | `buildTelemetryRebuildPayload`, `rebuildTelemetryFromRaw` |
 | `js/schema.js` | 291 | `SCHEMA_VERSION`, `VIEW_IDS`, `CHECKIN_IDS`, `JORNADA_TIPOS`, `EJE_1_INTENCION`, `NO_PRIMARY_TASK_MODES`, `EJE_2_COMPANIA`, `COACTIVIDAD_TIPOS`, `HABIT_RECORD_STATES`, `VALID_FONT_SIZES`, `normalizeFontSize`, `FONT_FAMILIES`, `generateId`, `clearPrimaryTaskIfRelaxMode`, `createTimeBlock`, `splitTimeBlockAtMidpoint`, `createActiveSession`, `finalizeActiveSession`, `createEmotionalRecord`, `createEmptyDayRecord`, `validateDayRecord` |
-| `js/store-io.js` | 134 | `STORE_KEYS`, `getStorage`, `readJson`, `writeJson`, `listDayKeys`, `remapTaskIdsInStorage`, `buildFullBackup`, `readWorkSchedule`, `writeWorkSchedule`, `applyFullBackup` |
-| `js/store.js` | 289 | `getActiveDateIso`, `setActiveDateIso`, `subscribe`, `getDayRecord`, `ensureDayRecord`, `getSyncQueue`, `enqueueDaySync`, `dequeueDaySync`, `saveDayRecord`, `saveDayPatch`, `startActiveSession`, `resetDayRecord`, `getHabitsCfg`, `saveHabitsCfg`, `getTemplatesCfg`, `saveTemplatesCfg`, `getHechasPorPadre`, `setHechasPorPadre`, `getTaskPresets`, `saveTaskPresets`, `getActiveLivePresetId`, `setActiveLivePresetId`, `getCustomCatalog`, `saveCustomCatalog`, `getAppearance`, `saveAppearance`, `getTasksCache`, `setTasksCache`, `getTasksQueue`, `enqueueTaskMutation`, `clearTasksQueue`, `remapTaskIdsAcrossDays`, `getWorkSchedule`, `saveWorkSchedule`, `exportFullBackup`, `importFullBackup`, `getState` |
+| `js/store-io.js` | 156 | `STORE_KEYS`, `getStorage`, `readJson`, `writeJson`, `listDayKeys`, `remapTaskIdsInStorage`, `buildFullBackup`, `readWorkSchedule`, `writeWorkSchedule`, `readPlanningConfig`, `writePlanningConfig`, `readAllLocalDayRecords`, `applyFullBackup` |
+| `js/store.js` | 293 | `getActiveDateIso`, `setActiveDateIso`, `subscribe`, `getDayRecord`, `ensureDayRecord`, `getSyncQueue`, `enqueueDaySync`, `dequeueDaySync`, `saveDayRecord`, `saveDayPatch`, `startActiveSession`, `resetDayRecord`, `getHabitsCfg`, `saveHabitsCfg`, `getTemplatesCfg`, `saveTemplatesCfg`, `getHechasPorPadre`, `setHechasPorPadre`, `getTaskPresets`, `saveTaskPresets`, `getActiveLivePresetId`, `setActiveLivePresetId`, `getCustomCatalog`, `saveCustomCatalog`, `getAppearance`, `saveAppearance`, `getTasksCache`, `setTasksCache`, `getTasksQueue`, `enqueueTaskMutation`, `clearTasksQueue`, `remapTaskIdsAcrossDays`, `getWorkSchedule`, `saveWorkSchedule`, `getPlanningConfig`, `savePlanningConfig`, `listLocalDayRecords`, `exportFullBackup`, `importFullBackup`, `getState` |
 | `js/sync.js` | 254 | `getSyncConfig`, `setSyncConfig`, `isSyncConfigured`, `pingSync`, `pushDayRecord`, `pullDayRecord`, `pullPendientes`, `pullBootstrap`, `fetchAllRawDays`, `postRebuildTelemetry`, `pushHabitsConfig`, `pushTemplatesConfig`, `flushTasksMutations`, `flushSyncQueue`, `scheduleAutoSync` |
 | `js/ui/block-card-layers.js` | 253 | `buildBlockLayers` |
 | `js/ui/block-card.js` | 202 | `createBlockCard`, `createBlockCardElement` |
@@ -41,35 +41,39 @@ Actualizado: 2026-12-29 · Tope duro: `<= 300` líneas por archivo `.js`/`.css`/
 | `js/ui/drive-panel.js` | 129 | `renderDrivePanel` |
 | `js/ui/dual-range.js` | 180 | `createDualTimeRange` |
 | `js/ui/emotion-editor.js` | 173 | `buildEmotionGrid`, `buildFactorSelector` |
-| `js/ui/ficha-tasks-card.js` | 166 | `renderFichaTasksCard` |
+| `js/ui/ficha-tasks-card.js` | 176 | `renderFichaTasksCard` |
 | `js/ui/float-slider.js` | 150 | `createFloatSlider` |
 | `js/ui/habits-config.js` | 223 | `renderHabitsConfigPanel` |
 | `js/ui/header-bar.js` | 145 | `initHeaderBar` |
 | `js/ui/inspector-panel.js` | 64 | `renderInspectorPanel` |
 | `js/ui/live-console.js` | 265 | `startLinkedLiveSession`, `renderLiveConsole` |
 | `js/ui/nonlinear-slider.js` | 109 | `createNonlinearPctSlider` |
-| `js/ui/preset-editor.js` | 139 | `createPresetEditorForm` |
+| `js/ui/planning-panel.js` | 138 | `buildPlanningCapacityCard` |
+| `js/ui/preset-editor.js` | 140 | `createPresetEditorForm` |
 | `js/ui/sleep-panel.js` | 158 | `buildDespertarAdaptiveBody`, `buildAcostarseAdaptiveBody` |
 | `js/ui/span-block-layers.js` | 207 | `buildSpanBlockLayers` |
 | `js/ui/task-editor.js` | 169 | `upsertTaskAction`, `completeTaskAction`, `createTaskEditorForm` |
 | `js/ui/task-list-renderer.js` | 148 | `renderPresetTaskList` |
-| `js/ui/task-row.js` | 99 | `createTaskRow` |
+| `js/ui/task-row.js` | 111 | `createTaskRow` |
 | `js/ui/tasks-habits-panel.js` | 251 | `renderTasksAndHabits` |
 | `js/ui/view-help.js` | 61 | `buildViewHelpCard` |
+| `js/utils/calibration.js` | 201 | `DEFAULT_PLANNING_CONFIG`, `normalizePlanningConfig`, `extractDayModeMinutes`, `computeAkrasiaProfile`, `computeTaskCalibration`, `computeCalibrationSummary` |
 | `js/utils/curves.js` | 103 | `roundFloat2`, `sliderPosToPct`, `pctToSliderPos`, `projectCoactivityMinutes`, `appendAccumulativeNote` |
 | `js/utils/day-slots.js` | 107 | `DEFAULT_WORK_SCHEDULE`, `FRANJA_META`, `normalizeWorkSchedule`, `resolveFranja`, `formatFranjaLabel`, `extractHHMMFromIso`, `buildTimestampIsoForHHMM` |
+| `js/utils/scheduler.js` | 293 | `scheduleModeQueue`, `buildSchedulePlan` |
 | `js/utils/span-milestones.js` | 210 | `SCREEN_COACT_TYPES`, `hasScreenCoactivity`, `findSpanMilestoneBlock`, `getActiveSpanMilestoneId`, `getSpanMilestoneStatus`, `deriveDuchaMomentoFromBlock`, `deriveMealNoPhoneState`, `closeActiveSessionIntoDay`, `startSpanMilestoneOnDay`, `finishSpanMilestoneOnDay`, `upsertManualSpanMilestoneBlock` |
 | `js/utils/tasks.js` | 286 | `MAX_TASK_DEPTH`, `TASK_ESTADOS`, `TASK_MODOS`, `TASK_ENTORNOS`, `TASK_AREAS`, `TASK_PESOS`, `TASK_PESO_DOTS`, `TASK_PESO_ORDER`, `TASK_ENTORNO_META`, `TASK_MODO_META`, `formatShortTaskLabel`, `resolveTaskShortLabel`, `LEGACY_PESO_TO_MIN`, `parseImportancia`, `parseEstimadoM`, `formatEstimadoM`, `normalizeTaskNode`, `buildTaskTree`, `getValidParentOptions`, `filterTasksForBlockMode` |
 | `js/utils/time.js` | 277 | `LOGICAL_DAY_CUTOFF_M`, `LOGICAL_DAY_END_M`, `AFTERNOON_WINDOW_MIN_M`, `AFTERNOON_WINDOW_MAX_M`, `SUENO_ZOOM_LAB`, `SUENO_ZOOM_FINDE`, `pad2`, `computeLogicalDayIso`, `shiftIsoDate`, `isWeekendIso`, `inferDaySegment`, `minsToHHMM`, `hhmmToLogicalMins`, `nowLogicalMins`, `clampRetroactiveStartM`, `formatDurationHM`, `computeAutoSleepMinutes`, `computeUncoveredWindowMinutes`, `inferSmartMilestone`, `getTimelineAxisBounds` |
-| `js/views/ajustes.js` | 244 | `viewMeta`, `renderView` |
+| `js/views/ajustes.js` | 245 | `viewMeta`, `renderView` |
 | `js/views/emocional.js` | 218 | `viewMeta`, `renderView` |
 | `js/views/ficha.js` | 230 | `viewMeta`, `renderView` |
 | `js/views/live.js` | 53 | `viewMeta`, `renderView` |
 | `js/views/timeline.js` | 288 | `viewMeta`, `renderView` |
 | `manifest.json` | 19 | Recurso |
-| `sw.js` | 115 | Recurso |
+| `sw.js` | 118 | Recurso |
 | `tests/verify-apps-script.mjs` | 254 | `runAppsScriptTests` |
 | `tests/verify-core.mjs` | 297 | Recurso |
 | `tests/verify-ts14.mjs` | 138 | `runTs14Tests` |
 | `tests/verify-ts15.mjs` | 158 | `runTs15Tests` |
 | `tests/verify-ts16.mjs` | 116 | `runTs16Tests` |
+| `tests/verify-ts18.mjs` | 138 | `runTs18Tests` |

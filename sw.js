@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tracking-system-v3-3-0';
+const CACHE_NAME = 'tracking-system-v3-4-0';
 const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',
@@ -25,6 +25,8 @@ const ASSETS = [
   './js/utils/span-milestones.js',
   './js/utils/curves.js',
   './js/utils/tasks.js',
+  './js/utils/calibration.js',
+  './js/utils/scheduler.js',
   './js/catalogs/axes-tags.js',
   './js/catalogs/habits.js',
   './js/catalogs/templates.js',
@@ -47,6 +49,7 @@ const ASSETS = [
   './js/ui/preset-editor.js',
   './js/ui/ficha-tasks-card.js',
   './js/ui/tasks-habits-panel.js',
+  './js/ui/planning-panel.js',
   './js/ui/span-block-layers.js',
   './js/ui/block-card-layers.js',
   './js/ui/block-card.js',

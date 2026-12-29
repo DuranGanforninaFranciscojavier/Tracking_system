@@ -3,11 +3,15 @@
  */
 import { ARCHIVO_VIEW_PRESET, INBOX_VIEW_PRESET } from '../catalogs/task-presets.js';
 import {
+  getActiveDateIso,
   getHechasPorPadre,
+  getPlanningConfig,
   getTaskPresets,
   getTasksCache,
+  listLocalDayRecords,
   saveTaskPresets
 } from '../store.js';
+import { buildSchedulePlan } from '../utils/scheduler.js';
 import { buildTaskTree } from '../utils/tasks.js';
 import { el, setChildren, showToast } from './dom.js';
 import { createPresetEditorForm } from './preset-editor.js';
@@ -39,6 +43,11 @@ export function renderFichaTasksCard(host, opts = {}) {
     const activePreset = getActivePreset(presets);
     const isSpecial = activePreset.id === INBOX_VIEW_PRESET.id || activePreset.id === ARCHIVO_VIEW_PRESET.id;
     const tree = buildTaskTree(getTasksCache(), getHechasPorPadre());
+    const schedule = buildSchedulePlan(tree, {
+      refDateIso: getActiveDateIso(),
+      dayRecords: listLocalDayRecords(),
+      planningConfig: getPlanningConfig()
+    });
     const listHost = el('div');
 
     const countShown = collapsed ? 0 : renderPresetTaskList(listHost, tree, activePreset, {
@@ -46,6 +55,7 @@ export function renderFichaTasksCard(host, opts = {}) {
       treeOpenIds,
       bandOpenState,
       liveMode: null,
+      scheduleMap: schedule.by_id,
       onRerender: render,
       onToggle: (id) => { if (expandedIds.has(id)) expandedIds.delete(id); else expandedIds.add(id); render(); },
       onStart: (node) => opts.onStartTaskSession?.(node),

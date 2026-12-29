@@ -21,6 +21,7 @@ import { applyAppearanceToDom, el, showToast } from '../ui/dom.js';
 import { renderDrivePanel } from '../ui/drive-panel.js';
 import { renderHabitsConfigPanel } from '../ui/habits-config.js';
 import { renderInspectorPanel } from '../ui/inspector-panel.js';
+import { buildPlanningCapacityCard } from '../ui/planning-panel.js';
 
 export const viewMeta = Object.freeze({
   id: 'ajustes',
@@ -78,7 +79,7 @@ export function renderView(container) {
 
   const tabsBar = el('div', { className: 'subtabs-bar' });
   const paneCard = el('section', { className: 'card' });
-  container.append(tabsBar, buildWorkScheduleCard(), paneCard);
+  container.append(tabsBar, buildWorkScheduleCard(), buildPlanningCapacityCard(), paneCard);
 
   function renderTabs() {
     tabsBar.replaceChildren(...SUBTABS.map(([id, lbl]) => el('button', {

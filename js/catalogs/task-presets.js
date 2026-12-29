@@ -6,7 +6,7 @@ import { TASK_MODOS } from '../utils/tasks.js';
 
 export const PRESET_LAYOUTS = Object.freeze(['lista', 'arbol', 'agrupada']);
 export const PRESET_GROUPINGS = Object.freeze(['ninguno', 'prioridad_bandas', 'entorno', 'area', 'remate']);
-export const PRESET_ORDERS = Object.freeze(['prioridad', 'fecha_limite', 'progreso_desc', 'peso_asc']);
+export const PRESET_ORDERS = Object.freeze(['prioridad', 'orden_plan', 'fecha_limite', 'progreso_desc', 'peso_asc']);
 
 const freezePreset = (p) => Object.freeze({
   ...p,
@@ -107,8 +107,20 @@ export function normalizeTaskPreset(raw) {
   };
 }
 
-function compareNodes(a, b, orden) {
-  if (orden === 'fecha_limite') {
+function compareNodes(a, b, orden, scheduleMap = null) {
+  if (orden === 'orden_plan' && scheduleMap && typeof scheduleMap.get === 'function') {
+    const sa = scheduleMap.get(a.id);
+    const sb = scheduleMap.get(b.id);
+    if (sa && sb) {
+      if (sa.en_riesgo !== sb.en_riesgo) return sa.en_riesgo ? -1 : 1;
+      if (sa.bloqueada !== sb.bloqueada) return sa.bloqueada ? 1 : -1;
+      if (sa.orden_plan !== sb.orden_plan) return sa.orden_plan - sb.orden_plan;
+      if (sa.t_fin_m !== sb.t_fin_m) return sa.t_fin_m - sb.t_fin_m;
+    } else if (sa || sb) {
+      return sa ? -1 : 1;
+    }
+  }
+  if (orden === 'fecha_limite' || orden === 'orden_plan') {
     const fa = a.fecha_limite || '9999-99-99';
     const fb = b.fecha_limite || '9999-99-99';
     if (fa !== fb) return fa.localeCompare(fb);
@@ -132,7 +144,7 @@ function matchesLegacyPesoBucket(estM, weights) {
  * Aplica los filtros y ordenación de un preset sobre un árbol generado con buildTaskTree.
  * @param {{ nodes: object[], byId: Map<string, object>, roots: object[] }} tree
  * @param {object} preset
- * @param {{ liveMode?: string|null }} [opts]
+ * @param {{ liveMode?: string|null, scheduleMap?: Map<string, object>|null }} [opts]
  */
 export function applyPresetToTasks(tree, preset, opts = {}) {
   const f = preset?.filtros || {};
@@ -155,7 +167,7 @@ export function applyPresetToTasks(tree, preset, opts = {}) {
     return true;
   });
 
-  filtered.sort((a, b) => compareNodes(a, b, preset?.orden || 'prioridad'));
+  filtered.sort((a, b) => compareNodes(a, b, preset?.orden || 'prioridad', opts.scheduleMap || null));
   return filtered;
 }
 

@@ -56,7 +56,8 @@ export function createPresetEditorForm({ preset = null, canDelete = false, onSav
   const inGroup = el('select', { 'aria-label': 'Agrupar' }, PRESET_GROUPINGS.map((g) => el('option', { value: g, textContent: g.replace('_', ' ') })));
   inGroup.value = preset?.agrupar_por || 'prioridad_bandas';
 
-  const inOrder = el('select', { 'aria-label': 'Orden' }, PRESET_ORDERS.map((o) => el('option', { value: o, textContent: o.replace('_', ' ') })));
+  const orderLabels = { prioridad: 'Importancia', orden_plan: 'Plan (ATC)', fecha_limite: 'Fecha límite', progreso_desc: 'Progreso', peso_asc: 'Estimación' };
+  const inOrder = el('select', { 'aria-label': 'Orden' }, PRESET_ORDERS.map((o) => el('option', { value: o, textContent: orderLabels[o] || o.replace('_', ' ') })));
   inOrder.value = preset?.orden || 'prioridad';
 
   const inModo = el('select', { 'aria-label': 'Modo' }, [

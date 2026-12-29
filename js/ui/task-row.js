@@ -50,7 +50,13 @@ export function createTaskRow(node, ctx = {}) {
       : (node.estimado_agregado ? 'Suma de subtareas abiertas' : 'Estimación');
     metaNodes.push(el('span', { className: 'task-peso mono', textContent: `${node.estimado_agregado ? '∑' : ''}${estLabel}`, title: estTitle }));
   }
-  if (dueTxt) metaNodes.push(el('span', { className: 'task-due', textContent: dueTxt, title: node.fecha_limite }));
+  const sched = ctx.scheduleMap?.get?.(node.id) || null;
+  if (dueTxt) {
+    const dueTitle = sched?.holgura_d !== null && sched?.holgura_d !== undefined
+      ? `${node.fecha_limite} · Holgura ${sched.holgura_d >= 0 ? '+' : ''}${sched.holgura_d}d`
+      : node.fecha_limite;
+    metaNodes.push(el('span', { className: 'task-due', textContent: `${sched?.en_riesgo ? '⚠️' : ''}${dueTxt}`, title: dueTitle }));
+  }
 
   const rowBtn = el('button', {
     type: 'button',
@@ -68,6 +74,9 @@ export function createTaskRow(node, ctx = {}) {
   if (expanded) {
     const modoMeta = TASK_MODO_META[node.modo_efectivo];
     const mins = Number(node.minutos_acumulados || 0) + Number(ctx.taskMinsMap?.[node.id] ?? ctx.taskMins ?? 0);
+    const holgTxt = sched && sched.holgura_m !== null
+      ? (sched.holgura_m < 0 ? `⚠️ Retraso ${formatEstimadoM(Math.abs(sched.holgura_m))}` : `Holgura +${formatEstimadoM(sched.holgura_m) || '0m'}`)
+      : '';
     const metaParts = [
       node.ruta?.length ? node.ruta.join(' / ') : '',
       `Imp ${imp}${node.importancia_heredada ? ' (h)' : ''}`,
@@ -75,6 +84,9 @@ export function createTaskRow(node, ctx = {}) {
       modoMeta ? `${modoMeta.icon} ${modoMeta.label}` : '',
       node.fecha_propuesta ? `📅 Pref: ${shortDue(node.fecha_propuesta)}` : '',
       node.fecha_limite ? `⏰ Límite: ${shortDue(node.fecha_limite)}` : '',
+      sched?.fecha_fin_est ? `🗓️ Fin est: ${shortDue(sched.fecha_fin_est)}` : '',
+      holgTxt,
+      sched?.en_sprint ? 'Sprint ✓' : '',
       mins > 0 ? `${mins}m hecho` : '',
       mins > 0 && node.tiempo_restante_m !== null ? `Rest: ${formatEstimadoM(node.tiempo_restante_m) || '0m'}` : ''
     ].filter(Boolean);

@@ -127,7 +127,7 @@ function renderTree(tree, filteredIds, ctx) {
  * @returns {number} Cantidad de tareas mostradas
  */
 export function renderPresetTaskList(host, tree, preset, ctx = {}) {
-  const nodes = applyPresetToTasks(tree, preset, { liveMode: ctx.liveMode });
+  const nodes = applyPresetToTasks(tree, preset, { liveMode: ctx.liveMode, scheduleMap: ctx.scheduleMap || null });
   let content;
   if (preset.layout === 'arbol') {
     const filteredIds = new Set(nodes.map((n) => n.id));

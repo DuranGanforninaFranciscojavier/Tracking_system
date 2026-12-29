@@ -5,18 +5,12 @@ import { createTimeBlock } from '../schema.js';
 import { getActiveHabitsForDay } from '../catalogs/habits.js';
 import { computeDayMetrics } from '../projections.js';
 import {
-  ensureDayRecord,
-  getActiveDateIso,
-  getActiveLivePresetId,
-  getDayRecord,
-  getHabitsCfg,
-  getHechasPorPadre,
-  getTaskPresets,
-  getTasksCache,
-  saveDayRecord,
-  setActiveLivePresetId
+  ensureDayRecord, getActiveDateIso, getActiveLivePresetId, getDayRecord, getHabitsCfg,
+  getHechasPorPadre, getPlanningConfig, getTaskPresets, getTasksCache, listLocalDayRecords,
+  saveDayRecord, setActiveLivePresetId
 } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
+import { buildSchedulePlan } from '../utils/scheduler.js';
 import { buildTaskTree } from '../utils/tasks.js';
 import { nowLogicalMins, shiftIsoDate } from '../utils/time.js';
 import { el, setChildren } from './dom.js';
@@ -86,6 +80,11 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
     const activeIdx = Math.max(0, livePresets.findIndex((p) => p.id === savedId));
     const activePreset = livePresets[activeIdx];
     const tree = buildTaskTree(getTasksCache(), getHechasPorPadre());
+    const schedule = buildSchedulePlan(tree, {
+      refDateIso: fechaIso,
+      dayRecords: listLocalDayRecords(),
+      planningConfig: getPlanningConfig()
+    });
     const metrics = computeDayMetrics(day, { habitsCfg: getHabitsCfg() });
 
     const listHost = el('div');
@@ -94,6 +93,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
       treeOpenIds,
       bandOpenState,
       liveMode,
+      scheduleMap: schedule.by_id,
       onRerender: renderTasks,
       onToggle: (id) => { if (expandedTaskIds.has(id)) expandedTaskIds.delete(id); else expandedTaskIds.add(id); renderTasks(); },
       onStart: (node) => opts.onStartTaskSession?.(node),
