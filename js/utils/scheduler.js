@@ -253,7 +253,9 @@ export function buildSchedulePlan(tree, opts = {}) {
   const akrasia = computeAkrasiaProfile(opts.dayRecords || [], cfg, refDateIso);
   const allNodes = Array.isArray(tree?.nodes) ? tree.nodes : [];
 
-  const leafEligible = allNodes.filter((n) => n && n.es_hoja && !n.es_archivo && (n.estado === 'activa' || n.estado === 'esperando'));
+  const leafEligible = allNodes.filter((n) => n && n.es_hoja && !n.es_archivo && (
+    n.estado === 'activa' || n.estado === 'esperando' || (n.estado === 'inbox' && Number(n.estimado_m_efectivo) > 0)
+  ));
   const byMode = {};
   const sprintSummary = {};
   const byId = new Map();

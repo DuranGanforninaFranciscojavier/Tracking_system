@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   buildTaskTree, formatEstimadoM, normalizeTaskNode, parseEstimadoM, parseImportancia
 } from '../js/utils/tasks.js';
-import { applyPresetToTasks, DEFAULT_TASK_PRESETS, groupByPriorityBands } from '../js/catalogs/task-presets.js';
+import { groupByImportanceBands } from '../js/catalogs/task-views.js';
 
 export function runTs16Tests() {
   // 1. parseImportancia: numérico puro 1..5, defensivo P1..P5, null para vacío o fuera de rango
@@ -103,14 +103,8 @@ export function runTs16Tests() {
   assert.equal(tree.byId.get('P-006').importancia_heredada, false);
   assert.equal(tree.byId.get('P-007').es_archivo, true);
 
-  // 5. Bandas de importancia puramente numéricas (nunca P1-P5) y orden por estimado_m_efectivo
-  const bands = groupByPriorityBands([parent, childA, fallbackParent]);
+  // 5. Bandas de importancia puramente numéricas (nunca P1-P5)
+  const bands = groupByImportanceBands([parent, childA, fallbackParent]);
   assert.deepEqual(bands.map((b) => b.label), ['5', '3–4', '1–2']);
   assert.ok(bands.every((b) => !/P[1-5]/i.test(b.label)));
-
-  const rafagas = DEFAULT_TASK_PRESETS.find((p) => p.id === 'rafagas');
-  if (rafagas) {
-    const res = applyPresetToTasks(tree, rafagas);
-    assert.ok(Array.isArray(res));
-  }
 }

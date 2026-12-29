@@ -36,6 +36,7 @@ function setInfoMode(next) {
 function resolveViewId(rawHash) {
   const cleaned = String(rawHash || '').replace(/^#\/?/, '').trim();
   if (cleaned === 'buenos-dias') return 'live';
+  if (cleaned === 'estadisticas') return 'ficha';
   return Object.prototype.hasOwnProperty.call(VIEWS, cleaned) ? cleaned : DEFAULT_VIEW;
 }
 

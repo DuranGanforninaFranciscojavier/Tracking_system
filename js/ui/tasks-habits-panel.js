@@ -1,13 +1,13 @@
 /**
- * js/ui/tasks-habits-panel.js — Bandeja Live con bucle de presets y Hábitos de hoy (TS-13)
+ * js/ui/tasks-habits-panel.js — Bandeja Live con navegación 2+4 de Tareas y Hábitos de hoy (TS-17)
  */
 import { createTimeBlock } from '../schema.js';
 import { getActiveHabitsForDay } from '../catalogs/habits.js';
 import { computeDayMetrics } from '../projections.js';
 import {
-  ensureDayRecord, getActiveDateIso, getActiveLivePresetId, getDayRecord, getHabitsCfg,
-  getHechasPorPadre, getPlanningConfig, getTaskPresets, getTasksCache, listLocalDayRecords,
-  saveDayRecord, setActiveLivePresetId
+  ensureDayRecord, getActiveDateIso, getActiveTaskView, getDayRecord, getExplorerWagons,
+  getHabitsCfg, getHechasPorPadre, getPlanningConfig, getTasksCache, listLocalDayRecords,
+  saveDayRecord, saveExplorerWagons, setActiveTaskView
 } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
 import { buildSchedulePlan } from '../utils/scheduler.js';
@@ -16,7 +16,9 @@ import { nowLogicalMins, shiftIsoDate } from '../utils/time.js';
 import { el, setChildren } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
 import { completeTaskAction, createTaskEditorForm } from './task-editor.js';
-import { renderPresetTaskList } from './task-list-renderer.js';
+import { renderExplorerView } from './task-explorer.js';
+import { renderTaskViewContent } from './task-list-renderer.js';
+import { buildTaskViewsNav } from './task-views-nav.js';
 
 function countWeeklyCompletions(habitId, refFechaIso) {
   let count = 0;
@@ -51,7 +53,7 @@ function syncHabitAutoBlock(day, habit, reg) {
 }
 
 /**
- * Renderiza tarjetas colapsables de Tareas (solo preset activo con botón de bucle) y Hábitos de hoy.
+ * Renderiza tarjetas colapsables de Tareas (navegación 2+4 + Explorar) y Hábitos de hoy en Live.
  * @param {HTMLElement} tasksHost
  * @param {HTMLElement} habitsHost
  * @param {{ onStartTaskSession?: (task: object) => void }} [opts]
@@ -60,25 +62,19 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
   let taskFormState = null; // { task: object|null, parentId: string }
   let tasksCollapsed = false;
   let habitsCollapsed = false;
+  let secondaryMenuOpen = false;
+  let explorerBreadcrumbs = [];
+  let explorerOrder = 'orden_plan';
+  let sofaOrder = 'orden_plan';
   const expandedTaskIds = new Set();
   const treeOpenIds = new Set();
-  const bandOpenState = { p34: true, p12: false };
+  const bandOpenState = {};
   const expandedMeta = new Set();
-
-  function getLivePresets() {
-    const all = getTaskPresets();
-    const inLive = all.filter((p) => p.en_live);
-    return inLive.length ? inLive : [all[0]];
-  }
 
   function renderTasks() {
     const fechaIso = getActiveDateIso();
     const day = ensureDayRecord(fechaIso);
-    const liveMode = day.checkins?.active_session?.eje_1_intencion || null;
-    const livePresets = getLivePresets();
-    const savedId = getActiveLivePresetId();
-    const activeIdx = Math.max(0, livePresets.findIndex((p) => p.id === savedId));
-    const activePreset = livePresets[activeIdx];
+    const activeViewId = getActiveTaskView();
     const tree = buildTaskTree(getTasksCache(), getHechasPorPadre());
     const schedule = buildSchedulePlan(tree, {
       refDateIso: fechaIso,
@@ -87,37 +83,58 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
     });
     const metrics = computeDayMetrics(day, { habitsCfg: getHabitsCfg() });
 
-    const listHost = el('div');
-    const countShown = tasksCollapsed ? 0 : renderPresetTaskList(listHost, tree, activePreset, {
+    const sharedCtx = {
       expandedIds: expandedTaskIds,
       treeOpenIds,
       bandOpenState,
-      liveMode,
       scheduleMap: schedule.by_id,
+      sofaOrder,
+      taskMinsMap: metrics.task_mins,
       onRerender: renderTasks,
       onToggle: (id) => { if (expandedTaskIds.has(id)) expandedTaskIds.delete(id); else expandedTaskIds.add(id); renderTasks(); },
       onStart: (node) => opts.onStartTaskSession?.(node),
       onComplete: (node) => { completeTaskAction(node); renderTasks(); },
       onAddChild: (node) => { tasksCollapsed = false; taskFormState = { task: null, parentId: node.id }; renderTasks(); },
       onEdit: (node) => { tasksCollapsed = false; taskFormState = { task: node, parentId: node.padre_id }; renderTasks(); },
-      taskMinsMap: metrics.task_mins
-    });
+      onSofaOrderChange: (ord) => { sofaOrder = ord; renderTasks(); },
+      onWagonsChange: (nextWagons) => { saveExplorerWagons(nextWagons); explorerBreadcrumbs = []; renderTasks(); },
+      onOrderChange: (ord) => { explorerOrder = ord; renderTasks(); },
+      onPushCrumb: (crumb) => { explorerBreadcrumbs = [...explorerBreadcrumbs, crumb]; renderTasks(); },
+      onPopCrumb: () => { explorerBreadcrumbs = explorerBreadcrumbs.slice(0, -1); renderTasks(); },
+      onResetCrumbs: () => { explorerBreadcrumbs = []; renderTasks(); }
+    };
 
-    const loopBtn = el('button', {
-      type: 'button',
-      className: 'preset-loop-btn',
-      title: 'Siguiente vista',
-      'aria-label': `Cambiar vista de tareas (actual: ${activePreset.nombre})`,
-      onClick: () => {
-        const nextPreset = livePresets[(activeIdx + 1) % livePresets.length];
-        setActiveLivePresetId(nextPreset.id);
+    const listHost = el('div');
+    let countShown = 0;
+    if (!tasksCollapsed) {
+      if (activeViewId === 'explorar') {
+        countShown = renderExplorerView(listHost, tree, {
+          wagons: getExplorerWagons(),
+          breadcrumbs: explorerBreadcrumbs,
+          order: explorerOrder
+        }, sharedCtx);
+      } else {
+        countShown = renderTaskViewContent(listHost, activeViewId, tree, sharedCtx);
+      }
+    }
+
+    const { navRow, secondaryMenu, infoDesc } = buildTaskViewsNav({
+      activeViewId,
+      menuOpen: secondaryMenuOpen && !tasksCollapsed,
+      countShown,
+      collapsed: tasksCollapsed,
+      onSelectView: (id) => {
+        setActiveTaskView(id);
+        secondaryMenuOpen = false;
         tasksCollapsed = false;
         renderTasks();
+      },
+      onToggleMenu: () => {
+        secondaryMenuOpen = !secondaryMenuOpen;
+        if (secondaryMenuOpen) tasksCollapsed = false;
+        renderTasks();
       }
-    }, [
-      el('span', { textContent: `${activePreset.icono} ${activePreset.nombre}` }),
-      livePresets.length > 1 ? el('span', { className: 'loop-hint', textContent: '↻' }) : null
-    ]);
+    });
 
     const form = !tasksCollapsed && taskFormState
       ? createTaskEditorForm({
@@ -130,11 +147,8 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
       : null;
 
     setChildren(tasksHost, [el('section', { className: 'card' }, [
-      el('div', { className: 'card-header' }, [
-        el('div', { className: 'row-actions', style: 'gap:0.4rem;' }, [
-          loopBtn,
-          !tasksCollapsed ? el('span', { className: 'pill mono', textContent: String(countShown) }) : null
-        ]),
+      el('div', { className: 'card-header task-tray-head' }, [
+        navRow,
         el('div', { className: 'row-actions' }, [
           el('button', {
             type: 'button',
@@ -155,10 +169,12 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
             'aria-label': 'Colapsar o desplegar Tareas',
             'aria-expanded': String(!tasksCollapsed),
             textContent: tasksCollapsed ? '▸' : '▾',
-            onClick: () => { tasksCollapsed = !tasksCollapsed; renderTasks(); }
+            onClick: () => { tasksCollapsed = !tasksCollapsed; secondaryMenuOpen = false; renderTasks(); }
           })
         ])
       ]),
+      secondaryMenu,
+      infoDesc,
       form,
       tasksCollapsed ? null : listHost
     ])]);

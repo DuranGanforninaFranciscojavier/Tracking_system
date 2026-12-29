@@ -5,7 +5,7 @@
 import { FONT_FAMILIES, SCHEMA_VERSION, createActiveSession, createEmptyDayRecord, normalizeFontSize } from './schema.js';
 import { DEFAULT_HABITS_CATALOG, normalizeHabitDefinition } from './catalogs/habits.js';
 import { DEFAULT_TEMPLATES_CATALOG, normalizeTemplateConfig } from './catalogs/templates.js';
-import { DEFAULT_TASK_PRESETS, normalizeTaskPreset } from './catalogs/task-presets.js';
+import { TASK_VIEW_IDS, normalizeExplorerWagons } from './catalogs/task-views.js';
 import { migrateRecordToV3 } from './migrate.js';
 import { clampRetroactiveStartM, computeLogicalDayIso, nowLogicalMins } from './utils/time.js';
 import { closeActiveSessionIntoDay } from './utils/span-milestones.js';
@@ -167,28 +167,27 @@ export function setHechasPorPadre(map) {
   notify();
 }
 
-export function getTaskPresets() {
-  const saved = readJson(STORE_KEYS.TASK_PRESETS, null);
-  const src = Array.isArray(saved) && saved.length > 0 ? saved : DEFAULT_TASK_PRESETS;
-  const clean = src.map(normalizeTaskPreset).filter(Boolean);
-  return clean.length > 0 ? clean : DEFAULT_TASK_PRESETS.map(normalizeTaskPreset);
+export function getActiveTaskView() {
+  const saved = readJson(STORE_KEYS.ACTIVE_TASK_VIEW, 'ahora');
+  return TASK_VIEW_IDS.includes(saved) ? saved : 'ahora';
 }
 
-export function saveTaskPresets(presetsArr) {
-  const clean = (Array.isArray(presetsArr) ? presetsArr : []).map(normalizeTaskPreset).filter(Boolean);
-  const finalArr = clean.length > 0 ? clean : DEFAULT_TASK_PRESETS.map(normalizeTaskPreset);
-  writeJson(STORE_KEYS.TASK_PRESETS, finalArr);
+export function setActiveTaskView(viewId) {
+  const clean = TASK_VIEW_IDS.includes(viewId) ? viewId : 'ahora';
+  writeJson(STORE_KEYS.ACTIVE_TASK_VIEW, clean);
   notify();
-  return finalArr;
+  return clean;
 }
 
-export function getActiveLivePresetId() {
-  return readJson(STORE_KEYS.ACTIVE_LIVE_PRESET, null);
+export function getExplorerWagons() {
+  return normalizeExplorerWagons(readJson(STORE_KEYS.EXPLORER_WAGONS, null));
 }
 
-export function setActiveLivePresetId(presetId) {
-  writeJson(STORE_KEYS.ACTIVE_LIVE_PRESET, presetId ? String(presetId) : null);
+export function saveExplorerWagons(wagonsArr) {
+  const clean = normalizeExplorerWagons(wagonsArr);
+  writeJson(STORE_KEYS.EXPLORER_WAGONS, clean);
   notify();
+  return clean;
 }
 
 export function getCustomCatalog() {
@@ -265,7 +264,7 @@ export function exportFullBackup() {
   return buildFullBackup({
     habits_cfg: getHabitsCfg(),
     templates_cfg: getTemplatesCfg(),
-    task_presets: getTaskPresets(),
+    explorer_wagons: getExplorerWagons(),
     custom_catalog: getCustomCatalog(),
     appearance: getAppearance(),
     horario_laboral: getWorkSchedule(),

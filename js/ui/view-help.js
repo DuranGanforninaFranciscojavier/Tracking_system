@@ -9,7 +9,7 @@ const HELP_BY_VIEW = Object.freeze({
     items: Object.freeze([
       'Hitos: pulsa para marcar ahora; vuelve a pulsar el hito abierto para ocultar su panel. En no laborables se oculta Llegada.',
       'Tramo: inicia una sesión y añade compañía, detalle o paralelo. Los chips de tareas se filtran por el modo activo (toggle «Todas»).',
-      'Bandeja de tareas: el botón de la cabecera rota en bucle entre los presets marcados con «En Live». Bandas P5 (fija), P3–4 y P1–2.'
+      'Bandeja de tareas 2+4: Ahora (El Oráculo) y Explorar (vagones arrastrables) en 1 toque; Otras ▾ despliega Sofá, Salidas, Mapa y Archivo.'
     ])
   }),
   timeline: Object.freeze({
@@ -29,10 +29,10 @@ const HELP_BY_VIEW = Object.freeze({
     ])
   }),
   ficha: Object.freeze({
-    title: 'Ayuda · Ficha',
+    title: 'Ayuda · Estadísticas',
     items: Object.freeze([
-      'Los acordeones superiores resumen hitos, actividad, emocional y sueño del día seleccionado.',
-      'La tarjeta inferior «Tareas y Presets» es global (independiente de la fecha): gestiona presets, Inbox, Archivo y árbol 3 niveles.',
+      'Los acordeones resumen hitos, actividad, emocional, sueño y métricas de planificación (C_real, α y Calibración Predictiva).',
+      'Todas las vistas de tareas viven ahora directamente en la pestaña Live (navegación 2+4).',
       'Los huecos sin datos permanecen vacíos (null). La nota breve se concatena con " | " sin sobrescribir apuntes previos.'
     ])
   }),

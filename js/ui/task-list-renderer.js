@@ -1,96 +1,72 @@
 /**
- * js/ui/task-list-renderer.js — Renderizador de listas por bandas, grupos, Remate y Árbol (TS-13)
+ * js/ui/task-list-renderer.js — Renderizador de vistas Ahora, Sofá, Salidas, Mapa, Archivo y aviso Inbox (TS-17)
  */
-import { applyPresetToTasks, groupByPriorityBands } from '../catalogs/task-presets.js';
-import { TASK_ENTORNO_META, formatShortTaskLabel } from '../utils/tasks.js';
+import {
+  computeAhoraView,
+  computeArchivoView,
+  computeMapaView,
+  computeSalidasView,
+  computeSofaView
+} from '../catalogs/task-views.js';
 import { el, setChildren } from './dom.js';
 import { createTaskRow } from './task-row.js';
 
-function renderBands(nodes, ctx) {
-  const bands = groupByPriorityBands(nodes);
-  const openState = ctx.bandOpenState || {};
-  const els = bands.filter((b) => b.items.length > 0).map((b) => {
-    const itemsEl = el('div', { className: 'prio-band-items' }, b.items.map((n) => createTaskRow(n, ctx)));
-    if (b.fixed) {
-      return el('div', { className: 'prio-band' }, [
-        el('div', { className: 'prio-band-fixed-head' }, [
-          el('span', { textContent: b.label }),
-          el('span', { className: 'pill mono', textContent: String(b.items.length) })
-        ]),
-        itemsEl
-      ]);
-    }
-    const isOpen = openState[b.id] !== undefined ? openState[b.id] : b.defaultOpen;
+/**
+ * Agrupación superior naranja de la Regla Universal Inbox cuando faltan campos clave.
+ * @param {Array<{ node: object, missingFields: string[] }>} missingEntries
+ * @param {object} ctx
+ * @param {string} [subtitle]
+ */
+export function renderMissingInboxBanner(missingEntries, ctx, subtitle = 'Completa los datos para incluirlas en el plan') {
+  if (!Array.isArray(missingEntries) || missingEntries.length === 0) return null;
+  return el('details', { className: 'task-inbox-alert', open: true }, [
+    el('summary', {}, [
+      el('span', { textContent: '⚠️ Sin clasificar / Faltan datos' }),
+      el('span', { className: 'prio-band-right' }, [
+        el('span', { className: 'pill pill-warn mono', textContent: String(missingEntries.length) })
+      ])
+    ]),
+    el('div', { className: 'task-inbox-alert-body' }, [
+      el('div', { className: 'subtext', textContent: subtitle }),
+      el('div', { className: 'prio-band-items', style: 'padding:0;' },
+        missingEntries.map(({ node, missingFields }) => createTaskRow(node, { ...ctx, missingFields }))
+      )
+    ])
+  ]);
+}
+
+function renderGroupAccordions(groups, ctx, prefix) {
+  if (!groups.length) return null;
+  return el('div', { className: 'task-band-list' }, groups.map((g) => {
+    const key = `${prefix}:${g.id}`;
+    const isOpen = ctx.bandOpenState?.[key] !== undefined ? ctx.bandOpenState[key] : (g.defaultOpen !== false);
     return el('details', {
       className: 'prio-band',
       open: isOpen,
-      onToggle: (e) => { if (ctx.bandOpenState) ctx.bandOpenState[b.id] = e.currentTarget.open; }
+      onToggle: (e) => { if (ctx.bandOpenState) ctx.bandOpenState[key] = e.currentTarget.open; }
     }, [
       el('summary', {}, [
-        el('span', { textContent: b.label }),
-        el('span', { className: 'prio-band-right' }, [
-          el('span', { className: 'pill mono', textContent: String(b.items.length) })
-        ])
+        el('span', { textContent: g.label }),
+        el('span', { className: 'prio-band-right' }, [el('span', { className: 'pill mono', textContent: String(g.items.length) })])
       ]),
-      itemsEl
-    ]);
-  });
-  return els.length ? el('div', { className: 'task-band-list' }, els) : el('div', { className: 'empty-hint', textContent: 'Sin tareas' });
-}
-
-function renderRemate(nodes, ctx) {
-  if (!nodes.length) return el('div', { className: 'empty-hint', textContent: 'Sin tareas' });
-  return el('div', { className: 'task-band-list' }, nodes.map((n) => {
-    const nextLeaf = n.siguiente_hijo;
-    const label = `${n.icono ? `${n.icono} ` : ''}${formatShortTaskLabel(n.titulo, 3)}`;
-    return el('div', { className: 'remate-card' }, [
-      el('div', { className: 'remate-top' }, [
-        el('span', { className: 'remate-title', textContent: label, title: n.titulo }),
-        el('span', { className: 'remate-pct', textContent: `${n.progreso_pct}% · ${n.hechas_hijos_n}/${n.total_hijos_n}` })
-      ]),
-      el('div', { className: 'remate-bar' }, [
-        el('div', { className: 'remate-bar-fill', style: `width:${Math.min(100, Math.max(0, n.progreso_pct))}%;` })
-      ]),
-      nextLeaf ? createTaskRow(nextLeaf, { ...ctx, showSinDespiece: false }) : el('div', { className: 'subtext', textContent: 'Sin subtareas abiertas' })
+      el('div', { className: 'prio-band-items' }, g.items.map((n) => createTaskRow(n, ctx)))
     ]);
   }));
 }
 
-function renderGrouped(nodes, groupBy, ctx) {
-  if (!nodes.length) return el('div', { className: 'empty-hint', textContent: 'Sin tareas' });
-  const groups = new Map();
-  nodes.forEach((n) => {
-    const key = groupBy === 'area' ? (n.area_efectiva || 'General') : (n.entorno || 'general');
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(n);
-  });
-  return el('div', { className: 'task-band-list' }, [...groups.entries()].map(([key, items]) => {
-    const label = groupBy === 'entorno' && TASK_ENTORNO_META[key]
-      ? `${TASK_ENTORNO_META[key].icon} ${TASK_ENTORNO_META[key].label}`
-      : key.replace('_', ' / ');
-    return el('details', { className: 'prio-band', open: true }, [
-      el('summary', {}, [
-        el('span', { textContent: label }),
-        el('span', { className: 'prio-band-right' }, [el('span', { className: 'pill mono', textContent: String(items.length) })])
-      ]),
-      el('div', { className: 'prio-band-items' }, items.map((n) => createTaskRow(n, ctx)))
-    ]);
-  }));
-}
-
-function renderTree(tree, filteredIds, ctx) {
+function renderMapaTree(tree, roots, ctx) {
   const openMap = ctx.treeOpenIds || new Set();
   const buildBranch = (node) => {
-    if (!filteredIds.has(node.id)) return null;
-    const kids = (node.hijos_abiertos_ids || [])
-      .map((id) => tree.byId.get(id))
-      .filter((k) => k && filteredIds.has(k.id));
+    const kids = (node.hijos_abiertos_ids || []).map((id) => tree.byId.get(id)).filter(Boolean);
     const hasKids = kids.length > 0;
     const isOpen = openMap.has(node.id);
+    const progressText = hasKids && node.total_hijos_n > 0
+      ? `${node.hechas_hijos_n}/${node.total_hijos_n} · ${node.progreso_pct}%`
+      : null;
     const row = createTaskRow(node, {
       ...ctx,
-      showSinDespiece: true,
-      childCountBadge: hasKids ? kids.length : null
+      badgeText: progressText,
+      childCountBadge: hasKids && !progressText ? kids.length : null
     });
     const head = hasKids
       ? el('div', { className: 'tree-head-row' }, [
@@ -110,39 +86,103 @@ function renderTree(tree, filteredIds, ctx) {
       ])
       : row;
     const kidsEl = hasKids && isOpen
-      ? el('div', { className: 'tree-children' }, kids.map(buildBranch).filter(Boolean))
+      ? el('div', { className: 'tree-children' }, kids.map(buildBranch))
       : null;
     return el('div', { className: 'tree-node' }, [head, kidsEl]);
   };
-  const roots = tree.roots.map(buildBranch).filter(Boolean);
-  return roots.length ? el('div', { className: 'task-band-list' }, roots) : el('div', { className: 'empty-hint', textContent: 'Sin tareas' });
+  return roots.length
+    ? el('div', { className: 'task-band-list' }, roots.map(buildBranch))
+    : el('div', { className: 'empty-hint', textContent: 'Sin proyectos con subtareas abiertas' });
+}
+
+function renderArchivoBlocks(data, ctx) {
+  if (!data.total) return el('div', { className: 'empty-hint', textContent: 'Sin tareas en espera ni en archivo' });
+  const blocks = [];
+  if (data.esperando.length) {
+    blocks.push(el('details', { className: 'prio-band', open: true }, [
+      el('summary', {}, [
+        el('span', { textContent: '⏳ Esperando (bloqueadas)' }),
+        el('span', { className: 'prio-band-right' }, [el('span', { className: 'pill mono', textContent: String(data.esperando.length) })])
+      ]),
+      el('div', { className: 'prio-band-items' }, data.esperando.map((n) => createTaskRow(n, { ...ctx, showBloqueo: true })))
+    ]));
+  }
+  if (data.pausa.length) {
+    blocks.push(el('details', { className: 'prio-band', open: true }, [
+      el('summary', {}, [
+        el('span', { textContent: '🗄️ Nevera / Archivo (pausa)' }),
+        el('span', { className: 'prio-band-right' }, [el('span', { className: 'pill mono', textContent: String(data.pausa.length) })])
+      ]),
+      el('div', { className: 'prio-band-items' }, data.pausa.map((n) => createTaskRow(n, {
+        ...ctx,
+        badgeText: n.es_archivo ? 'Nevera' : 'Pausa'
+      })))
+    ]));
+  }
+  return el('div', { className: 'task-band-list' }, blocks);
 }
 
 /**
- * Renderiza el conjunto de tareas filtrado según el preset activo dentro de host.
+ * Renderiza el contenido de las vistas Ahora, Sofá, Salidas, Mapa o Archivo dentro de host.
  * @param {HTMLElement} host
- * @param {{ nodes: object[], byId: Map<string, object>, roots: object[] }} tree
- * @param {object} preset
+ * @param {string} viewId
+ * @param {object} tree
  * @param {object} ctx
- * @returns {number} Cantidad de tareas mostradas
+ * @returns {number}
  */
-export function renderPresetTaskList(host, tree, preset, ctx = {}) {
-  const nodes = applyPresetToTasks(tree, preset, { liveMode: ctx.liveMode, scheduleMap: ctx.scheduleMap || null });
-  let content;
-  if (preset.layout === 'arbol') {
-    const filteredIds = new Set(nodes.map((n) => n.id));
-    content = renderTree(tree, filteredIds, ctx);
-  } else if (preset.agrupar_por === 'remate') {
-    content = renderRemate(nodes, ctx);
-  } else if (preset.layout === 'agrupada' && (preset.agrupar_por === 'entorno' || preset.agrupar_por === 'area')) {
-    content = renderGrouped(nodes, preset.agrupar_por, ctx);
-  } else if (preset.agrupar_por === 'prioridad_bandas') {
-    content = renderBands(nodes, ctx);
-  } else {
-    content = nodes.length
-      ? el('div', { className: 'prio-band-items', style: 'padding:0;' }, nodes.map((n) => createTaskRow(n, ctx)))
-      : el('div', { className: 'empty-hint', textContent: 'Sin tareas' });
+export function renderTaskViewContent(host, viewId, tree, ctx = {}) {
+  if (viewId === 'ahora') {
+    const { missing, ready } = computeAhoraView(tree, ctx.scheduleMap);
+    const total = missing.length + ready.length;
+    const banner = renderMissingInboxBanner(missing, ctx, 'Plan incompleto: añade tiempo y entorno para que el Oráculo las planifique.');
+    const list = ready.length
+      ? el('div', { className: 'prio-band-items', style: 'padding:0;' }, ready.map((n) => createTaskRow(n, ctx)))
+      : (missing.length ? null : el('div', { className: 'empty-hint', textContent: 'Sin tareas activas' }));
+    setChildren(host, [el('div', { className: 'task-band-list' }, [banner, list])]);
+    return total;
   }
-  setChildren(host, [content]);
-  return nodes.length;
+
+  if (viewId === 'sofa') {
+    const sofaOrder = ctx.sofaOrder === 'estimado_asc' ? 'estimado_asc' : 'orden_plan';
+    const data = computeSofaView(tree, ctx.scheduleMap, sofaOrder);
+    const orderToggle = el('div', { className: 'explorer-order-bar' }, [
+      el('span', { className: 'micro-label', textContent: 'Orden' }),
+      el('button', {
+        type: 'button',
+        className: `btn-xs${sofaOrder === 'orden_plan' ? ' is-active' : ' btn-ghost'}`,
+        textContent: 'Plan (ATC)',
+        onClick: () => ctx.onSofaOrderChange?.('orden_plan')
+      }),
+      el('button', {
+        type: 'button',
+        className: `btn-xs${sofaOrder === 'estimado_asc' ? ' is-active' : ' btn-ghost'}`,
+        textContent: 'Estimación',
+        onClick: () => ctx.onSofaOrderChange?.('estimado_asc')
+      })
+    ]);
+    const banner = renderMissingInboxBanner(data.missing, ctx, 'Tareas de móvil o hablar sin tiempo estimado.');
+    const groupsEl = renderGroupAccordions(data.groups, ctx, 'sofa');
+    const empty = !data.total ? el('div', { className: 'empty-hint', textContent: 'Sin tareas de sofá (móvil/hablar)' }) : null;
+    setChildren(host, [el('div', { className: 'task-band-list' }, [orderToggle, banner, groupsEl, empty])]);
+    return data.total;
+  }
+
+  if (viewId === 'salidas') {
+    const data = computeSalidasView(tree, ctx.scheduleMap);
+    const banner = renderMissingInboxBanner(data.missing, ctx, 'Tareas de salida sin tiempo estimado.');
+    const groupsEl = renderGroupAccordions(data.groups, ctx, 'salidas');
+    const empty = !data.total ? el('div', { className: 'empty-hint', textContent: 'Sin tareas de salidas (coche/calle/hablar)' }) : null;
+    setChildren(host, [el('div', { className: 'task-band-list' }, [banner, groupsEl, empty])]);
+    return data.total;
+  }
+
+  if (viewId === 'mapa') {
+    const { roots } = computeMapaView(tree);
+    setChildren(host, [renderMapaTree(tree, roots, ctx)]);
+    return roots.length;
+  }
+
+  const arch = computeArchivoView(tree);
+  setChildren(host, [renderArchivoBlocks(arch, ctx)]);
+  return arch.total;
 }

@@ -11,7 +11,7 @@ import {
 } from '../js/utils/calibration.js';
 import { buildSchedulePlan } from '../js/utils/scheduler.js';
 import { buildTaskTree } from '../js/utils/tasks.js';
-import { PRESET_ORDERS, applyPresetToTasks, normalizeTaskPreset } from '../js/catalogs/task-presets.js';
+import { EXPLORER_ORDERS, compareTaskNodes } from '../js/catalogs/task-views.js';
 import { exportFullBackup, getPlanningConfig, importFullBackup, savePlanningConfig } from '../js/store.js';
 
 function mkDay(fechaIso, jornadaTipo, blocks) {
@@ -125,14 +125,10 @@ export function runTs18Tests() {
   assert.equal(g1.en_riesgo, true);
   assert.equal(g1.fecha_fin_est, '2026-12-31'); // 4 días * 30m = 120m (28, 29, 30, 31)
 
-  // 5. Enchufe en presets: 'orden_plan' disponible y funcional
-  assert.ok(PRESET_ORDERS.includes('orden_plan'));
-  const planPreset = normalizeTaskPreset({
-    id: 'test_plan', nombre: 'Plan', layout: 'lista', agrupar_por: 'ninguno',
-    filtros: { estados: ['activa'], modo_vinculado: 'foco', solo_hojas: true },
-    orden: 'orden_plan'
-  });
-  const ordered = applyPresetToTasks(tree, planPreset, { scheduleMap: plan.by_id });
-  assert.equal(ordered[0].id, 'P-F2');
+  // 5. Enchufe en vistas TS-17: 'orden_plan' disponible y funcional
+  assert.ok(EXPLORER_ORDERS.some((o) => o.id === 'orden_plan'));
+  const focoActivas = tree.nodes.filter((n) => n.estado === 'activa' && n.modo_efectivo === 'foco')
+    .sort((a, b) => compareTaskNodes(a, b, 'orden_plan', plan.by_id));
+  assert.equal(focoActivas[0].id, 'P-F2');
   assert.ok(Array.isArray(plan.equivalent_deck.foco.media_34));
 }

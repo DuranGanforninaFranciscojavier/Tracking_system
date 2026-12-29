@@ -133,6 +133,12 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
       if (!titulo) return;
       const padreId = inPadre.value || 'ninguno';
       const estNum = inEstimado.value.trim() === '' ? '' : (parseEstimadoM(inEstimado.value) ?? '');
+      const isContainer = Boolean(isEdit && task?.es_contenedor);
+      if (inEstado.value === 'activa' && !isContainer && !(Number(estNum) > 0)) {
+        showToast('Para pasar a activa indica Estimación (min) > 0');
+        inEstimado.focus();
+        return;
+      }
       const payload = {
         titulo,
         estado: inEstado.value,

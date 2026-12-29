@@ -1,28 +1,23 @@
 /**
- * js/views/ficha.js — Vista 4: Ficha consolidada en 4 acordeones
+ * js/views/ficha.js — Vista 4: Estadísticas (auditoría diaria + métricas de planificación y calibración)
  */
 import { EJE_1_META, EJE_2_META } from '../catalogs/axes-tags.js';
 import { projectDayToSheetRow } from '../projections.js';
 import {
-  ensureDayRecord,
-  getActiveDateIso,
-  getDayRecord,
-  getHabitsCfg,
-  getTasksCache,
-  saveDayPatch
+  ensureDayRecord, getActiveDateIso, getDayRecord, getHabitsCfg,
+  getPlanningConfig, getTasksCache, listLocalDayRecords, saveDayPatch
 } from '../store.js';
 import { isSyncConfigured, pullDayRecord, scheduleAutoSync } from '../sync.js';
+import { computeAkrasiaProfile, computeCalibrationSummary } from '../utils/calibration.js';
 import { appendAccumulativeNote } from '../utils/curves.js';
-import { resolveTaskShortLabel } from '../utils/tasks.js';
+import { buildTaskTree, resolveTaskShortLabel } from '../utils/tasks.js';
 import { formatDurationHM, minsToHHMM, shiftIsoDate } from '../utils/time.js';
 import { el, setChildren, showToast } from '../ui/dom.js';
-import { renderFichaTasksCard } from '../ui/ficha-tasks-card.js';
-import { startLinkedLiveSession } from '../ui/live-console.js';
 
 export const viewMeta = Object.freeze({
   id: 'ficha',
-  title: 'Ficha del día',
-  subtitle: 'Resumen'
+  title: 'Estadísticas',
+  subtitle: 'Estadísticas'
 });
 
 const fmtVal = (v, suffix = '') => (v === null || v === undefined || v === '' ? '—' : `${v}${suffix}`);
@@ -35,19 +30,12 @@ function kv(label, value) {
 }
 
 /**
- * Renderiza la vista consolidada Ficha del día + tarjeta global de Tareas y Presets.
+ * Renderiza la vista Estadísticas (auditoría diaria y métricas limpias, sin tarjeta de tareas).
  * @param {HTMLElement} container
  */
 export function renderView(container) {
   const dailyHost = el('div', { className: 'task-editor-grid' });
-  const tasksGlobalHost = el('div');
-  setChildren(container, [dailyHost, tasksGlobalHost]);
-  renderFichaTasksCard(tasksGlobalHost, {
-    onStartTaskSession: (task) => {
-      startLinkedLiveSession(task);
-      if (globalThis.location) globalThis.location.hash = '#live';
-    }
-  });
+  setChildren(container, [dailyHost]);
 
   const openAcc = new Set(['hitos', 'bloques']);
 
@@ -223,7 +211,27 @@ export function renderView(container) {
       ])
     ]);
 
-    setChildren(dailyHost, [topBar, acc1, acc2, acc3, acc4]);
+    const ak = computeAkrasiaProfile(listLocalDayRecords(), getPlanningConfig(), fechaIso);
+    const cal = computeCalibrationSummary(buildTaskTree(tasksCache).nodes);
+    const akB = day.jornada_tipo === 'laborable' ? ak.laborable : ak.no_laborable;
+    const acc5 = el('details', accProps('planificacion'), [
+      el('summary', {}, [
+        el('span', { textContent: '📊 Planificación y Calibración' }),
+        el('span', { className: 'contract-meta mono', textContent: cal.precision_avg_pct !== null ? `${cal.precision_avg_pct}%` : (akB.using_fallback ? 'C_plan' : `${akB.sample_n}d`) })
+      ]),
+      el('div', { className: 'ficha-acc-body' }, [
+        el('div', { className: 'kv-grid' }, [
+          kv('🎯 Foco real', `${akB.foco.c_real_m}m (α=${akB.foco.alpha.toFixed(2)})`),
+          kv('🔧 Gestión real', `${akB.gestion.c_real_m}m (α=${akB.gestion.alpha.toFixed(2)})`),
+          kv('💪 Cuidado real', `${akB.cuidado.c_real_m}m (α=${akB.cuidado.alpha.toFixed(2)})`),
+          kv('Precisión est.', cal.precision_avg_pct !== null ? `${cal.precision_avg_pct}% (${cal.count})` : '—'),
+          kv('Sesgo est.', cal.sesgo_avg !== null ? `${cal.sesgo_avg >= 0 ? '+' : ''}${Math.round(cal.sesgo_avg * 100)}%` : '—'),
+          kv('Muestra α', akB.using_fallback ? `Fallback (${akB.sample_n}/${ak.min_sample}d)` : `${akB.sample_n} días`)
+        ])
+      ])
+    ]);
+
+    setChildren(dailyHost, [topBar, acc1, acc2, acc3, acc4, acc5]);
   }
 
   render();

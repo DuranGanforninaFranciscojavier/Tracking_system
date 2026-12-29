@@ -15,8 +15,8 @@ export const STORE_KEYS = Object.freeze({
   TASKS_CACHE: 'ts_v3_tasks_cache',
   TASKS_QUEUE: 'ts_v3_tasks_queue',
   HECHAS_POR_PADRE: 'ts_v3_hechas_por_padre',
-  TASK_PRESETS: 'ts_v3_task_presets',
-  ACTIVE_LIVE_PRESET: 'ts_v3_active_live_preset',
+  ACTIVE_TASK_VIEW: 'ts_v3_active_task_view',
+  EXPLORER_WAGONS: 'ts_v3_explorer_wagons',
   HABITS_CFG: 'ts_v3_habits_cfg',
   LEGACY_HABITS_CFG: 'p016_habits_cfg_v2',
   TEMPLATES_CFG: 'ts_v3_templates_cfg',
@@ -147,7 +147,7 @@ export function applyFullBackup(backupData, enqueueFn, saveAppearanceFn) {
   });
   if (migrated.habits_cfg.length) writeJson(STORE_KEYS.HABITS_CFG, migrated.habits_cfg);
   if (migrated.templates_cfg.length) writeJson(STORE_KEYS.TEMPLATES_CFG, migrated.templates_cfg);
-  if (Array.isArray(migrated.task_presets) && migrated.task_presets.length) writeJson(STORE_KEYS.TASK_PRESETS, migrated.task_presets);
+  if (Array.isArray(backupData?.explorer_wagons) && backupData.explorer_wagons.length) writeJson(STORE_KEYS.EXPLORER_WAGONS, backupData.explorer_wagons);
   if (migrated.custom_catalog) writeJson(STORE_KEYS.CUSTOM_CATALOG, migrated.custom_catalog);
   if (migrated.appearance) saveAppearanceFn(migrated.appearance);
   if (backupData?.horario_laboral) writeWorkSchedule(backupData.horario_laboral);
