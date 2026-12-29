@@ -10,6 +10,7 @@
 import { COACTIVIDAD_TIPOS, EJE_1_INTENCION, EJE_2_COMPANIA, SCHEMA_VERSION } from './schema.js';
 import { getActiveHabitsForDay } from './catalogs/habits.js';
 import { projectCoactivityMinutes, roundFloat2 } from './utils/curves.js';
+import { deriveDuchaMomentoFromBlock, deriveMealNoPhoneState } from './utils/span-milestones.js';
 import {
   AFTERNOON_WINDOW_MAX_M,
   AFTERNOON_WINDOW_MIN_M,
@@ -118,20 +119,18 @@ export function computeDayMetrics(record, options = {}) {
   let habitosCumplidosN = 0;
   let microVictoriasN = 0;
 
+  const duchaMomento = deriveDuchaMomentoFromBlock(record);
+  const comerState = deriveMealNoPhoneState(record, 'comer');
+  const cenarState = deriveMealNoPhoneState(record, 'cenar');
   if (activeHabits.length > 0) {
     for (const h of activeHabits) {
       const reg = habRegs[h.id];
-      if (!reg) continue;
       if (h.id === 'ducha') {
-        if (reg.metadatos?.momento === 'antes_comer') {
-          habitosCumplidosN++;
-          if (h.micro_victoria) microVictoriasN++;
-        } else if (reg.estado === 'cumplido' && reg.metadatos?.momento !== 'sin_ducha') {
-          habitosCumplidosN++;
-        }
-      } else if (reg.estado === 'cumplido') {
-        habitosCumplidosN++;
-        if (h.micro_victoria) microVictoriasN++;
+        if (duchaMomento === 'antes_comer') { habitosCumplidosN++; if (h.micro_victoria) microVictoriasN++; }
+        else if (duchaMomento === 'tarde_noche' || (reg?.estado === 'cumplido' && duchaMomento !== 'sin_ducha')) habitosCumplidosN++;
+      } else {
+        const effState = h.id === 'comer_sin_movil' ? comerState : (h.id === 'cenar_sin_movil' ? cenarState : reg?.estado);
+        if (effState === 'cumplido') { habitosCumplidosN++; if (h.micro_victoria) microVictoriasN++; }
       }
     }
   } else {
@@ -139,7 +138,8 @@ export function computeDayMetrics(record, options = {}) {
       if (reg?.estado === 'cumplido') habitosCumplidosN++;
     }
   }
-  const hasHabitActivity = Object.values(habRegs).some((r) => r && r.estado !== null && r.estado !== undefined);
+  const hasHabitActivity = Boolean(duchaMomento || comerState || cenarState)
+    || Object.values(habRegs).some((r) => r && r.estado !== null && r.estado !== undefined);
 
   return {
     has_blocks: hasBlocks,
@@ -166,8 +166,6 @@ export function computeDayMetrics(record, options = {}) {
 export function projectDayToSheetRow(record, options = {}) {
   const m = computeDayMetrics(record, options);
   const duchaReg = record?.registros_habito?.ducha || null;
-  const csmReg = record?.registros_habito?.comer_sin_movil || null;
-  const cenarReg = record?.registros_habito?.cenar_sin_movil || null;
   const labRec = findProposed(record, 'cierre_laboral');
   const hogarRec = findProposed(record, 'recepcion_hogar');
   const noctRec = findProposed(record, 'cierre_nocturno');
@@ -206,10 +204,10 @@ export function projectDayToSheetRow(record, options = {}) {
     coact_video_m: m.coact_stats.video.efectivo_m,
     coact_feed_scroll_m: m.coact_stats.feed_scroll.efectivo_m,
     coact_dispersion_m: m.coact_stats.dispersion.efectivo_m,
-    ducha_momento: duchaReg?.metadatos?.momento || (duchaReg?.estado === 'fallado' ? 'sin_ducha' : null),
+    ducha_momento: deriveDuchaMomentoFromBlock(record),
     ducha_fria_pct: duchasPct,
-    comer_sin_movil: csmReg?.estado || null,
-    cenar_sin_movil: cenarReg?.estado || null,
+    comer_sin_movil: deriveMealNoPhoneState(record, 'comer'),
+    cenar_sin_movil: deriveMealNoPhoneState(record, 'cenar'),
     habitos_cumplidos_n: m.habitos_cumplidos_n,
     micro_victorias_n: m.micro_victorias_n,
     tareas_vinculadas: tareasStr || null,

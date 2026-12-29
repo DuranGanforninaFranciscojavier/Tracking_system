@@ -1,15 +1,16 @@
 /**
  * js/ui/block-card-layers.js — Selectores en 1 fila y subsecciones colapsables de BloqueTiempo
  */
-import { COACTIVIDAD_TIPOS, EJE_1_INTENCION, EJE_2_COMPANIA, createEmotionalRecord } from '../schema.js';
+import { COACTIVIDAD_TIPOS, EJE_1_INTENCION, EJE_2_COMPANIA, NO_PRIMARY_TASK_MODES, clearPrimaryTaskIfRelaxMode, createEmotionalRecord } from '../schema.js';
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META, getSuggestedObjectTags } from '../catalogs/axes-tags.js';
-import { isHabitLinkable } from '../catalogs/habits.js';
+import { isHabitLinkable, isSpanMilestoneBlock } from '../catalogs/habits.js';
 import { filterTasksForBlockMode, formatShortTaskLabel, resolveTaskShortLabel } from '../utils/tasks.js';
 import { getHechasPorPadre } from '../store.js';
 import { createCompactMultiSelect } from './compact-picker.js';
 import { el, setChildren } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
 import { createNonlinearPctSlider } from './nonlinear-slider.js';
+import { buildSpanBlockLayers } from './span-block-layers.js';
 
 function syncPrimaryLink(block, value) {
   if (!value) { block.objeto_ref_tipo = null; block.objeto_ref_id = null; block.vinculos = []; return; }
@@ -46,6 +47,9 @@ function makeSubsec(label, bodyNodes, initialOpen = false, onToggle = () => {}) 
  * @param {object} opts
  */
 export function buildBlockLayers(draftBlock, opts) {
+  if (isSpanMilestoneBlock(draftBlock, opts.habitsCfg)) {
+    return buildSpanBlockLayers(draftBlock, opts);
+  }
   const {
     tasksCache = [], habitsCfg = [], initialSynth = null, initialSynthOpen = false,
     onLayerChange, onVisualMetaChange, onSynthChange = () => {}, onSynthToggle = () => {}
@@ -60,8 +64,10 @@ export function buildBlockLayers(draftBlock, opts) {
   e1Sel.value = draftBlock.eje_1_intencion;
   e1Sel.addEventListener('change', () => {
     draftBlock.eje_1_intencion = e1Sel.value;
+    syncPrimaryTaskVisibility();
     refreshTags();
     refreshTaskSelectors();
+    updateDetailSummary();
     onVisualMetaChange();
     onLayerChange();
   });
@@ -141,15 +147,27 @@ export function buildBlockLayers(draftBlock, opts) {
     onInput: () => { draftBlock.objeto_texto = objText.value.trim() || null; updateDetailSummary(); onLayerChange(); }
   });
 
+  const taskField = el('div', { className: 'field' }, [
+    el('div', { className: 'row-actions', style: 'justify-content:space-between;' }, [
+      el('span', { className: 'micro-label', textContent: 'Tarea' }),
+      allToggleBtn
+    ]),
+    linkSelect
+  ]);
+
+  const syncPrimaryTaskVisibility = () => {
+    const hide = NO_PRIMARY_TASK_MODES.includes(draftBlock.eje_1_intencion);
+    taskField.hidden = hide;
+    if (hide) {
+      clearPrimaryTaskIfRelaxMode(draftBlock);
+      linkSelect.value = '';
+    }
+  };
+  syncPrimaryTaskVisibility();
+
   const detailSub = makeSubsec('Detalle', [
     tagsPicker.element,
-    el('div', { className: 'field' }, [
-      el('div', { className: 'row-actions', style: 'justify-content:space-between;' }, [
-        el('span', { className: 'micro-label', textContent: 'Tarea' }),
-        allToggleBtn
-      ]),
-      linkSelect
-    ]),
+    taskField,
     mcPicker.element,
     el('label', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Nota' }), objText])
   ], false);

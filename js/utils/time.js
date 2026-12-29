@@ -119,6 +119,22 @@ export function nowLogicalMins(date = new Date()) {
 }
 
 /**
+ * Acota una hora de inicio retroactiva (HH:MM o minutos lógicos) dentro de [05:00..nowM].
+ * @param {number|string|null|undefined} rawStartM
+ * @param {number} [nowM]
+ * @returns {number}
+ */
+export function clampRetroactiveStartM(rawStartM, nowM = nowLogicalMins()) {
+  const maxM = Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(LOGICAL_DAY_END_M - 5, Math.round(Number(nowM))));
+  if (rawStartM === null || rawStartM === undefined || rawStartM === '') return maxM;
+  const parsed = typeof rawStartM === 'string' && rawStartM.includes(':')
+    ? hhmmToLogicalMins(rawStartM)
+    : Number(rawStartM);
+  if (parsed === null || !Number.isFinite(parsed)) return maxM;
+  return Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(maxM, Math.round(parsed)));
+}
+
+/**
  * Formatea una duración en minutos como 'Xh YYm' o '—' si es null.
  * @param {number|null|undefined} minutosM
  * @returns {string}

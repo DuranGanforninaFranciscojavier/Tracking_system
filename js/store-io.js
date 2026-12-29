@@ -5,6 +5,7 @@
  */
 import { SCHEMA_VERSION } from './schema.js';
 import { migrateFullBackupToV3 } from './migrate.js';
+import { normalizeWorkSchedule } from './utils/day-slots.js';
 
 export const STORE_KEYS = Object.freeze({
   DAY_PREFIX: 'ts_v3_day_',
@@ -19,7 +20,8 @@ export const STORE_KEYS = Object.freeze({
   LEGACY_HABITS_CFG: 'p016_habits_cfg_v2',
   TEMPLATES_CFG: 'ts_v3_templates_cfg',
   CUSTOM_CATALOG: 'ts_v3_custom_catalog',
-  APPEARANCE: 'ts_v3_appearance'
+  APPEARANCE: 'ts_v3_appearance',
+  WORK_SCHEDULE: 'ts_v3_work_schedule'
 });
 
 const memoryFallback = new Map();
@@ -105,6 +107,16 @@ export function buildFullBackup(meta) {
   };
 }
 
+export function readWorkSchedule() {
+  return normalizeWorkSchedule(readJson(STORE_KEYS.WORK_SCHEDULE, null));
+}
+
+export function writeWorkSchedule(sched) {
+  const clean = normalizeWorkSchedule(sched);
+  writeJson(STORE_KEYS.WORK_SCHEDULE, clean);
+  return clean;
+}
+
 export function applyFullBackup(backupData, enqueueFn, saveAppearanceFn) {
   const migrated = migrateFullBackupToV3(backupData);
   const dates = Object.keys(migrated.days);
@@ -117,5 +129,6 @@ export function applyFullBackup(backupData, enqueueFn, saveAppearanceFn) {
   if (Array.isArray(migrated.task_presets) && migrated.task_presets.length) writeJson(STORE_KEYS.TASK_PRESETS, migrated.task_presets);
   if (migrated.custom_catalog) writeJson(STORE_KEYS.CUSTOM_CATALOG, migrated.custom_catalog);
   if (migrated.appearance) saveAppearanceFn(migrated.appearance);
+  if (backupData?.horario_laboral) writeWorkSchedule(backupData.horario_laboral);
   return { imported_days: dates.length };
 }

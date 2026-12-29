@@ -1,11 +1,19 @@
 /**
- * js/ui/checkins-panel.js — 6 hitos fijos de 1 toque + pestaña inferior adaptativa
+ * js/ui/checkins-panel.js — 3 hitos puntuales + 3 hitos-tramo (ducha/comer/cenar) (TS-15)
  */
 import { createEmotionalRecord } from '../schema.js';
-import { ensureDayRecord, getActiveDateIso, saveDayPatch } from '../store.js';
+import { isSpanMilestoneId } from '../catalogs/habits.js';
+import { ensureDayRecord, getActiveDateIso, getWorkSchedule, saveDayPatch, saveDayRecord } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
+import { resolveFranja } from '../utils/day-slots.js';
+import {
+  finishSpanMilestoneOnDay,
+  getSpanMilestoneStatus,
+  startSpanMilestoneOnDay
+} from '../utils/span-milestones.js';
 import { hhmmToLogicalMins, inferSmartMilestone, minsToHHMM, nowLogicalMins } from '../utils/time.js';
-import { el, setChildren } from './dom.js';
+import { buildSpanMilestoneAdaptivePanel } from './checkin-timer.js';
+import { el, setChildren, showToast } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
 import { buildAcostarseAdaptiveBody, buildDespertarAdaptiveBody } from './sleep-panel.js';
 
@@ -17,6 +25,11 @@ export const CHECKIN_META = Object.freeze([
   Object.freeze({ id: 'cenar', icon: '🌙', label: 'Cenar' }),
   Object.freeze({ id: 'acostarse', icon: '🛏️', label: 'Acostarse' })
 ]);
+
+let spanTickTimer = null;
+function stopSpanTicker() {
+  if (spanTickTimer) { clearInterval(spanTickTimer); spanTickTimer = null; }
+}
 
 function getCheckinTime(day, evId) {
   if (evId === 'despertar') return day.checkins?.despertar || day.sueno?.hora_despertar || null;
@@ -38,59 +51,28 @@ function buildCheckinTimePatch(evId, hhmmOrNull) {
 function upsertRecepcionHogar(climaVal) {
   const fechaIso = getActiveDateIso();
   const day = ensureDayRecord(fechaIso);
+  const franja = resolveFranja(day.checkins?.llegada || nowLogicalMins(), day.jornada_tipo, getWorkSchedule());
   const list = [...(day.registros_emocionales || [])];
   const idx = list.findIndex((r) => r.plantilla_id === 'recepcion_hogar');
   if (idx >= 0) {
-    list[idx] = createEmotionalRecord({ ...list[idx], metricas: { ...list[idx].metricas, clima_m10_10: climaVal } });
+    list[idx] = createEmotionalRecord({ ...list[idx], franja, metricas: { ...list[idx].metricas, clima_m10_10: climaVal } });
   } else {
-    list.push(createEmotionalRecord({
-      plantilla_id: 'recepcion_hogar',
-      franja: 'sobremesa',
-      metricas: { clima_m10_10: climaVal }
-    }));
+    list.push(createEmotionalRecord({ plantilla_id: 'recepcion_hogar', franja, metricas: { clima_m10_10: climaVal } }));
   }
   saveDayPatch(fechaIso, { registros_emocionales: list });
   scheduleAutoSync();
 }
 
-function buildRestrictionToggle(fechaIso, day, habitId, label, repaintFn) {
-  const curState = day.registros_habito?.[habitId]?.estado || null;
-  const setStatus = (estado) => {
-    saveDayPatch(fechaIso, {
-      registros_habito: {
-        [habitId]: {
-          habito_id: habitId,
-          estado,
-          metadatos: {},
-          bloque_id: null,
-          updated_at_iso: new Date().toISOString()
-        }
-      }
-    });
-    scheduleAutoSync();
-    repaintFn();
-  };
-  return el('div', { className: 'row-actions' }, [
-    el('span', { className: 'subtext', textContent: label }),
-    [['cumplido', '✓ Sí'], ['fallado', '✗ No'], ['na', 'N/A']].map(([st, txt]) =>
-      el('button', {
-        type: 'button',
-        className: `btn-xs${curState === st ? ' is-active' : ''}`,
-        textContent: txt,
-        onClick: () => setStatus(curState === st ? null : st)
-      })
-    )
-  ]);
-}
-
 /**
  * Construye la pestaña inferior adaptativa para el hito seleccionado (o sugerido).
- * Incluye edición manual de hora para TODOS los hitos.
  * @param {string} evId
  * @param {{ isSuggested?: boolean, onRefresh: () => void }} opts
  * @returns {HTMLElement}
  */
 export function buildAdaptiveCheckinPanel(evId, { isSuggested = false, onRefresh }) {
+  if (isSpanMilestoneId(evId)) {
+    return buildSpanMilestoneAdaptivePanel(evId, { isSuggested, onRefresh });
+  }
   const fechaIso = getActiveDateIso();
   const day = ensureDayRecord(fechaIso);
   const meta = CHECKIN_META.find((m) => m.id === evId) || CHECKIN_META[0];
@@ -103,9 +85,7 @@ export function buildAdaptiveCheckinPanel(evId, { isSuggested = false, onRefresh
   };
 
   const timeIn = el('input', {
-    type: 'time',
-    value: curTime,
-    style: 'width:auto;',
+    type: 'time', value: curTime, style: 'width:auto;',
     'aria-label': `Hora manual de ${meta.label}`,
     onChange: () => saveTime(timeIn.value)
   });
@@ -118,20 +98,8 @@ export function buildAdaptiveCheckinPanel(evId, { isSuggested = false, onRefresh
       ]),
       el('div', { className: 'row-actions' }, [
         timeIn,
-        el('button', {
-          type: 'button',
-          className: 'btn-xs',
-          textContent: '↻ Ahora',
-          onClick: () => saveTime(minsToHHMM(nowLogicalMins()))
-        }),
-        el('button', {
-          type: 'button',
-          className: 'btn-xs btn-ghost',
-          title: 'Limpiar hora',
-          'aria-label': 'Limpiar hora',
-          textContent: '×',
-          onClick: () => saveTime(null)
-        })
+        el('button', { type: 'button', className: 'btn-xs', textContent: '↻ Ahora', onClick: () => saveTime(minsToHHMM(nowLogicalMins())) }),
+        el('button', { type: 'button', className: 'btn-xs btn-ghost', title: 'Limpiar hora', 'aria-label': 'Limpiar hora', textContent: '×', onClick: () => saveTime(null) })
       ])
     ])
   ];
@@ -141,45 +109,10 @@ export function buildAdaptiveCheckinPanel(evId, { isSuggested = false, onRefresh
   } else if (evId === 'llegada') {
     const rec = (day.registros_emocionales || []).find((r) => r.plantilla_id === 'recepcion_hogar');
     bodyNodes.push(createFloatSlider({
-      label: '❤️ Recepción',
-      min: -10, max: 10, bipolar: true,
-      value: rec?.metricas?.clima_m10_10 ?? null,
-      leftLabel: '-10', midLabel: '0', rightLabel: '+10',
+      label: '❤️ Recepción', min: -10, max: 10, bipolar: true,
+      value: rec?.metricas?.clima_m10_10 ?? null, leftLabel: '-10', midLabel: '0', rightLabel: '+10',
       onChange: (v) => upsertRecepcionHogar(v)
     }).element);
-  } else if (evId === 'comer') {
-    bodyNodes.push(buildRestrictionToggle(fechaIso, day, 'comer_sin_movil', '📵 Sin móvil', onRefresh));
-  } else if (evId === 'ducha') {
-    const reg = day.registros_habito?.ducha || { habito_id: 'ducha', estado: null, metadatos: {} };
-    const saveDucha = (estado, metaObj) => {
-      saveDayPatch(fechaIso, {
-        registros_habito: {
-          ducha: { ...reg, habito_id: 'ducha', estado, metadatos: metaObj, updated_at_iso: new Date().toISOString() }
-        }
-      });
-      scheduleAutoSync();
-    };
-    bodyNodes.push(el('div', { className: 'chip-row' },
-      [['antes_comer', 'Antes comer'], ['tarde_noche', 'Tarde/noche'], ['sin_ducha', 'Sin ducha']].map(([m, lbl]) =>
-        el('button', {
-          type: 'button',
-          className: `chip${reg.metadatos?.momento === m ? ' is-selected' : ''}`,
-          textContent: lbl,
-          onClick: () => {
-            saveDucha(m === 'sin_ducha' ? 'fallado' : 'cumplido', { ...(reg.metadatos || {}), momento: m });
-            onRefresh();
-          }
-        })
-      )
-    ));
-    bodyNodes.push(createFloatSlider({
-      label: '❄️ Fría',
-      min: 0, max: 100, step: 1, unit: '%', accentVar: '--eje-foco',
-      value: reg.metadatos?.fria_pct ?? null, leftLabel: '0%', rightLabel: '100%',
-      onChange: (v) => saveDucha(reg.estado || 'cumplido', { ...(reg.metadatos || {}), fria_pct: v })
-    }).element);
-  } else if (evId === 'cenar') {
-    bodyNodes.push(buildRestrictionToggle(fechaIso, day, 'cenar_sin_movil', '📵 Sin móvil', onRefresh));
   } else if (evId === 'acostarse') {
     bodyNodes.push(...buildAcostarseAdaptiveBody(day, fechaIso, onRefresh));
   }
@@ -199,6 +132,7 @@ export function renderCheckinsCard(container, opts = {}) {
   container.replaceChildren(host);
 
   function render() {
+    stopSpanTicker();
     const fechaIso = getActiveDateIso();
     const day = ensureDayRecord(fechaIso);
     const isLab = (day.jornada_tipo || 'laborable') === 'laborable';
@@ -209,10 +143,55 @@ export function renderCheckinsCard(container, opts = {}) {
       ? null
       : (panelMode === 'manual' && visibleMeta.some((m) => m.id === selectedId) ? selectedId : safeSmartId);
     const smartMeta = visibleMeta.find((m) => m.id === safeSmartId) || visibleMeta[0];
+    let hasRunningSpan = false;
 
     const buttons = visibleMeta.map((ck) => {
-      const val = getCheckinTime(day, ck.id);
+      const isSpan = isSpanMilestoneId(ck.id);
       const isActive = activeId === ck.id;
+      if (isSpan) {
+        const st = getSpanMilestoneStatus(day, ck.id);
+        const isDone = st.state === 'completado';
+        const isRunning = st.state === 'en_curso';
+        if (isRunning) hasRunningSpan = true;
+        const isSmart = st.state === 'pendiente' && safeSmartId === ck.id;
+        const timeTxt = isRunning
+          ? `▶ ${Math.max(0, nowLogicalMins() - st.session.start_m)}m`
+          : (st.block ? `${minsToHHMM(st.block.inicio_m)}–${minsToHHMM(st.block.fin_m)}` : (st.legacyTime || '--:--'));
+        return el('button', {
+          type: 'button',
+          className: `checkin-btn${isDone ? ' is-done' : ''}${isRunning ? ' is-running' : ''}${isActive ? ' is-open' : ''}${isSmart ? ' is-suggested' : ''}`,
+          dataset: { checkinId: ck.id, spanState: st.state },
+          'aria-expanded': String(isActive),
+          onClick: () => {
+            const fresh = ensureDayRecord(fechaIso);
+            const curSt = getSpanMilestoneStatus(fresh, ck.id);
+            if (curSt.state === 'pendiente') {
+              const { closedBlocks } = startSpanMilestoneOnDay(fresh, ck.id, null, nowLogicalMins());
+              saveDayRecord(fresh, { enqueue: true });
+              scheduleAutoSync();
+              if (closedBlocks.length) showToast(`${ck.label} iniciado · tramo previo cerrado`);
+              panelMode = 'manual'; selectedId = ck.id;
+              opts.onDayMutated?.();
+            } else if (curSt.state === 'en_curso') {
+              finishSpanMilestoneOnDay(fresh, ck.id, nowLogicalMins());
+              saveDayRecord(fresh, { enqueue: true });
+              scheduleAutoSync();
+              showToast(`${ck.label} guardado en Timeline`);
+              panelMode = 'manual'; selectedId = ck.id;
+              opts.onDayMutated?.();
+            } else {
+              if (activeId === ck.id) { panelMode = 'closed'; selectedId = null; }
+              else { panelMode = 'manual'; selectedId = ck.id; }
+            }
+            render();
+          }
+        }, [
+          el('span', { className: 'ck-label', textContent: `${ck.icon} ${ck.label}` }),
+          el('span', { className: 'ck-time', textContent: timeTxt })
+        ]);
+      }
+
+      const val = getCheckinTime(day, ck.id);
       const isSmart = !val && safeSmartId === ck.id;
       return el('button', {
         type: 'button',
@@ -220,18 +199,14 @@ export function renderCheckinsCard(container, opts = {}) {
         dataset: { checkinId: ck.id },
         'aria-expanded': String(isActive),
         onClick: () => {
-          if (activeId === ck.id) {
-            panelMode = 'closed';
-            selectedId = null;
-          } else {
+          if (activeId === ck.id) { panelMode = 'closed'; selectedId = null; }
+          else {
             if (!val) {
-              const hhmm = minsToHHMM(nowLogicalMins());
-              saveDayPatch(fechaIso, buildCheckinTimePatch(ck.id, hhmm));
+              saveDayPatch(fechaIso, buildCheckinTimePatch(ck.id, minsToHHMM(nowLogicalMins())));
               scheduleAutoSync();
               opts.onDayMutated?.();
             }
-            panelMode = 'manual';
-            selectedId = ck.id;
+            panelMode = 'manual'; selectedId = ck.id;
           }
           render();
         }
@@ -252,6 +227,10 @@ export function renderCheckinsCard(container, opts = {}) {
         onRefresh: () => { render(); opts.onDayMutated?.(); }
       }) : null
     ]);
+
+    if (hasRunningSpan) {
+      spanTickTimer = setInterval(() => { if (!host.isConnected) { stopSpanTicker(); return; } render(); }, 20000);
+    }
   }
 
   render();

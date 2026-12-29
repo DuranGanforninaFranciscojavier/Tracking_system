@@ -2,24 +2,16 @@
  * js/store.js — Estado reactivo ligero, persistencia offline-first y cola
  * PROHIBIDO tocar el DOM desde este módulo.
  */
-import {
-  FONT_FAMILIES,
-  SCHEMA_VERSION,
-  createEmptyDayRecord,
-  normalizeFontSize
-} from './schema.js';
+import { FONT_FAMILIES, SCHEMA_VERSION, createActiveSession, createEmptyDayRecord, normalizeFontSize } from './schema.js';
 import { DEFAULT_HABITS_CATALOG, normalizeHabitDefinition } from './catalogs/habits.js';
 import { DEFAULT_TEMPLATES_CATALOG, normalizeTemplateConfig } from './catalogs/templates.js';
 import { DEFAULT_TASK_PRESETS, normalizeTaskPreset } from './catalogs/task-presets.js';
 import { migrateRecordToV3 } from './migrate.js';
-import { computeLogicalDayIso } from './utils/time.js';
+import { clampRetroactiveStartM, computeLogicalDayIso, nowLogicalMins } from './utils/time.js';
+import { closeActiveSessionIntoDay } from './utils/span-milestones.js';
 import {
-  STORE_KEYS,
-  applyFullBackup,
-  buildFullBackup,
-  readJson,
-  remapTaskIdsInStorage,
-  writeJson
+  STORE_KEYS, applyFullBackup, buildFullBackup, readJson, readWorkSchedule,
+  remapTaskIdsInStorage, writeJson, writeWorkSchedule
 } from './store-io.js';
 
 let activeDateIso = computeLogicalDayIso();
@@ -111,6 +103,16 @@ export function saveDayPatch(fechaIso, patch) {
     registros_habito: p.registros_habito ? { ...cur.registros_habito, ...p.registros_habito } : cur.registros_habito
   };
   return saveDayRecord(merged, { enqueue: true });
+}
+
+export function startActiveSession(fechaIso = activeDateIso, partial = {}, nowM = nowLogicalMins()) {
+  const startM = clampRetroactiveStartM(partial?.start_m, nowM);
+  const cur = ensureDayRecord(fechaIso);
+  closeActiveSessionIntoDay(cur, startM);
+  const session = createActiveSession({ ...partial, start_m: startM });
+  cur.checkins.active_session = session;
+  saveDayRecord(cur, { enqueue: true });
+  return session;
 }
 
 export function resetDayRecord(fechaIso) {
@@ -253,13 +255,17 @@ export function remapTaskIdsAcrossDays(idMap) {
   return updated;
 }
 
+export const getWorkSchedule = () => readWorkSchedule();
+export const saveWorkSchedule = (s) => { const n = writeWorkSchedule(s); notify(); return n; };
+
 export function exportFullBackup() {
   return buildFullBackup({
     habits_cfg: getHabitsCfg(),
     templates_cfg: getTemplatesCfg(),
     task_presets: getTaskPresets(),
     custom_catalog: getCustomCatalog(),
-    appearance: getAppearance()
+    appearance: getAppearance(),
+    horario_laboral: getWorkSchedule()
   });
 }
 

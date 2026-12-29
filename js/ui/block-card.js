@@ -3,6 +3,7 @@
  */
 import { createTimeBlock, splitTimeBlockAtMidpoint } from '../schema.js';
 import { EJE_1_META } from '../catalogs/axes-tags.js';
+import { getSpanMilestoneDef, isSpanMilestoneBlock } from '../catalogs/habits.js';
 import { formatDurationHM, minsToHHMM } from '../utils/time.js';
 import { buildBlockLayers } from './block-card-layers.js';
 import { el, setChildren } from './dom.js';
@@ -101,10 +102,11 @@ export function createBlockCard(block, ctx) {
 
   function paintHeaderMeta() {
     const m1 = EJE_1_META[draftBlock.eje_1_intencion] || EJE_1_META.gestion;
+    const spanDef = isSpanMilestoneBlock(draftBlock, habitsCfg) ? getSpanMilestoneDef(draftBlock.objeto_ref_id, habitsCfg) : null;
     const dur = Math.max(5, draftBlock.fin_m - draftBlock.inicio_m);
     card.style.setProperty('--mode-color', `var(${m1.tokenVar})`);
     eje1Pill.style.cssText = `border-color: var(${m1.tokenVar}); color: var(${m1.tokenVar});`;
-    eje1Pill.textContent = m1.label;
+    eje1Pill.textContent = spanDef ? `${spanDef.icon} ${spanDef.label}` : m1.label;
     timeSummaryPill.textContent = `${minsToHHMM(draftBlock.inicio_m)}–${minsToHHMM(draftBlock.fin_m)} · ${formatDurationHM(dur)}`;
     splitBtn.disabled = dur < 10;
     dualRange.setColorVar(m1.tokenVar);
@@ -129,6 +131,7 @@ export function createBlockCard(block, ctx) {
   }
 
   const layersCtrl = buildBlockLayers(draftBlock, {
+    day,
     tasksCache,
     habitsCfg,
     initialSynth: draftSynth,
@@ -148,8 +151,23 @@ export function createBlockCard(block, ctx) {
     dirty = false;
     saveBar.hidden = true;
     dirtyDot.hidden = true;
-    onSaveBlock(cloneBlock(draftBlock), hasSynthData(draftSynth) ? draftSynth : null);
+    onSaveBlock(cloneBlock(draftBlock), hasSynthData(draftSynth) ? draftSynth : null, layersCtrl.getHabitPatch?.() || null);
   });
+
+  const deleteBtn = el('button', {
+    type: 'button',
+    className: 'btn-xs btn-danger',
+    title: 'Eliminar bloque',
+    'aria-label': 'Eliminar bloque',
+    textContent: '🗑️ Eliminar bloque',
+    onClick: () => {
+      const m1 = EJE_1_META[draftBlock.eje_1_intencion] || EJE_1_META.gestion;
+      const rangeTxt = `${minsToHHMM(draftBlock.inicio_m)}–${minsToHHMM(draftBlock.fin_m)}`;
+      if (typeof globalThis.confirm === 'function' && !globalThis.confirm(`¿Eliminar bloque ${m1.shortLabel} (${rangeTxt})?`)) return;
+      onDeleteBlock(block.id);
+    }
+  });
+  const dangerFooter = el('div', { className: 'block-danger-footer' }, [deleteBtn]);
 
   const header = el('div', { className: 'card-header' }, [
     el('div', { className: 'row-actions' }, [
@@ -158,17 +176,7 @@ export function createBlockCard(block, ctx) {
       dirtyDot,
       draftBlock.origen === 'exceso_tope' ? el('span', { className: 'pill pill-danger', textContent: 'Exceso' }) : null
     ]),
-    el('div', { className: 'row-actions' }, [
-      el('button', {
-        type: 'button',
-        className: 'btn-xs btn-danger',
-        title: 'Eliminar bloque',
-        'aria-label': 'Eliminar bloque',
-        textContent: '🗑️',
-        onClick: () => onDeleteBlock(block.id)
-      }),
-      toggleBtn
-    ])
+    el('div', { className: 'row-actions' }, [toggleBtn])
   ]);
 
   setChildren(bodyEl, [
@@ -177,8 +185,9 @@ export function createBlockCard(block, ctx) {
     layersCtrl.detailSec,
     layersCtrl.parallelSec,
     layersCtrl.synthSec,
-    saveBar
-  ]);
+    saveBar,
+    dangerFooter
+  ].filter(Boolean));
   setChildren(card, [header, bodyEl]);
   paintHeaderMeta();
   toggleBtn.textContent = collapsed ? '▸' : '▾';

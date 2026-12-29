@@ -198,6 +198,7 @@
   gap: var(--space-2);
 }
 
+.field[hidden],
 .block-body[hidden],
 .block-save-bar[hidden],
 .blocks-toolbar[hidden] {
@@ -274,4 +275,20 @@
   padding: 0.22rem 0.38rem;
   text-align: right;
   font-family: var(--font-mono);
+}
+
+/* TS-14: arranque retroactivo y Poka-Yoke borrado de bloque */
+.retro-start-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  flex-wrap: wrap; padding: 0.36rem 0.55rem; border-radius: var(--radius-sm);
+  background-color: var(--bg-base); border: 1px solid var(--border-subtle);
+}
+.retro-time-input {
+  font-family: var(--font-mono); font-size: 0.74rem; padding: 0.18rem 0.35rem;
+  border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated); color: var(--text-primary); width: auto;
+}
+.block-danger-footer {
+  display: flex; justify-content: flex-end; margin-top: 0.35rem;
+  padding-top: 0.45rem; border-top: 1px dashed rgba(248, 113, 113, 0.35);
 }

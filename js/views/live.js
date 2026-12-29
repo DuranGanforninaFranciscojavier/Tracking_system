@@ -30,15 +30,24 @@ export function renderView(container) {
     }
   });
 
-  renderCheckinsCard(checkinsHost, {
+  const checkinsCtrl = renderCheckinsCard(checkinsHost, {
     onDayMutated: () => {
+      consoleCtrl?.refresh();
       thCtrl.refreshHabits();
       thCtrl.refreshTasks();
     }
   });
 
   const consoleCtrl = renderLiveConsole(consoleHost, {
-    onBlocksCreated: () => thCtrl.refreshTasks(),
-    onSessionChange: () => thCtrl.refreshTasks()
+    onBlocksCreated: () => {
+      checkinsCtrl.refresh();
+      thCtrl.refreshHabits();
+      thCtrl.refreshTasks();
+    },
+    onSessionChange: () => {
+      checkinsCtrl.refresh();
+      thCtrl.refreshHabits();
+      thCtrl.refreshTasks();
+    }
   });
 }

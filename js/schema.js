@@ -17,6 +17,7 @@ export const VIEW_IDS = Object.freeze(['live', 'timeline', 'emocional', 'ficha',
 export const CHECKIN_IDS = Object.freeze(['despertar', 'llegada', 'comer', 'ducha', 'cenar', 'acostarse']);
 export const JORNADA_TIPOS = Object.freeze(['laborable', 'finde', 'festivo', 'atipico']);
 export const EJE_1_INTENCION = Object.freeze(['foco', 'gestion', 'cuidado', 'ocio', 'descanso', 'deriva']);
+export const NO_PRIMARY_TASK_MODES = Object.freeze(['descanso', 'ocio']);
 export const EJE_2_COMPANIA = Object.freeze(['solo', 'familia', 'amigos', 'conocidos']);
 export const COACTIVIDAD_TIPOS = Object.freeze([
   'trabajo_movil', 'comunicacion', 'audio_fondo', 'video', 'feed_scroll', 'dispersion'
@@ -81,11 +82,18 @@ function normalizeLinks(partial) {
   if (partial.objeto_ref_id) push(partial.objeto_ref_tipo || 'tarea', partial.objeto_ref_id);
   if (Array.isArray(partial.vinculos)) partial.vinculos.forEach((v) => v && push(v.tipo, v.ref_id));
   const primary = links[0] || null;
-  return {
-    objeto_ref_tipo: primary ? primary.tipo : null,
-    objeto_ref_id: primary ? primary.ref_id : null,
-    vinculos: links
-  };
+  return { objeto_ref_tipo: primary ? primary.tipo : null, objeto_ref_id: primary ? primary.ref_id : null, vinculos: links };
+}
+
+/** Limpia vínculos de tarea principal cuando eje_1 es descanso u ocio (TS-14). */
+export function clearPrimaryTaskIfRelaxMode(obj) {
+  if (!obj || !NO_PRIMARY_TASK_MODES.includes(obj.eje_1_intencion)) return obj;
+  const vinculos = Array.isArray(obj.vinculos) ? obj.vinculos.filter((v) => v && v.tipo !== 'tarea') : [];
+  const isTask = obj.objeto_ref_tipo === 'tarea' || (!obj.objeto_ref_tipo && Boolean(obj.objeto_ref_id));
+  obj.vinculos = vinculos;
+  if (isTask) { obj.objeto_ref_tipo = vinculos[0]?.tipo || null; obj.objeto_ref_id = vinculos[0]?.ref_id || null; }
+  else if (!obj.objeto_ref_id) obj.objeto_ref_id = null;
+  return obj;
 }
 
 /**
@@ -148,7 +156,7 @@ export function createActiveSession(partial = {}) {
   const startM = Number.isFinite(Number(p.start_m)) ? Math.round(Number(p.start_m)) : nowLogicalMins();
   const topeM = hasValue(p.tope_m) && Number.isFinite(Number(p.tope_m)) ? Math.round(Number(p.tope_m)) : null;
   const linkInfo = normalizeLinks(p);
-  return {
+  return clearPrimaryTaskIfRelaxMode({
     eje_1_intencion: eje1,
     eje_2_compania: eje2,
     start_m: Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(LOGICAL_DAY_END_M - 5, startM)),
@@ -161,7 +169,7 @@ export function createActiveSession(partial = {}) {
     objeto_texto: typeof p.objeto_texto === 'string' && p.objeto_texto.trim() ? p.objeto_texto.trim() : null,
     micro_cierres_ids: normalizeStringList(p.micro_cierres_ids),
     coactividad_dispersion: normalizeCoactivities(p.coactividad_dispersion)
-  };
+  });
 }
 
 /**

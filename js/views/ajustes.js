@@ -8,12 +8,15 @@ import {
   getActiveDateIso,
   getAppearance,
   getTemplatesCfg,
+  getWorkSchedule,
   importFullBackup,
   resetDayRecord,
   saveAppearance,
-  saveTemplatesCfg
+  saveTemplatesCfg,
+  saveWorkSchedule
 } from '../store.js';
 import { pushTemplatesConfig } from '../sync.js';
+import { DEFAULT_WORK_SCHEDULE } from '../utils/day-slots.js';
 import { applyAppearanceToDom, el, showToast } from '../ui/dom.js';
 import { renderDrivePanel } from '../ui/drive-panel.js';
 import { renderHabitsConfigPanel } from '../ui/habits-config.js';
@@ -42,6 +45,29 @@ const FONT_OPTIONS = [
   ['mono', 'Técnica', 'JetBrains · 16:15–21:30']
 ];
 
+function buildWorkScheduleCard() {
+  const badge = el('span', { className: 'pill mono' });
+  const startIn = el('input', { type: 'time', 'aria-label': 'Inicio horario laboral' });
+  const endIn = el('input', { type: 'time', 'aria-label': 'Fin horario laboral' });
+  const paint = (s) => { startIn.value = s.inicio; endIn.value = s.fin; badge.textContent = `${s.inicio}–${s.fin}`; };
+  const save = () => { const next = saveWorkSchedule({ inicio: startIn.value, fin: endIn.value }); paint(next); showToast(`Horario: ${next.inicio}–${next.fin}`); };
+  startIn.addEventListener('change', save);
+  endIn.addEventListener('change', save);
+  paint(getWorkSchedule());
+  return el('details', { className: 'ficha-acc' }, [
+    el('summary', {}, [el('span', { textContent: '💼 Horario laboral' }), badge]),
+    el('div', { className: 'ficha-acc-body' }, [
+      el('div', { className: 'work-sched-grid' }, [
+        el('label', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Inicio' }), startIn]),
+        el('label', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Fin' }), endIn])
+      ]),
+      el('div', { className: 'row-actions', style: 'justify-content:flex-end;' }, [
+        el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: 'Restablecer', onClick: () => { const next = saveWorkSchedule(DEFAULT_WORK_SCHEDULE); paint(next); showToast(`Horario: ${next.inicio}–${next.fin}`); } })
+      ])
+    ])
+  ]);
+}
+
 /**
  * Renderiza la vista completa Ajustes dentro de container.
  * @param {HTMLElement} container
@@ -52,7 +78,7 @@ export function renderView(container) {
 
   const tabsBar = el('div', { className: 'subtabs-bar' });
   const paneCard = el('section', { className: 'card' });
-  container.append(tabsBar, paneCard);
+  container.append(tabsBar, buildWorkScheduleCard(), paneCard);
 
   function renderTabs() {
     tabsBar.replaceChildren(...SUBTABS.map(([id, lbl]) => el('button', {

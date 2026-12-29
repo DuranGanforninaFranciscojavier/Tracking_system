@@ -1,18 +1,23 @@
 /**
- * js/ui/habits-config.js — Panel CRUD de los 15 hábitos evolutivos (TS-08)
+ * js/ui/habits-config.js — Panel CRUD de hábitos agrupado por 4 grupos funcionales (TS-14)
  */
 import {
   HABIT_CADENCIAS,
   HABIT_ESTADOS_VIDA,
   HABIT_FRANJAS,
+  HABIT_FUNCTIONAL_GROUPS,
+  HABIT_FUNCTIONAL_GROUP_META,
   HABIT_GRUPOS,
   HABIT_TIPOS,
   MAX_RECOMMENDED_ACTIVE_HABITS,
+  getHabitFunctionalGroup,
   normalizeHabitDefinition
 } from '../catalogs/habits.js';
 import { getHabitsCfg, saveHabitsCfg } from '../store.js';
 import { pushHabitsConfig } from '../sync.js';
 import { el, setChildren, showToast } from './dom.js';
+
+const STATE_ORDER = Object.freeze({ activo: 0, sugerencia: 1, pausado: 2 });
 
 function slugifyId(name) {
   return String(name || '')
@@ -31,6 +36,11 @@ function slugifyId(name) {
 export function renderHabitsConfigPanel(container) {
   let editingHabit = null;
   let showForm = false;
+  const initialAll = getHabitsCfg();
+  const openGroups = new Set(
+    HABIT_FUNCTIONAL_GROUPS.filter((gid) => initialAll.some((h) => h.estado_vida === 'activo' && getHabitFunctionalGroup(h) === gid))
+  );
+  if (!openGroups.size) { openGroups.add('base_biologia'); openGroups.add('inhibicion_limites'); }
 
   function persist(nextList, toastMsg) {
     saveHabitsCfg(nextList);
@@ -42,8 +52,8 @@ export function renderHabitsConfigPanel(container) {
   function buildForm() {
     const h = editingHabit || {
       id: '', icono: '🌱', nombre: '', tipo: 'accion', estado_vida: 'activo',
-      grupo: 'cuidado', categoria_default: '', cadencia: 'diario', semanal_n: 3,
-      franja: 'todo_el_dia', micro_victoria: false, meta_schema: {}
+      grupo: 'cuidado', grupo_funcional: 'base_biologia', categoria_default: '', cadencia: 'diario',
+      semanal_n: 3, franja: 'todo_el_dia', micro_victoria: false, meta_schema: {}
     };
     const inIcon = el('input', { type: 'text', value: h.icono || '🌱', maxLength: 4, style: 'width:3.2rem;text-align:center;' });
     const inName = el('input', { type: 'text', value: h.nombre || '', placeholder: 'Nombre del hábito…', required: true });
@@ -51,9 +61,14 @@ export function renderHabitsConfigPanel(container) {
     inTipo.value = h.tipo;
     const inEstado = el('select', {}, HABIT_ESTADOS_VIDA.map((s) => el('option', { value: s, textContent: s })));
     inEstado.value = h.estado_vida;
-    const inGrupo = el('select', {}, HABIT_GRUPOS.map((g) => el('option', { value: g, textContent: `Grupo: ${g}` })));
+    const inFuncGrupo = el('select', { 'aria-label': 'Grupo funcional' }, HABIT_FUNCTIONAL_GROUPS.map((g) => {
+      const m = HABIT_FUNCTIONAL_GROUP_META[g];
+      return el('option', { value: g, textContent: `${m.icon} ${m.label}` });
+    }));
+    inFuncGrupo.value = getHabitFunctionalGroup(h);
+    const inGrupo = el('select', { 'aria-label': 'Eje' }, HABIT_GRUPOS.map((g) => el('option', { value: g, textContent: `Eje: ${g}` })));
     inGrupo.value = h.grupo;
-    const inCat = el('select', {}, [
+    const inCat = el('select', { 'aria-label': 'Auto-bloque' }, [
       el('option', { value: '', textContent: 'Sin auto-bloque' }),
       ...HABIT_GRUPOS.map((g) => el('option', { value: g, textContent: `Auto-bloque: ${g}` }))
     ]);
@@ -93,10 +108,12 @@ export function renderHabitsConfigPanel(container) {
         const def = normalizeHabitDefinition({
           id, icono: inIcon.value.trim() || '🌱', nombre,
           tipo: inTipo.value, estado_vida: inEstado.value, grupo: inGrupo.value,
+          grupo_funcional: inFuncGrupo.value,
           categoria_default: inCat.value, cadencia: inCad.value,
           semanal_n: inCad.value === 'semanal_n' ? Number(inSem.value || 3) : 0,
           franja: inFranja.value, micro_victoria: chkMv.checked, meta_schema: metaSchema
         });
+        openGroups.add(def.grupo_funcional);
         const list = getHabitsCfg();
         const idx = list.findIndex((x) => x.id === def.id);
         const next = idx >= 0 ? list.map((x, i) => (i === idx ? def : x)) : [...list, def];
@@ -106,6 +123,7 @@ export function renderHabitsConfigPanel(container) {
       }
     }, [
       el('div', { className: 'row-actions' }, [inIcon, inName]),
+      el('label', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Grupo funcional' }), inFuncGrupo]),
       el('div', { className: 'form-grid-2' }, [inTipo, inEstado]),
       el('div', { className: 'form-grid-2' }, [inGrupo, inCat]),
       el('div', { className: 'form-grid-2' }, [inCad, inFranja]),
@@ -126,48 +144,62 @@ export function renderHabitsConfigPanel(container) {
     ]);
   }
 
-  function renderSection(title, items) {
-    return el('div', { className: 'field' }, [
-      el('span', { className: 'micro-label', textContent: `${title} (${items.length})` }),
-      items.length
-        ? el('div', { className: 'item-list' }, items.map((h) =>
-          el('div', { className: 'habit-item' }, [
-            el('div', { className: 'habit-top' }, [
-              el('div', {}, [
-                el('div', { className: 'habit-title', textContent: `${h.icono} ${h.nombre}${h.micro_victoria ? ' ⭐' : ''}` }),
-                el('div', { className: 'subtext', textContent: `${h.tipo} · ${h.grupo} · ${h.cadencia}` })
-              ]),
-              el('div', { className: 'row-actions' }, [
-                ...HABIT_ESTADOS_VIDA.map((st) => el('button', {
-                  type: 'button',
-                  className: `btn-xs${h.estado_vida === st ? ' is-active' : ' btn-ghost'}`,
-                  textContent: st === 'activo' ? '🟢' : (st === 'sugerencia' ? '💡' : '⏸️'),
-                  title: `Pasar a ${st}`,
-                  onClick: () => {
-                    const next = getHabitsCfg().map((x) => (x.id === h.id ? { ...x, estado_vida: st } : x));
-                    persist(next, `${h.nombre} → ${st}`);
-                  }
-                })),
-                el('button', {
-                  type: 'button',
-                  className: 'btn-xs btn-ghost',
-                  textContent: '✏️',
-                  title: 'Editar',
-                  onClick: () => { editingHabit = h; showForm = true; render(); }
-                })
-              ])
+  function renderGroupAccordion(groupId, items) {
+    const meta = HABIT_FUNCTIONAL_GROUP_META[groupId];
+    const sorted = [...items].sort((a, b) => (STATE_ORDER[a.estado_vida] ?? 9) - (STATE_ORDER[b.estado_vida] ?? 9));
+    const activeN = sorted.filter((h) => h.estado_vida === 'activo').length;
+    const badgeTxt = activeN > 0 ? `${activeN}/${sorted.length}` : String(sorted.length);
+
+    const details = el('details', { className: 'habit-group-acc', dataset: { groupId } });
+    details.open = openGroups.has(groupId);
+    details.addEventListener('toggle', () => {
+      if (details.open) openGroups.add(groupId);
+      else openGroups.delete(groupId);
+    });
+
+    details.append(
+      el('summary', { className: 'habit-group-summary' }, [
+        el('span', { textContent: `${meta.icon} ${meta.label}` }),
+        el('span', { className: `pill mono${activeN > 0 ? ' pill-ok' : ''}`, textContent: badgeTxt })
+      ]),
+      el('div', { className: 'habit-group-body' }, sorted.length
+        ? sorted.map((h) => el('div', { className: 'habit-item' }, [
+          el('div', { className: 'habit-top' }, [
+            el('div', {}, [
+              el('div', { className: 'habit-title', textContent: `${h.icono} ${h.nombre}${h.micro_victoria ? ' ⭐' : ''}` }),
+              el('div', { className: 'subtext', textContent: `${h.tipo} · ${h.estado_vida} · ${h.cadencia}${h.categoria_default ? ` · auto: ${h.categoria_default}` : ''}` })
+            ]),
+            el('div', { className: 'row-actions' }, [
+              ...HABIT_ESTADOS_VIDA.map((st) => el('button', {
+                type: 'button',
+                className: `btn-xs${h.estado_vida === st ? ' is-active' : ' btn-ghost'}`,
+                textContent: st === 'activo' ? '🟢' : (st === 'sugerencia' ? '💡' : '⏸️'),
+                title: `Pasar a ${st}`,
+                onClick: () => {
+                  const next = getHabitsCfg().map((x) => (x.id === h.id ? { ...x, estado_vida: st } : x));
+                  persist(next, `${h.nombre} → ${st}`);
+                }
+              })),
+              el('button', {
+                type: 'button',
+                className: 'btn-xs btn-ghost',
+                textContent: '✏️',
+                title: 'Editar',
+                onClick: () => { editingHabit = h; showForm = true; render(); }
+              })
             ])
           ])
-        ))
-        : el('div', { className: 'subtext', textContent: '—' })
-    ]);
+        ]))
+        : [el('div', { className: 'subtext', textContent: '—' })])
+    );
+    return details;
   }
 
   function render() {
     const all = getHabitsCfg();
     const activos = all.filter((h) => h.estado_vida === 'activo');
-    const sugerencias = all.filter((h) => h.estado_vida === 'sugerencia');
-    const pausados = all.filter((h) => h.estado_vida === 'pausado');
+    const byGroup = Object.fromEntries(HABIT_FUNCTIONAL_GROUPS.map((g) => [g, []]));
+    all.forEach((h) => { byGroup[getHabitFunctionalGroup(h)].push(h); });
 
     setChildren(container, [
       el('div', { className: 'card-header' }, [
@@ -183,9 +215,7 @@ export function renderHabitsConfigPanel(container) {
         ? el('div', { className: 'warn-banner info-only', textContent: `⚠️ ${activos.length} activos (> ${MAX_RECOMMENDED_ACTIVE_HABITS}).` })
         : null,
       showForm ? buildForm() : null,
-      renderSection('🟢 Activos', activos),
-      renderSection('💡 Sugerencias', sugerencias),
-      renderSection('⏸️ Pausados', pausados)
+      ...HABIT_FUNCTIONAL_GROUPS.map((g) => renderGroupAccordion(g, byGroup[g]))
     ]);
   }
 

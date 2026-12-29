@@ -3,6 +3,7 @@
  */
 import { COACTIVIDAD_TIPOS, EJE_1_INTENCION, EJE_2_COMPANIA, createTimeBlock } from '../schema.js';
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META } from '../catalogs/axes-tags.js';
+import { isSpanMilestoneBlock } from '../catalogs/habits.js';
 import { computeDayMetrics } from '../projections.js';
 import { ensureDayRecord, getActiveDateIso, getHabitsCfg, getTasksCache, saveDayRecord } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
@@ -206,9 +207,11 @@ export function renderView(container) {
       collapsedSet,
       isNew: newBlockIds.has(b.id),
       onToggleCollapse: updateToolbar,
-      onSaveBlock: (savedBlock, savedSynth) => {
+      onSaveBlock: (savedBlock, savedSynth, savedHabitPatch) => {
         const idx = day.bloques_tiempo.findIndex((x) => x.id === savedBlock.id);
         if (idx >= 0) day.bloques_tiempo[idx] = savedBlock;
+        if (savedHabitPatch) day.registros_habito = { ...(day.registros_habito || {}), ...savedHabitPatch };
+        if (isSpanMilestoneBlock(savedBlock, habitsCfg)) day.checkins[savedBlock.objeto_ref_id] = minsToHHMM(savedBlock.inicio_m);
         const emoList = [...(day.registros_emocionales || [])];
         const sIdx = emoList.findIndex((r) => r.plantilla_id === 'sintesis_bloque' && r.bloque_tiempo_id === savedBlock.id);
         if (savedSynth) {
@@ -230,7 +233,11 @@ export function renderView(container) {
         persist(true);
       },
       onDeleteBlock: (id) => {
+        const removed = day.bloques_tiempo.find((x) => x.id === id);
         day.bloques_tiempo = day.bloques_tiempo.filter((x) => x.id !== id);
+        if (removed && isSpanMilestoneBlock(removed, habitsCfg) && !day.bloques_tiempo.some((x) => x.objeto_ref_tipo === 'habito' && x.objeto_ref_id === removed.objeto_ref_id)) {
+          day.checkins[removed.objeto_ref_id] = null;
+        }
         day.registros_emocionales = (day.registros_emocionales || []).filter((r) => !(r.plantilla_id === 'sintesis_bloque' && r.bloque_tiempo_id === id));
         Object.values(day.registros_habito || {}).forEach((r) => { if (r && r.bloque_id === id) r.bloque_id = null; });
         openSynthSet.delete(id);

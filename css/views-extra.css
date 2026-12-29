@@ -215,3 +215,58 @@
   gap: var(--space-2);
   flex-wrap: wrap;
 }
+
+/* TS-14: grupos funcionales colapsables en Ajustes -> Hábitos */
+.habit-group-acc {
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.habit-group-summary {
+  list-style: none;
+  padding: 0.52rem 0.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+.habit-group-summary::-webkit-details-marker {
+  display: none;
+}
+.habit-group-body {
+  padding: 0.45rem 0.6rem 0.6rem;
+  border-top: 1px solid rgba(47, 51, 62, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* TS-15: hitos-tramo en curso y horario laboral configurable */
+.checkin-btn.is-running {
+  border-color: var(--status-warn);
+  background-color: var(--status-warn-soft);
+  box-shadow: 0 0 0 1px var(--status-warn);
+}
+.checkin-btn.is-running .ck-time {
+  color: var(--status-warn);
+  font-weight: 700;
+}
+.span-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--status-warn-soft);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+.work-sched-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}

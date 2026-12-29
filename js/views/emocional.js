@@ -1,11 +1,16 @@
 /**
- * js/views/emocional.js — Vista 3: Registro emocional unificado iniciando en Nota libre
+ * js/views/emocional.js — Vista 3: Registro emocional unificado con franja auto-derivada (TS-15)
  */
 import { createEmotionalRecord } from '../schema.js';
 import { DEFAULT_TEMPLATES_CATALOG, EMOTION_ICONS, getTemplateById } from '../catalogs/templates.js';
-import { ensureDayRecord, getActiveDateIso, getTemplatesCfg, saveDayPatch } from '../store.js';
+import { ensureDayRecord, getActiveDateIso, getTemplatesCfg, getWorkSchedule, saveDayPatch } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
-import { inferDaySegment } from '../utils/time.js';
+import {
+  buildTimestampIsoForHHMM,
+  extractHHMMFromIso,
+  formatFranjaLabel,
+  resolveFranja
+} from '../utils/day-slots.js';
 import { el, setChildren, showToast } from '../ui/dom.js';
 import { buildEmotionGrid, buildFactorSelector } from '../ui/emotion-editor.js';
 import { createFloatSlider } from '../ui/float-slider.js';
@@ -16,31 +21,28 @@ export const viewMeta = Object.freeze({
   subtitle: 'Notas'
 });
 
-const FRANJAS = ['manana', 'trabajo', 'sobremesa', 'tarde', 'noche'];
-
-function newDraftFor(tplId, templatesCfg, existing = null) {
+function newDraftFor(tplId, templatesCfg, jornadaTipo, existing = null) {
   const tpl = getTemplateById(tplId, templatesCfg);
+  const sched = getWorkSchedule();
+  const horaHhmm = existing ? extractHHMMFromIso(existing.timestamp_iso) : extractHHMMFromIso(null);
+  const derivedFranja = resolveFranja(horaHhmm, jornadaTipo, sched);
   if (existing) {
     return {
       id: existing.id, plantilla_id: existing.plantilla_id, bloque_tiempo_id: existing.bloque_tiempo_id || null,
-      franja: existing.franja || inferDaySegment(), metricas: { ...(existing.metricas || {}) },
+      hora_hhmm: horaHhmm, franja: existing.bloque_tiempo_id ? (existing.franja || 'bloque') : derivedFranja,
+      metricas: { ...(existing.metricas || {}) },
       emociones: [...(existing.emociones || [])], factores: [...(existing.factores || [])],
       positivo: existing.positivo || '', texto: existing.texto || ''
     };
   }
-  const defFranja = tpl.id === 'cierre_laboral' ? 'trabajo'
-    : (tpl.id === 'cierre_nocturno' ? 'noche' : (tpl.id === 'recepcion_hogar' ? 'sobremesa' : inferDaySegment()));
   return {
-    id: null, plantilla_id: tpl.id, bloque_tiempo_id: null, franja: defFranja,
+    id: null, plantilla_id: tpl.id, bloque_tiempo_id: null, hora_hhmm: horaHhmm, franja: derivedFranja,
     metricas: {}, emociones: [], factores: [], positivo: '', texto: ''
   };
 }
 
 function sliderAnchors(s) {
-  if (s.key === 'energia_m10_10' || s.key === 'lab_energia_m10_10') {
-    return { leftLabel: '-10', midLabel: '0', rightLabel: '+10' };
-  }
-  if (s.key === 'valencia_m10_10') {
+  if (s.key === 'energia_m10_10' || s.key === 'lab_energia_m10_10' || s.key === 'valencia_m10_10') {
     return { leftLabel: '-10', midLabel: '0', rightLabel: '+10' };
   }
   return { leftLabel: String(s.hora_min), midLabel: s.bipolar ? '0' : '', rightLabel: String(s.hora_max) };
@@ -54,14 +56,14 @@ function summarizeMetrics(metricas) {
 }
 
 /**
- * Renderiza la vista Emocional arrancando en Nota libre con selector único Tipo.
+ * Renderiza la vista Emocional arrancando en Nota libre con franja auto-derivada.
  * @param {HTMLElement} container
  */
 export function renderView(container) {
   const fechaIso = getActiveDateIso();
   const templatesCfg = getTemplatesCfg();
   let day = ensureDayRecord(fechaIso);
-  let draft = newDraftFor('nota_libre', templatesCfg);
+  let draft = newDraftFor('nota_libre', templatesCfg, day.jornada_tipo);
 
   const composerHost = el('section', { className: 'card' });
   const listHost = el('section', { className: 'card' });
@@ -80,6 +82,7 @@ export function renderView(container) {
   function renderComposer() {
     const tpl = getTemplateById(draft.plantilla_id, templatesCfg);
     const options = getOrderedTemplates();
+    const sched = getWorkSchedule();
 
     const tipoSel = el('select', { 'aria-label': 'Tipo', style: 'flex:1;min-width:0;' }, options.map((t) => {
       const done = t.cardinalidad === 'unica_dia' && (day.registros_emocionales || []).some((r) => r.plantilla_id === t.id);
@@ -91,13 +94,28 @@ export function renderView(container) {
       const existing = nextTpl.cardinalidad === 'unica_dia'
         ? ((day.registros_emocionales || []).find((r) => r.plantilla_id === nextTpl.id) || null)
         : null;
-      draft = newDraftFor(nextTpl.id, templatesCfg, existing);
+      draft = newDraftFor(nextTpl.id, templatesCfg, day.jornada_tipo, existing);
       renderComposer();
     });
 
-    const franjaSel = el('select', { 'aria-label': 'Franja', style: 'width:auto;' }, FRANJAS.map((f) => el('option', { value: f, textContent: f })));
-    franjaSel.value = draft.franja;
-    franjaSel.addEventListener('change', () => { draft.franja = franjaSel.value; });
+    const franjaBadge = el('span', { className: 'pill', dataset: { role: 'derived-franja' } });
+    const paintDerivedFranja = () => {
+      if (draft.bloque_tiempo_id) {
+        franjaBadge.textContent = 'Bloque';
+        return;
+      }
+      draft.franja = resolveFranja(draft.hora_hhmm, day.jornada_tipo, sched);
+      franjaBadge.textContent = formatFranjaLabel(draft.franja);
+    };
+    const timeIn = el('input', {
+      type: 'time', className: 'retro-time-input', 'aria-label': 'Hora del registro',
+      value: draft.hora_hhmm,
+      onChange: () => {
+        if (timeIn.value) draft.hora_hhmm = timeIn.value;
+        paintDerivedFranja();
+      }
+    });
+    paintDerivedFranja();
 
     const sliders = (tpl.sliders || []).map((s) => createFloatSlider({
       label: s.label, min: s.hora_min, max: s.hora_max, bipolar: Boolean(s.bipolar),
@@ -120,7 +138,12 @@ export function renderView(container) {
       type: 'button', className: 'btn btn-primary',
       textContent: draft.id ? '💾 Actualizar' : '💾 Guardar',
       onClick: () => {
-        const rec = createEmotionalRecord({ ...draft, rol: tpl.rol, positivo: draft.positivo, texto: draft.texto });
+        const finalFranja = draft.bloque_tiempo_id ? (draft.franja || 'bloque') : resolveFranja(draft.hora_hhmm, day.jornada_tipo, getWorkSchedule());
+        const rec = createEmotionalRecord({
+          ...draft, rol: tpl.rol, franja: finalFranja,
+          timestamp_iso: buildTimestampIsoForHHMM(fechaIso, draft.hora_hhmm),
+          positivo: draft.positivo, texto: draft.texto
+        });
         const list = [...(day.registros_emocionales || [])];
         const idx = draft.id
           ? list.findIndex((r) => r.id === draft.id)
@@ -129,14 +152,17 @@ export function renderView(container) {
         day = saveDayPatch(fechaIso, { registros_emocionales: list });
         scheduleAutoSync();
         showToast(`${tpl.icono} ${tpl.nombre} guardado`);
-        draft = newDraftFor('nota_libre', templatesCfg);
+        draft = newDraftFor('nota_libre', templatesCfg, day.jornada_tipo);
         renderComposer();
         renderList();
       }
     });
 
     setChildren(composerHost, [
-      el('div', { className: 'card-header', style: 'flex-wrap:nowrap;' }, [tipoSel, franjaSel]),
+      el('div', { className: 'card-header', style: 'flex-wrap:wrap;gap:0.4rem;' }, [
+        tipoSel,
+        el('div', { className: 'row-actions' }, [timeIn, franjaBadge])
+      ]),
       ...sliders,
       tpl.factores_catalogo ? buildFactorSelector({ catalogKey: tpl.factores_catalogo, selected: draft.factores, onChange: (next) => { draft.factores = next; } }) : null,
       posIn,
@@ -145,7 +171,7 @@ export function renderView(container) {
       el('div', { className: 'row-actions', style: 'justify-content:flex-end;' }, [
         draft.id ? el('button', {
           type: 'button', className: 'btn-sm btn-ghost', textContent: 'Cancelar',
-          onClick: () => { draft = newDraftFor('nota_libre', templatesCfg); renderComposer(); }
+          onClick: () => { draft = newDraftFor('nota_libre', templatesCfg, day.jornada_tipo); renderComposer(); }
         }) : null,
         saveBtn
       ])
@@ -154,15 +180,19 @@ export function renderView(container) {
 
   function renderList() {
     const records = day.registros_emocionales || [];
+    const sched = getWorkSchedule();
     const items = records.map((r) => {
       const tpl = getTemplateById(r.plantilla_id, templatesCfg);
       const metricsTxt = summarizeMetrics(r.metricas);
       const emoTxt = (r.emociones || []).map((e) => `${EMOTION_ICONS[e] || '💭'} ${e}`).join(' · ');
+      const franjaTxt = r.plantilla_id === 'sintesis_bloque' || r.bloque_tiempo_id
+        ? 'bloque'
+        : formatFranjaLabel(resolveFranja(extractHHMMFromIso(r.timestamp_iso), day.jornada_tipo, sched));
       return el('div', { className: 'record-item' }, [
         el('div', { className: 'card-header' }, [
-          el('span', { className: 'field-label', textContent: `${tpl.icono} ${tpl.nombre} · ${r.franja}` }),
+          el('span', { className: 'field-label', textContent: `${tpl.icono} ${tpl.nombre} · ${franjaTxt}` }),
           el('div', { className: 'row-actions' }, [
-            el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: '✏️', title: 'Editar', 'aria-label': 'Editar registro', onClick: () => { draft = newDraftFor(r.plantilla_id, templatesCfg, r); renderComposer(); } }),
+            el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: '✏️', title: 'Editar', 'aria-label': 'Editar registro', onClick: () => { draft = newDraftFor(r.plantilla_id, templatesCfg, day.jornada_tipo, r); renderComposer(); } }),
             el('button', { type: 'button', className: 'btn-xs btn-danger', textContent: '🗑️', title: 'Eliminar', 'aria-label': 'Eliminar registro', onClick: () => {
               day = saveDayPatch(fechaIso, { registros_emocionales: records.filter((x) => x.id !== r.id) });
               scheduleAutoSync(); renderComposer(); renderList();

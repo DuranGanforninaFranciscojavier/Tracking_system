@@ -41,6 +41,8 @@ import {
   getTemplatesCfg, importFullBackup, remapTaskIdsAcrossDays, saveDayPatch, saveDayRecord, saveTaskPresets
 } from '../js/store.js';
 import { runAppsScriptTests } from './verify-apps-script.mjs';
+import { runTs14Tests } from './verify-ts14.mjs';
+import { runTs15Tests } from './verify-ts15.mjs';
 
 // 1. time.js — corte 05:00, sueño cruzando medianoche, hito inteligente y eje Timeline dinámico
 assert.equal(computeLogicalDayIso(new Date(2026, 11, 27, 2, 30)), '2026-12-26');
@@ -245,14 +247,16 @@ assert.equal(bands[0].fixed, true); assert.equal(bands[1].defaultOpen, true); as
 assert.deepEqual(filterTasksForBlockMode(sampleTasks, 'foco').map((n) => n.id), ['P-004']);
 assert.ok(filterTasksForBlockMode(sampleTasks, 'foco', { includeAll: true }).length >= 6);
 
-// 9. Pruebas Apps Script 3 capas (Code.gs + BackupRaw.gs + Planificacion.gs)
+// 9. Pruebas Apps Script 3 capas (Code.gs + BackupRaw.gs + Planificacion.gs), TS-14 y TS-15
 runAppsScriptTests(FICHAS_DIARIAS_HEADERS, EVENT_HEADERS);
+runTs14Tests();
+runTs15Tests();
 
 // 10. Fronteras arquitectónicas: 0 DOM en núcleo y <= 300 L en todo .js/.css/.gs/.mjs
 const nonDomFiles = [
-  'js/utils/time.js', 'js/utils/curves.js', 'js/utils/tasks.js', 'js/catalogs/axes-tags.js',
-  'js/catalogs/habits.js', 'js/catalogs/templates.js', 'js/catalogs/task-presets.js', 'js/schema.js',
-  'js/projections.js', 'js/migrate.js', 'js/store-io.js', 'js/store.js', 'js/sync.js', 'js/rebuild.js'
+  'js/utils/time.js', 'js/utils/day-slots.js', 'js/utils/span-milestones.js', 'js/utils/curves.js', 'js/utils/tasks.js',
+  'js/catalogs/axes-tags.js', 'js/catalogs/habits.js', 'js/catalogs/templates.js', 'js/catalogs/task-presets.js',
+  'js/schema.js', 'js/projections.js', 'js/migrate.js', 'js/store-io.js', 'js/store.js', 'js/sync.js', 'js/rebuild.js'
 ];
 for (const f of nonDomFiles) {
   assert.equal(/\bdocument\./.test(fs.readFileSync(path.resolve(f), 'utf8')), false, `DOM prohibido en ${f}`);
@@ -288,4 +292,4 @@ assert.equal((await pullDayRecord('2026-12-26')).fecha_iso, '2026-12-26');
 const rbRes = await rebuildTelemetryFromRaw();
 assert.equal(rbRes.ok, true); assert.equal(rbRes.days, 1); assert.equal(lastPostBody.action, 'rebuildTelemetry');
 
-console.log('OK — Tests v3.2 (TS-13), árbol/herencia 20 cols, presets, 3 capas Apps Script y límites <= 300 L superados.');
+console.log('OK — Tests v3.2.2 (TS-13..TS-15), árbol/herencia 20 cols, hitos-tramo, franjas dinámicas, 3 capas y <= 300 L superados.');
