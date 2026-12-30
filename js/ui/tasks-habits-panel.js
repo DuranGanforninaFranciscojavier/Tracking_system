@@ -6,8 +6,8 @@ import { getActiveHabitsForDay } from '../catalogs/habits.js';
 import { computeDayMetrics } from '../projections.js';
 import {
   ensureDayRecord, getActiveDateIso, getActiveTaskView, getDayRecord, getExplorerWagons,
-  getHabitsCfg, getHechasPorPadre, getPlanningConfig, getTasksCache, listLocalDayRecords,
-  saveDayRecord, saveExplorerWagons, setActiveTaskView
+  getHabitsCfg, getHechasPorPadre, getPlanningConfig, getTasksCache, getTasksExtMap, getWorkSchedule,
+  listLocalDayRecords, saveDayRecord, saveExplorerWagons, setActiveTaskView
 } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
 import { buildSchedulePlan } from '../utils/scheduler.js';
@@ -79,6 +79,9 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
     const schedule = buildSchedulePlan(tree, {
       refDateIso: fechaIso,
       dayRecords: listLocalDayRecords(),
+      todayRecord: day,
+      workSchedule: getWorkSchedule(),
+      tasksExtMap: getTasksExtMap(),
       planningConfig: getPlanningConfig()
     });
     const metrics = computeDayMetrics(day, { habitsCfg: getHabitsCfg() });

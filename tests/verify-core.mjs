@@ -44,6 +44,7 @@ import { runTs15Tests } from './verify-ts15.mjs';
 import { runTs16Tests } from './verify-ts16.mjs';
 import { runTs17Tests } from './verify-ts17.mjs';
 import { runTs18Tests } from './verify-ts18.mjs';
+import { runTs19Tests } from './verify-ts19.mjs';
 
 // 1. time.js — corte 05:00, sueño cruzando medianoche, hito inteligente y eje Timeline dinámico
 assert.equal(computeLogicalDayIso(new Date(2026, 11, 27, 2, 30)), '2026-12-26');
@@ -240,12 +241,13 @@ assert.ok(filterTasksForBlockMode(sampleTasks, 'foco', { includeAll: true }).len
 
 // 9. Pruebas Apps Script 3 capas (Code.gs + BackupRaw.gs + Planificacion.gs) y TS-14..TS-18
 runAppsScriptTests(FICHAS_DIARIAS_HEADERS, EVENT_HEADERS);
-runTs14Tests(); runTs15Tests(); runTs16Tests(); runTs17Tests(); runTs18Tests();
+runTs14Tests(); runTs15Tests(); runTs16Tests(); runTs17Tests(); runTs18Tests(); runTs19Tests();
 
 // 10. Fronteras arquitectónicas: 0 DOM en núcleo y <= 300 L en todo .js/.css/.gs/.mjs
 const nonDomFiles = [
   'js/utils/time.js', 'js/utils/day-slots.js', 'js/utils/span-milestones.js', 'js/utils/curves.js', 'js/utils/tasks.js',
-  'js/utils/calibration.js', 'js/utils/scheduler.js',
+  'js/utils/calibration.js', 'js/utils/oracle-clock.js', 'js/utils/oracle-layer1.js', 'js/utils/oracle-layer2.js',
+  'js/utils/oracle-layer3.js', 'js/utils/scheduler.js',
   'js/catalogs/axes-tags.js', 'js/catalogs/habits.js', 'js/catalogs/templates.js', 'js/catalogs/task-views.js',
   'js/schema.js', 'js/projections.js', 'js/migrate.js', 'js/store-io.js', 'js/store.js', 'js/sync.js', 'js/rebuild.js'
 ];
@@ -283,4 +285,4 @@ assert.equal((await pullDayRecord('2026-12-26')).fecha_iso, '2026-12-26');
 const rbRes = await rebuildTelemetryFromRaw();
 assert.equal(rbRes.ok, true); assert.equal(rbRes.days, 1); assert.equal(lastPostBody.action, 'rebuildTelemetry');
 
-console.log('OK — Tests v3.5 (TS-13..TS-18), vistas 2+4, Explorador, Regla Inbox, Oráculo ATC+2opt, 3 capas y <= 300 L superados.');
+console.log('OK — Tests v3.6 (TS-13..TS-19), Oráculo R2 v2.0 (3 capas, sin α), 3 capas Apps Script y <= 300 L superados.');

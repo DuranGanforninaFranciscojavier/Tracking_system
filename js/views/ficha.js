@@ -5,10 +5,11 @@ import { EJE_1_META, EJE_2_META } from '../catalogs/axes-tags.js';
 import { projectDayToSheetRow } from '../projections.js';
 import {
   ensureDayRecord, getActiveDateIso, getDayRecord, getHabitsCfg,
-  getPlanningConfig, getTasksCache, listLocalDayRecords, saveDayPatch
+  getPlanningConfig, getTasksCache, getTasksExtMap, getWorkSchedule, listLocalDayRecords, saveDayPatch
 } from '../store.js';
 import { isSyncConfigured, pullDayRecord, scheduleAutoSync } from '../sync.js';
-import { computeAkrasiaProfile, computeCalibrationSummary } from '../utils/calibration.js';
+import { computeCalibrationSummary } from '../utils/calibration.js';
+import { buildSchedulePlan } from '../utils/scheduler.js';
 import { appendAccumulativeNote } from '../utils/curves.js';
 import { buildTaskTree, resolveTaskShortLabel } from '../utils/tasks.js';
 import { formatDurationHM, minsToHHMM, shiftIsoDate } from '../utils/time.js';
@@ -211,22 +212,34 @@ export function renderView(container) {
       ])
     ]);
 
-    const ak = computeAkrasiaProfile(listLocalDayRecords(), getPlanningConfig(), fechaIso);
-    const cal = computeCalibrationSummary(buildTaskTree(tasksCache).nodes);
-    const akB = day.jornada_tipo === 'laborable' ? ak.laborable : ak.no_laborable;
+    const extMap = getTasksExtMap();
+    const tree = buildTaskTree(tasksCache);
+    const plan = buildSchedulePlan(tree, {
+      refDateIso: fechaIso,
+      dayRecords: listLocalDayRecords(),
+      todayRecord: day,
+      workSchedule: getWorkSchedule(),
+      tasksExtMap: extMap,
+      planningConfig: getPlanningConfig()
+    });
+    const calNodes = tree.nodes.map((n) => (extMap[n.id]?.estimado_inicial_m ? { ...n, estimado_inicial_m: extMap[n.id].estimado_inicial_m } : n));
+    const cal = computeCalibrationSummary(calNodes);
+    const todayCap = plan.clock.days[0] || { disponible_normal_m: 0, disponible_comprimido_m: 0 };
+    const hardAnchorsN = plan.bloques_accion.filter((b) => b.tipo_ancla === 'ancla_dura').length;
+    const seqM = plan.sequia?.by_mode || { foco: 0, gestion: 0, cuidado: 0 };
     const acc5 = el('details', accProps('planificacion'), [
       el('summary', {}, [
         el('span', { textContent: '📊 Planificación y Calibración' }),
-        el('span', { className: 'contract-meta mono', textContent: cal.precision_avg_pct !== null ? `${cal.precision_avg_pct}%` : (akB.using_fallback ? 'C_plan' : `${akB.sample_n}d`) })
+        el('span', { className: 'contract-meta mono', textContent: cal.precision_avg_pct !== null ? `${cal.precision_avg_pct}%` : `R2 · ${plan.bloques_accion.length}b` })
       ]),
       el('div', { className: 'ficha-acc-body' }, [
         el('div', { className: 'kv-grid' }, [
-          kv('🎯 Foco real', `${akB.foco.c_real_m}m (α=${akB.foco.alpha.toFixed(2)})`),
-          kv('🔧 Gestión real', `${akB.gestion.c_real_m}m (α=${akB.gestion.alpha.toFixed(2)})`),
-          kv('💪 Cuidado real', `${akB.cuidado.c_real_m}m (α=${akB.cuidado.alpha.toFixed(2)})`),
+          kv('Disp. normal', `${Math.round(todayCap.disponible_normal_m)}m`),
+          kv('Disp. comp.', `${Math.round(todayCap.disponible_comprimido_m)}m`),
+          kv('Bloques / Anclas Duras', `${plan.bloques_accion.length} / ${hardAnchorsN}`),
+          kv('Sequía F/G/C', `${seqM.foco}d / ${seqM.gestion}d / ${seqM.cuidado}d`),
           kv('Precisión est.', cal.precision_avg_pct !== null ? `${cal.precision_avg_pct}% (${cal.count})` : '—'),
-          kv('Sesgo est.', cal.sesgo_avg !== null ? `${cal.sesgo_avg >= 0 ? '+' : ''}${Math.round(cal.sesgo_avg * 100)}%` : '—'),
-          kv('Muestra α', akB.using_fallback ? `Fallback (${akB.sample_n}/${ak.min_sample}d)` : `${akB.sample_n} días`)
+          kv('Sesgo est.', cal.sesgo_avg !== null ? `${cal.sesgo_avg >= 0 ? '+' : ''}${Math.round(cal.sesgo_avg * 100)}% (0🪙)` : '— (0🪙)')
         ])
       ])
     ]);

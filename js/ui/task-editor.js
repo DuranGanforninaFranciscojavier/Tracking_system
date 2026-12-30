@@ -6,8 +6,10 @@ import {
   ensureDayRecord,
   getActiveDateIso,
   getHechasPorPadre,
+  getTaskExt,
   getTasksCache,
   saveDayPatch,
+  saveTaskExt,
   setHechasPorPadre,
   setTasksCache
 } from '../store.js';
@@ -25,11 +27,22 @@ function labeledField(labelText, controlEl) {
   ]);
 }
 
+function freezeInitialEstimateIfNeeded(taskId, payload) {
+  if (!taskId || payload?.estado !== 'activa') return;
+  const est = Number(payload?.estimado_m || 0);
+  if (!(est > 0)) return;
+  const curExt = getTaskExt(taskId);
+  if (!(Number(curExt?.estimado_inicial_m) > 0)) {
+    saveTaskExt(taskId, { estimado_inicial_m: est });
+  }
+}
+
 /** Guarda una nueva tarea o actualiza una existente en caché local y cola remota. */
 export function upsertTaskAction(existingTask, payload) {
   const cur = getTasksCache();
   if (existingTask?.id) {
     setTasksCache(cur.map((t) => (t.id === existingTask.id ? { ...t, ...payload } : t)));
+    freezeInitialEstimateIfNeeded(existingTask.id, payload);
     enqueueTaskMutation({ op: 'update', id: existingTask.id, payload });
     scheduleAutoSync();
     showToast(`Actualizada: ${formatShortTaskLabel(payload.titulo || existingTask.titulo)}`);
@@ -41,6 +54,7 @@ export function upsertTaskAction(existingTask, payload) {
     creado_en: getActiveDateIso(), actualizado_en: new Date().toISOString(), cerrado_en: ''
   };
   setTasksCache([nextObj, ...cur]);
+  freezeInitialEstimateIfNeeded(localId, payload);
   enqueueTaskMutation({ op: 'create', local_id: localId, payload });
   scheduleAutoSync();
   showToast(`Añadida: ${formatShortTaskLabel(payload.titulo)}`);
@@ -122,8 +136,13 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
 
   const inPropuesta = el('input', { type: 'date', 'aria-label': 'Fecha propuesta', value: task?.fecha_propuesta || '' });
   const inLimite = el('input', { type: 'date', 'aria-label': 'Fecha límite', value: task?.fecha_limite || '' });
+  const curExt = isEdit ? getTaskExt(task.id) : null;
+  const inRestante = isEdit ? el('input', {
+    type: 'number', min: '0', max: '1440', step: '1', placeholder: 'Auto',
+    'aria-label': 'Restante vivo en minutos', value: curExt?.restante_manual_m > 0 ? String(curExt.restante_manual_m) : ''
+  }) : null;
   const inIcono = el('input', { type: 'text', placeholder: 'Emoji', value: task?.icono || '', maxLength: 4 });
-  const inBloqueo = el('input', { type: 'text', placeholder: 'Si esperando…', value: task?.bloqueo || '' });
+  const inBloqueo = el('input', { type: 'text', placeholder: 'Motivo o ID bloqueante (ej. P-018)…', value: task?.bloqueo || '' });
 
   const form = el('form', {
     className: 'inline-form task-editor-grid',
@@ -154,7 +173,12 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
         fecha_limite: inLimite.value,
         bloqueo: inBloqueo.value.trim()
       };
-      upsertTaskAction(task, payload);
+      const savedId = upsertTaskAction(task, payload);
+      if (isEdit && inRestante) {
+        const rv = inRestante.value.trim();
+        const restNum = rv === '' ? null : Math.max(0, Math.round(Number(rv) || 0));
+        saveTaskExt(savedId, { restante_manual_m: restNum > 0 ? restNum : null });
+      }
       onSave?.();
     }
   }, [
@@ -163,6 +187,7 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
     el('div', { className: 'form-grid-2' }, [labeledField('Estado', inEstado), labeledField('Importancia (1–5)', inImportancia)]),
     el('div', { className: 'form-grid-2' }, [labeledField('Padre', inPadre), labeledField('Modo', inModo)]),
     el('div', { className: 'form-grid-2' }, [labeledField('Entorno', inEntorno), labeledField('Estimación (min)', inEstimado)]),
+    isEdit ? labeledField('Restante vivo (min)', inRestante) : null,
     el('div', { className: 'form-grid-2' }, [labeledField('Fecha propuesta', inPropuesta), labeledField('Fecha límite', inLimite)]),
     el('div', { className: 'form-grid-2' }, [labeledField('Área', inArea), labeledField('Icono', inIcono)]),
     labeledField('Bloqueo', inBloqueo),

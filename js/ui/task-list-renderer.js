@@ -150,7 +150,7 @@ export function renderTaskViewContent(host, viewId, tree, ctx = {}) {
       el('button', {
         type: 'button',
         className: `btn-xs${sofaOrder === 'orden_plan' ? ' is-active' : ' btn-ghost'}`,
-        textContent: 'Plan (ATC)',
+        textContent: 'Plan (Oráculo)',
         onClick: () => ctx.onSofaOrderChange?.('orden_plan')
       }),
       el('button', {

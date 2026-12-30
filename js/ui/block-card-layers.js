@@ -5,6 +5,7 @@ import { COACTIVIDAD_TIPOS, EJE_1_INTENCION, EJE_2_COMPANIA, NO_PRIMARY_TASK_MOD
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META, getSuggestedObjectTags } from '../catalogs/axes-tags.js';
 import { isHabitLinkable, isSpanMilestoneBlock } from '../catalogs/habits.js';
 import { filterTasksForBlockMode, formatShortTaskLabel, resolveTaskShortLabel } from '../utils/tasks.js';
+import { computeBlockFocusPurity } from '../utils/oracle-clock.js';
 import { getHechasPorPadre } from '../store.js';
 import { createCompactMultiSelect } from './compact-picker.js';
 import { el, setChildren } from './dom.js';
@@ -196,8 +197,34 @@ export function buildBlockLayers(draftBlock, opts) {
     }
   });
 
-  const parallelSub = makeSubsec('Paralelo', [coactPicker.element, coactSlidersHost], false);
-  const updateParallelSummary = () => parallelSub.setSummary((draftBlock.coactividad_dispersion || []).map((c) => `${COACTIVIDAD_META[c.tipo].icon} ${Math.round(c.pct_0_100)}%`).join(' · ') || '—');
+  const purityBadge = el('span', { className: 'subtext mono' });
+  const distIn = el('input', {
+    type: 'number', min: '0', max: '1440', step: '1', 'aria-label': 'Distracción (min)',
+    value: String(Math.max(0, Math.round(Number(draftBlock.distraccion_m || 0)))),
+    style: 'width:4.5rem;',
+    onChange: () => {
+      const dur = Math.max(5, draftBlock.fin_m - draftBlock.inicio_m);
+      const dVal = Math.min(dur, Math.max(0, Math.round(Number(distIn.value) || 0)));
+      draftBlock.distraccion_m = dVal;
+      distIn.value = String(dVal);
+      updateParallelSummary(); onLayerChange();
+    }
+  });
+  const distRow = el('label', { className: 'row-actions', style: 'justify-content:space-between;' }, [
+    el('span', { className: 'micro-label', textContent: 'Distracción (min)' }),
+    el('span', { className: 'row-actions' }, [purityBadge, distIn])
+  ]);
+  const parallelSub = makeSubsec('Paralelo', [coactPicker.element, coactSlidersHost, distRow], false);
+  const updatePurityBadge = (dur = Math.max(5, draftBlock.fin_m - draftBlock.inicio_m)) => {
+    const pur = computeBlockFocusPurity(dur, draftBlock.distraccion_m || 0);
+    purityBadge.textContent = `Pureza ${Math.round(pur.pureza_pct)}%`;
+  };
+  const updateParallelSummary = () => {
+    const parts = (draftBlock.coactividad_dispersion || []).map((c) => `${COACTIVIDAD_META[c.tipo].icon} ${Math.round(c.pct_0_100)}%`);
+    if (Number(draftBlock.distraccion_m || 0) > 0) parts.push(`-${Math.round(draftBlock.distraccion_m)}m`);
+    updatePurityBadge();
+    parallelSub.setSummary(parts.join(' · ') || '—');
+  };
   const renderCoact = () => {
     nlControls.length = 0;
     const curDur = Math.max(5, draftBlock.fin_m - draftBlock.inicio_m);
@@ -246,7 +273,7 @@ export function buildBlockLayers(draftBlock, opts) {
 
   return {
     selectRow, detailSec: detailSub.element, parallelSec: parallelSub.element, synthSec: synthSub.element,
-    updateDuration: (dur) => nlControls.forEach((ctrl) => ctrl.updateDuration(dur)),
+    updateDuration: (dur) => { nlControls.forEach((ctrl) => ctrl.updateDuration(dur)); updatePurityBadge(dur); },
     toggleSynth: () => synthSub.setOpen(!synthSub.isOpen()),
     isSynthOpen: () => synthSub.isOpen()
   };

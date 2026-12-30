@@ -11,7 +11,8 @@ import { clampRetroactiveStartM, computeLogicalDayIso, nowLogicalMins } from './
 import { closeActiveSessionIntoDay } from './utils/span-milestones.js';
 import {
   STORE_KEYS, applyFullBackup, buildFullBackup, readAllLocalDayRecords, readJson,
-  readPlanningConfig, readWorkSchedule, remapTaskIdsInStorage, writeJson, writePlanningConfig, writeWorkSchedule
+  readPlanningConfig, readTasksExtMap, readWorkSchedule, remapTaskIdsInStorage,
+  writeJson, writePlanningConfig, writeTasksExtMap, writeWorkSchedule
 } from './store-io.js';
 
 let activeDateIso = computeLogicalDayIso();
@@ -221,44 +222,31 @@ export function saveAppearance(appearanceObj) {
   return next;
 }
 
-export function getTasksCache() {
-  const list = readJson(STORE_KEYS.TASKS_CACHE, []);
-  return Array.isArray(list) ? list : [];
-}
-
-export function setTasksCache(tasksArr) {
-  writeJson(STORE_KEYS.TASKS_CACHE, Array.isArray(tasksArr) ? tasksArr : []);
-  notify();
-}
-
-export function getTasksQueue() {
-  const list = readJson(STORE_KEYS.TASKS_QUEUE, []);
-  return Array.isArray(list) ? list : [];
-}
-
-export function enqueueTaskMutation(mutation) {
-  const q = getTasksQueue();
-  q.push(mutation);
-  writeJson(STORE_KEYS.TASKS_QUEUE, q);
-  notify();
-}
-
-export function clearTasksQueue() {
-  writeJson(STORE_KEYS.TASKS_QUEUE, []);
-  notify();
-}
-
-export function remapTaskIdsAcrossDays(idMap) {
-  const updated = remapTaskIdsInStorage(idMap);
-  if (updated > 0) notify();
-  return updated;
-}
+export function getTasksCache() { const l = readJson(STORE_KEYS.TASKS_CACHE, []); return Array.isArray(l) ? l : []; }
+export function setTasksCache(tasksArr) { writeJson(STORE_KEYS.TASKS_CACHE, Array.isArray(tasksArr) ? tasksArr : []); notify(); }
+export function getTasksQueue() { const l = readJson(STORE_KEYS.TASKS_QUEUE, []); return Array.isArray(l) ? l : []; }
+export function enqueueTaskMutation(mutation) { const q = getTasksQueue(); q.push(mutation); writeJson(STORE_KEYS.TASKS_QUEUE, q); notify(); }
+export function clearTasksQueue() { writeJson(STORE_KEYS.TASKS_QUEUE, []); notify(); }
+export function remapTaskIdsAcrossDays(idMap) { const u = remapTaskIdsInStorage(idMap); if (u > 0) notify(); return u; }
 
 export const getWorkSchedule = () => readWorkSchedule();
 export const saveWorkSchedule = (s) => { const n = writeWorkSchedule(s); notify(); return n; };
 export const getPlanningConfig = () => readPlanningConfig();
 export const savePlanningConfig = (c) => { const n = writePlanningConfig(c); notify(); return n; };
 export const listLocalDayRecords = () => readAllLocalDayRecords();
+export const getTasksExtMap = () => readTasksExtMap();
+export const getTaskExt = (id) => (id ? (readTasksExtMap()[String(id)] || null) : null);
+export function saveTaskExt(id, patch) {
+  const key = String(id || '').trim();
+  if (!key) return null;
+  const map = { ...readTasksExtMap() };
+  const prev = map[key] && typeof map[key] === 'object' ? map[key] : {};
+  const next = { ...prev, ...(patch || {}) };
+  map[key] = next;
+  writeTasksExtMap(map);
+  notify();
+  return next;
+}
 
 export function exportFullBackup() {
   return buildFullBackup({
@@ -268,7 +256,8 @@ export function exportFullBackup() {
     custom_catalog: getCustomCatalog(),
     appearance: getAppearance(),
     horario_laboral: getWorkSchedule(),
-    planning_config: getPlanningConfig()
+    planning_config: getPlanningConfig(),
+    tasks_ext: getTasksExtMap()
   });
 }
 

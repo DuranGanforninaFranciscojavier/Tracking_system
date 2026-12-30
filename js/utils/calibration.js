@@ -1,149 +1,148 @@
 /**
- * js/utils/calibration.js — Capacidad diaria, factor de akrasia (α) y Calibración Predictiva (TS-18)
+ * js/utils/calibration.js — Configuración Oráculo R2 v2.0 y Calibración Predictiva (TS-19)
  * PROHIBIDO tocar el DOM desde este módulo.
- * Invariante: Calibración Predictiva (Pilar Organización) = 0 monedas, separada de adherencia α.
+ * Invariante: Calibración Predictiva (Pilar Organización) = 0 monedas.
+ * R1 (factor de akrasia α y C_plan por modo) queda suspendido por diseño en R2 v2.0.
  */
 import { TASK_MODOS } from './tasks.js';
-import { shiftIsoDate } from './time.js';
 
-export const DEFAULT_PLANNING_CONFIG = Object.freeze({
-  capacidad_diaria: Object.freeze({
-    laborable: Object.freeze({ foco: 90, gestion: 45, cuidado: 45 }),
-    no_laborable: Object.freeze({ foco: 150, gestion: 60, cuidado: 60 })
-  }),
-  akrasia_window_d: 14,
-  akrasia_min_sample: 4,
-  atc_k: 2.0,
+export const DEFAULT_ORACLE_CONFIG = Object.freeze({
+  version: '2.0',
+  hofstadter: 1.23,
   default_est_m: 30,
-  sprint_days: 7
+  despierto_lab_m: 990,
+  despierto_nolab_m: 900,
+  acostarse_default_lab_m: 1440,
+  acostarse_default_nolab_m: 1470,
+  bio_comida1_m: 35,
+  bio_comida2_m: 35,
+  bio_ducha_m: 30,
+  bio_desayuno_nolab_m: 30,
+  colchon_ocio_lab_m: 90,
+  colchon_ocio_nolab_m: 240,
+  suelo_ocio_compresion_m: 30,
+  sequia_umbral: Object.freeze({ foco: 2, gestion: 2, cuidado: 2, area: 2 }),
+  sequia_vel: 0.5,
+  remate_coef: 1.0,
+  dur_ref_m: 30,
+  gamma: 0.30,
+  u_max: 5.0,
+  u_pref_max: 2.0,
+  r_mid: 3.0,
+  ancla_dura_r: 5.0,
+  peso_entorno: Object.freeze({ coche: 10, calle: 8, hablar: 7, pc: 7, casa: 3, movil: 1 }),
+  peso_modo: Object.freeze({ foco: 6, gestion: 3, cuidado: 3 }),
+  empuje_imp_escala: 1.5,
+  sprint_days: 7,
+  max_horizon_d: 90
 });
 
-const ALPHA_MIN = 0.25;
-const ALPHA_MAX = 1.5;
+export const DEFAULT_PLANNING_CONFIG = DEFAULT_ORACLE_CONFIG;
 
 const round2 = (v) => Math.round(v * 100) / 100;
 
-function clampInt(val, min, max, fallback) {
-  const n = Math.round(Number(val));
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+function clampNum(val, min, max, fallback, isInt = false) {
+  const n = Number(val);
+  if (val === '' || val === null || val === undefined || !Number.isFinite(n)) return fallback;
+  const clamped = Math.min(max, Math.max(min, n));
+  return isInt ? Math.round(clamped) : round2(clamped);
 }
 
-function normalizeModeMap(raw, fallback) {
+function normalizeMap(raw, fallback, min, max, isInt = false) {
   const src = raw && typeof raw === 'object' ? raw : {};
-  return {
-    foco: clampInt(src.foco, 5, 720, fallback.foco),
-    gestion: clampInt(src.gestion, 5, 720, fallback.gestion),
-    cuidado: clampInt(src.cuidado, 5, 720, fallback.cuidado)
-  };
-}
-
-/**
- * Normaliza la configuración de planificación y capacidad diaria (C_plan por modo y tipo de jornada).
- * @param {object|null|undefined} raw
- */
-export function normalizePlanningConfig(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const cap = src.capacidad_diaria && typeof src.capacidad_diaria === 'object' ? src.capacidad_diaria : {};
-  const atcRaw = Number(src.atc_k);
-  return {
-    capacidad_diaria: {
-      laborable: normalizeModeMap(cap.laborable, DEFAULT_PLANNING_CONFIG.capacidad_diaria.laborable),
-      no_laborable: normalizeModeMap(cap.no_laborable, DEFAULT_PLANNING_CONFIG.capacidad_diaria.no_laborable)
-    },
-    akrasia_window_d: clampInt(src.akrasia_window_d, 5, 60, DEFAULT_PLANNING_CONFIG.akrasia_window_d),
-    akrasia_min_sample: clampInt(src.akrasia_min_sample, 1, 30, DEFAULT_PLANNING_CONFIG.akrasia_min_sample),
-    atc_k: Number.isFinite(atcRaw) && atcRaw >= 0.5 && atcRaw <= 10 ? round2(atcRaw) : DEFAULT_PLANNING_CONFIG.atc_k,
-    default_est_m: clampInt(src.default_est_m, 5, 240, DEFAULT_PLANNING_CONFIG.default_est_m),
-    sprint_days: clampInt(src.sprint_days, 1, 21, DEFAULT_PLANNING_CONFIG.sprint_days)
-  };
-}
-
-/**
- * Suma minutos efectivos por modo_vinculado (foco/gestion/cuidado) de los bloques de un día.
- * @param {object} dayRecord
- * @returns {{ foco: number, gestion: number, cuidado: number, has_blocks: boolean }}
- */
-export function extractDayModeMinutes(dayRecord) {
-  const out = { foco: 0, gestion: 0, cuidado: 0, has_blocks: false };
-  const blocks = Array.isArray(dayRecord?.bloques_tiempo) ? dayRecord.bloques_tiempo : [];
-  for (const b of blocks) {
-    const dur = Math.max(0, Number(b?.fin_m ?? b?.fin_min ?? 0) - Number(b?.inicio_m ?? b?.inicio_min ?? 0));
-    if (dur <= 0) continue;
-    out.has_blocks = true;
-    const mode = String(b?.eje_1_intencion || '').trim().toLowerCase();
-    if (mode === 'foco' || mode === 'gestion' || mode === 'cuidado') out[mode] += dur;
+  const out = {};
+  for (const [k, def] of Object.entries(fallback)) {
+    out[k] = clampNum(src[k], min, max, def, isInt);
   }
   return out;
 }
 
 /**
- * Calcula el perfil de akrasia (α) y capacidad real C_real = C_plan * α separando días laborables y no laborables.
- * Si no hay muestra suficiente (< akrasia_min_sample), aplica fallback limpio a C_plan (α = 1.0).
- * @param {object[]} dayRecords — Fichas diarias locales o reconstruidas
- * @param {object|null} [planningConfig]
- * @param {string} [refDateIso]
+ * Normaliza la configuración calibrable del Oráculo R2 v2.0.
+ * Acepta envoltorio W1 ({ oraculo_r2_params }) y alias de laboratorio externo.
+ * @param {object|null|undefined} raw
  */
-export function computeAkrasiaProfile(dayRecords = [], planningConfig = null, refDateIso = null) {
-  const cfg = normalizePlanningConfig(planningConfig);
-  const windowStart = refDateIso ? shiftIsoDate(refDateIso, -(cfg.akrasia_window_d - 1)) : null;
+export function normalizeOracleConfig(raw) {
+  const unwrapped = raw && typeof raw === 'object' && raw.oraculo_r2_params && typeof raw.oraculo_r2_params === 'object'
+    ? raw.oraculo_r2_params
+    : (raw && typeof raw === 'object' ? raw : {});
+  const d = DEFAULT_ORACLE_CONFIG;
 
-  const buckets = {
-    laborable: { days: [], totals: { foco: 0, gestion: 0, cuidado: 0 } },
-    no_laborable: { days: [], totals: { foco: 0, gestion: 0, cuidado: 0 } }
-  };
-
-  const sorted = (Array.isArray(dayRecords) ? dayRecords : [])
-    .filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.fecha_iso || '')))
-    .filter((d) => !refDateIso || (d.fecha_iso <= refDateIso && d.fecha_iso >= windowStart))
-    .sort((a, b) => a.fecha_iso.localeCompare(b.fecha_iso));
-
-  for (const d of sorted) {
-    const mins = extractDayModeMinutes(d);
-    if (!mins.has_blocks) continue;
-    const key = d.jornada_tipo === 'laborable' ? 'laborable' : 'no_laborable';
-    buckets[key].days.push(d.fecha_iso);
-    for (const m of TASK_MODOS) buckets[key].totals[m] += mins[m];
-  }
-
-  const buildBucketStats = (key) => {
-    const sampleN = buckets[key].days.length;
-    const enough = sampleN >= cfg.akrasia_min_sample;
-    const res = { sample_n: sampleN, using_fallback: !enough };
-    for (const m of TASK_MODOS) {
-      const cPlan = cfg.capacidad_diaria[key][m];
-      const avgReal = sampleN > 0 ? round2(buckets[key].totals[m] / sampleN) : null;
-      const alphaRaw = enough && cPlan > 0 ? round2(avgReal / cPlan) : 1;
-      const alpha = enough ? Math.min(ALPHA_MAX, Math.max(ALPHA_MIN, alphaRaw)) : 1;
-      const cReal = enough ? Math.max(5, Math.round(cPlan * alpha)) : cPlan;
-      res[m] = {
-        c_plan_m: cPlan,
-        avg_real_m: avgReal,
-        alpha_raw: alphaRaw,
-        alpha: round2(alpha),
-        c_real_m: cReal,
-        using_fallback: !enough
-      };
-    }
-    return res;
-  };
+  const colchonLab = unwrapped.colchon_ocio_lab_m ?? unwrapped.ocioElastico;
+  const seqVel = unwrapped.sequia_vel ?? unwrapped.seqVel;
+  const seqUmbral = unwrapped.sequia_umbral ?? unwrapped.seqUmbral;
+  const pesoEnt = unwrapped.peso_entorno ?? unwrapped.pesoEntorno;
+  const pesoMod = unwrapped.peso_modo ?? unwrapped.pesoModo;
+  const empujeEscala = unwrapped.empuje_imp_escala !== undefined
+    ? unwrapped.empuje_imp_escala
+    : (unwrapped.empMax !== undefined ? Number(unwrapped.empMax) / 4 : d.empuje_imp_escala);
 
   return {
-    window_d: cfg.akrasia_window_d,
-    min_sample: cfg.akrasia_min_sample,
-    laborable: buildBucketStats('laborable'),
-    no_laborable: buildBucketStats('no_laborable')
+    version: '2.0',
+    hofstadter: clampNum(unwrapped.hofstadter, 1.0, 2.5, d.hofstadter),
+    default_est_m: clampNum(unwrapped.default_est_m, 5, 240, d.default_est_m, true),
+    despierto_lab_m: clampNum(unwrapped.despierto_lab_m, 240, 1320, d.despierto_lab_m, true),
+    despierto_nolab_m: clampNum(unwrapped.despierto_nolab_m, 240, 1320, d.despierto_nolab_m, true),
+    acostarse_default_lab_m: clampNum(unwrapped.acostarse_default_lab_m, 1200, 1740, d.acostarse_default_lab_m, true),
+    acostarse_default_nolab_m: clampNum(unwrapped.acostarse_default_nolab_m, 1200, 1740, d.acostarse_default_nolab_m, true),
+    bio_comida1_m: clampNum(unwrapped.bio_comida1_m, 0, 120, d.bio_comida1_m, true),
+    bio_comida2_m: clampNum(unwrapped.bio_comida2_m, 0, 120, d.bio_comida2_m, true),
+    bio_ducha_m: clampNum(unwrapped.bio_ducha_m, 0, 120, d.bio_ducha_m, true),
+    bio_desayuno_nolab_m: clampNum(unwrapped.bio_desayuno_nolab_m, 0, 120, d.bio_desayuno_nolab_m, true),
+    colchon_ocio_lab_m: clampNum(colchonLab, 0, 600, d.colchon_ocio_lab_m, true),
+    colchon_ocio_nolab_m: clampNum(unwrapped.colchon_ocio_nolab_m, 0, 720, d.colchon_ocio_nolab_m, true),
+    suelo_ocio_compresion_m: clampNum(unwrapped.suelo_ocio_compresion_m, 0, 240, d.suelo_ocio_compresion_m, true),
+    sequia_umbral: normalizeMap(seqUmbral, d.sequia_umbral, 0, 30, true),
+    sequia_vel: clampNum(seqVel, 0, 5, d.sequia_vel),
+    remate_coef: clampNum(unwrapped.remate_coef, 0, 5, d.remate_coef),
+    dur_ref_m: clampNum(unwrapped.dur_ref_m, 5, 180, d.dur_ref_m, true),
+    gamma: clampNum(unwrapped.gamma, 0, 1.5, d.gamma),
+    u_max: clampNum(unwrapped.u_max, 0, 20, d.u_max),
+    u_pref_max: clampNum(unwrapped.u_pref_max, 0, 10, d.u_pref_max),
+    r_mid: clampNum(unwrapped.r_mid, 0.25, 20, d.r_mid),
+    ancla_dura_r: clampNum(unwrapped.ancla_dura_r, 0.5, 30, d.ancla_dura_r),
+    peso_entorno: normalizeMap(pesoEnt, d.peso_entorno, 0, 50),
+    peso_modo: normalizeMap(pesoMod, d.peso_modo, 0, 50),
+    empuje_imp_escala: clampNum(empujeEscala, 0, 10),
+    sprint_days: clampNum(unwrapped.sprint_days, 1, 21, d.sprint_days, true),
+    max_horizon_d: clampNum(unwrapped.max_horizon_d, 14, 180, d.max_horizon_d, true)
   };
 }
 
+export const normalizePlanningConfig = normalizeOracleConfig;
+
 /**
- * Calcula precisión simétrica y sesgo de una estimación individual.
- * Precisión = 100 * min(real, est) / max(real, est) · Sesgo = (real - est) / est.
- * @param {number|null|undefined} estimadoM
- * @param {number|null|undefined} realM
+ * Serializa la configuración R2 en formato JSON compatible con el laboratorio externo W1.
+ * @param {object} cfg
  */
-export function computeTaskCalibration(estimadoM, realM) {
-  const est = Number(estimadoM);
-  const real = Number(realM);
+export function exportOracleConfigJson(cfg) {
+  return JSON.stringify({
+    oraculo_r2_version: '2.0',
+    oraculo_r2_params: normalizeOracleConfig(cfg)
+  }, null, 2);
+}
+
+/**
+ * Parsea y valida un JSON de configuración R2 (propio o exportado por W1).
+ * @param {string} jsonStr
+ */
+export function parseOracleConfigJson(jsonStr) {
+  const parsed = JSON.parse(String(jsonStr || ''));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('JSON de configuración R2 inválido');
+  }
+  return normalizeOracleConfig(parsed);
+}
+
+/**
+ * Calcula precisión simétrica y sesgo de una estimación inicial frente a tiempo neto real.
+ * Precisión = 100 * min(real, est) / max(real, est) · Sesgo = (real - est) / est.
+ * @param {number|null|undefined} estimadoInicialM
+ * @param {number|null|undefined} realNetoM
+ */
+export function computeTaskCalibration(estimadoInicialM, realNetoM) {
+  const est = Number(estimadoInicialM);
+  const real = Number(realNetoM);
   if (!Number.isFinite(est) || !Number.isFinite(real) || est <= 0 || real <= 0) return null;
   const precisionPct = round2((100 * Math.min(real, est)) / Math.max(real, est));
   const sesgo = round2((real - est) / est);
@@ -152,8 +151,8 @@ export function computeTaskCalibration(estimadoM, realM) {
 
 /**
  * Resume la submétrica de Calibración Predictiva (Pilar Organización, 0 monedas) y genera dataset limpio para ML.
- * Separada de la adherencia diaria (α).
- * @param {object[]} tasks — Tareas con estimado_m y minutos_acumulados (ej. cerradas o con ejecución real)
+ * Usa la estimación inicial congelada cuando existe (fallback a estimado_m_efectivo / estimado_m).
+ * @param {object[]} tasks
  */
 export function computeCalibrationSummary(tasks = []) {
   const samples = [];
@@ -165,7 +164,7 @@ export function computeCalibrationSummary(tasks = []) {
 
   for (const t of (Array.isArray(tasks) ? tasks : [])) {
     if (!t || typeof t !== 'object') continue;
-    const est = t.estimado_m_efectivo ?? t.estimado_m;
+    const est = t.estimado_inicial_m ?? t.estimado_m_efectivo ?? t.estimado_m;
     const real = t.minutos_acumulados;
     const cal = computeTaskCalibration(est, real);
     if (!cal) continue;

@@ -3,13 +3,7 @@
  * PROHIBIDO tocar el DOM desde este módulo.
  */
 import { roundFloat2 } from './utils/curves.js';
-import {
-  LOGICAL_DAY_CUTOFF_M,
-  LOGICAL_DAY_END_M,
-  computeLogicalDayIso,
-  isWeekendIso,
-  nowLogicalMins
-} from './utils/time.js';
+import { LOGICAL_DAY_CUTOFF_M, LOGICAL_DAY_END_M, computeLogicalDayIso, isWeekendIso, nowLogicalMins } from './utils/time.js';
 import { MAX_EMOTIONS_PER_RECORD, MAX_FACTORS_PER_RECORD, getTemplateById } from './catalogs/templates.js';
 
 export const SCHEMA_VERSION = '3.1';
@@ -112,6 +106,7 @@ export function createTimeBlock(partial = {}) {
   const topeM = hasValue(p.tope_m) && Number.isFinite(Number(p.tope_m)) ? Math.round(Number(p.tope_m)) : null;
   const linkInfo = normalizeLinks(p);
   const objetoTexto = typeof p.objeto_texto === 'string' && p.objeto_texto.trim() ? p.objeto_texto.trim() : null;
+  const distraccionM = Math.max(0, Math.min(finM - inicioM, Math.round(Number(p.distraccion_m || 0) || 0)));
 
   return {
     id: String(p.id || generateId('blk')),
@@ -126,6 +121,7 @@ export function createTimeBlock(partial = {}) {
     objeto_texto: objetoTexto,
     micro_cierres_ids: normalizeStringList(p.micro_cierres_ids),
     coactividad_dispersion: normalizeCoactivities(p.coactividad_dispersion),
+    distraccion_m: distraccionM,
     tope_m: topeM,
     origen: String(p.origen || 'manual')
   };
@@ -142,9 +138,11 @@ export function splitTimeBlockAtMidpoint(block) {
   if (dur < 10) return [b];
   const rawMid = b.inicio_m + Math.floor(dur / 2 / 5) * 5;
   const mid = Math.max(b.inicio_m + 5, Math.min(b.fin_m - 5, rawMid));
+  const dist1 = Math.min(mid - b.inicio_m, Math.floor((b.distraccion_m || 0) / 2));
+  const dist2 = Math.min(b.fin_m - mid, Math.max(0, (b.distraccion_m || 0) - dist1));
   return [
-    createTimeBlock({ ...b, id: b.id, fin_m: mid, tope_m: null }),
-    createTimeBlock({ ...b, id: generateId('blk'), inicio_m: mid, fin_m: b.fin_m, tope_m: null, origen: 'split' })
+    createTimeBlock({ ...b, id: b.id, fin_m: mid, tope_m: null, distraccion_m: dist1 }),
+    createTimeBlock({ ...b, id: generateId('blk'), inicio_m: mid, fin_m: b.fin_m, tope_m: null, distraccion_m: dist2, origen: 'split' })
   ];
 }
 
@@ -168,7 +166,8 @@ export function createActiveSession(partial = {}) {
     objeto_tags: normalizeStringList(p.objeto_tags),
     objeto_texto: typeof p.objeto_texto === 'string' && p.objeto_texto.trim() ? p.objeto_texto.trim() : null,
     micro_cierres_ids: normalizeStringList(p.micro_cierres_ids),
-    coactividad_dispersion: normalizeCoactivities(p.coactividad_dispersion)
+    coactividad_dispersion: normalizeCoactivities(p.coactividad_dispersion),
+    distraccion_m: Math.max(0, Math.round(Number(p.distraccion_m || 0) || 0))
   });
 }
 

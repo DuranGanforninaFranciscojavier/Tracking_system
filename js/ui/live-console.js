@@ -10,6 +10,7 @@ import { formatFranjaLabel, resolveFranja } from '../utils/day-slots.js';
 import { finishSpanMilestoneOnDay } from '../utils/span-milestones.js';
 import { filterTasksForBlockMode, formatShortTaskLabel, resolveTaskShortLabel } from '../utils/tasks.js';
 import { clampRetroactiveStartM, hhmmToLogicalMins, minsToHHMM, nowLogicalMins } from '../utils/time.js';
+import { computeBlockFocusPurity } from '../utils/oracle-clock.js';
 import { el, setChildren, showToast } from './dom.js';
 import { createNonlinearPctSlider } from './nonlinear-slider.js';
 
@@ -146,9 +147,26 @@ export function renderLiveConsole(container, opts = {}) {
       });
       const topeHost = el('div');
 
+      const purityBadge = el('span', { className: 'subtext mono' });
+      const distIn = el('input', {
+        type: 'number', min: '0', max: '1440', step: '1', 'aria-label': 'Distracción (min)',
+        value: String(Math.max(0, Math.round(Number(active.distraccion_m || 0)))),
+        style: 'width:4.5rem;',
+        onChange: () => {
+          const dVal = Math.max(0, Math.round(Number(distIn.value) || 0));
+          active.distraccion_m = dVal;
+          distIn.value = String(dVal);
+          saveSession(active);
+          paintClock();
+        }
+      });
+
       const paintClock = () => {
         const nowM = nowLogicalMins();
-        elapsedEl.textContent = `⏱️ ${Math.max(0, nowM - active.start_m)}m`;
+        const elapsed = Math.max(0, nowM - active.start_m);
+        elapsedEl.textContent = `⏱️ ${elapsed}m`;
+        const pur = computeBlockFocusPurity(Math.max(1, elapsed), active.distraccion_m || 0);
+        purityBadge.textContent = `Pureza ${Math.round(pur.pureza_pct)}%`;
         if (active.eje_1_intencion !== 'descanso' && active.eje_1_intencion !== 'ocio') return;
         const overdue = active.tope_m !== null && nowM > active.tope_m;
         if (overdue) {
@@ -179,47 +197,28 @@ export function renderLiveConsole(container, opts = {}) {
       });
 
       const allTasks = getTasksCache();
-      const tasks = hidePrimaryTask ? [] : filterTasksForBlockMode(allTasks, active.eje_1_intencion, {
-        includeAll: showAllTasks,
-        hechasPorPadre: getHechasPorPadre()
-      }).slice(0, 8);
+      const tasks = hidePrimaryTask ? [] : filterTasksForBlockMode(allTasks, active.eje_1_intencion, { includeAll: showAllTasks, hechasPorPadre: getHechasPorPadre() }).slice(0, 8);
       const tagSuggestions = getSuggestedObjectTags(active.eje_1_intencion, active.eje_2_compania).slice(0, 8);
-      const activeRefLbl = !hidePrimaryTask && active.objeto_ref_tipo === 'tarea' && active.objeto_ref_id
-        ? ` · ${resolveTaskShortLabel(active.objeto_ref_id, allTasks)}`
-        : '';
+      const activeRefLbl = !hidePrimaryTask && active.objeto_ref_tipo === 'tarea' && active.objeto_ref_id ? ` · ${resolveTaskShortLabel(active.objeto_ref_id, allTasks)}` : '';
 
       nodes.push(el('div', { className: 'active-session-box', style: `--mode-color: var(${meta1.tokenVar});` }, [
         el('div', { className: 'card-header' }, [
-          el('div', {}, [
-            el('div', { className: 'field-label', textContent: `${meta1.label}${activeRefLbl}` }),
-            el('div', { className: 'row-actions' }, [activeStartIn, elapsedEl])
-          ]),
+          el('div', {}, [el('div', { className: 'field-label', textContent: `${meta1.label}${activeRefLbl}` }), el('div', { className: 'row-actions' }, [activeStartIn, elapsedEl])]),
           el('button', { type: 'button', className: 'btn-xs btn-danger', textContent: '🗑️ Cancelar', onClick: () => { saveSession(null); render(); opts.onSessionChange?.(); } })
         ]),
         topeHost,
         el('div', { className: 'layer-section' }, [
           el('span', { className: 'micro-label', textContent: 'Compañía' }),
-          el('div', { className: 'chip-row' }, EJE_2_COMPANIA.map((c) =>
-            el('button', { type: 'button', className: `chip${active.eje_2_compania === c ? ' is-selected' : ''}`, textContent: `${EJE_2_META[c].icon} ${EJE_2_META[c].label}`, onClick: () => { saveSession({ ...active, eje_2_compania: c }); render(); } })
-          ))
+          el('div', { className: 'chip-row' }, EJE_2_COMPANIA.map((c) => el('button', { type: 'button', className: `chip${active.eje_2_compania === c ? ' is-selected' : ''}`, textContent: `${EJE_2_META[c].icon} ${EJE_2_META[c].label}`, onClick: () => { saveSession({ ...active, eje_2_compania: c }); render(); } })))
         ]),
         el('div', { className: 'layer-section' }, [
           el('div', { className: 'row-actions', style: 'justify-content:space-between;' }, [
             el('span', { className: 'micro-label', textContent: 'Detalle' }),
-            !hidePrimaryTask ? el('button', {
-              type: 'button',
-              className: `btn-xs btn-ghost${showAllTasks ? ' is-active' : ''}`,
-              textContent: 'Todas',
-              'aria-pressed': String(showAllTasks),
-              onClick: () => { showAllTasks = !showAllTasks; render(); }
-            }) : null
+            !hidePrimaryTask ? el('button', { type: 'button', className: `btn-xs btn-ghost${showAllTasks ? ' is-active' : ''}`, textContent: 'Todas', 'aria-pressed': String(showAllTasks), onClick: () => { showAllTasks = !showAllTasks; render(); } }) : null
           ]),
           el('div', { className: 'chip-row' }, tagSuggestions.map((tag) => {
             const on = (active.objeto_tags || []).includes(tag);
-            return el('button', { type: 'button', className: `chip${on ? ' is-selected' : ''}`, textContent: tag, onClick: () => {
-              const nextTags = on ? active.objeto_tags.filter((x) => x !== tag) : [...(active.objeto_tags || []), tag];
-              saveSession({ ...active, objeto_tags: nextTags }); render();
-            } });
+            return el('button', { type: 'button', className: `chip${on ? ' is-selected' : ''}`, textContent: tag, onClick: () => { saveSession({ ...active, objeto_tags: on ? active.objeto_tags.filter((x) => x !== tag) : [...(active.objeto_tags || []), tag] }); render(); } });
           })),
           !hidePrimaryTask ? (tasks.length ? el('div', { className: 'chip-row' }, tasks.map((t) => {
             const on = (active.objeto_ref_tipo === 'tarea' && active.objeto_ref_id === t.id) || (active.micro_cierres_ids || []).includes(t.id);
@@ -233,12 +232,10 @@ export function renderLiveConsole(container, opts = {}) {
           el('span', { className: 'micro-label', textContent: 'Paralelo' }),
           el('div', { className: 'chip-row' }, COACTIVIDAD_TIPOS.map((ct) => {
             const exists = (active.coactividad_dispersion || []).some((x) => x.tipo === ct);
-            return el('button', { type: 'button', className: `chip${exists ? ' is-selected' : ''}`, textContent: `${COACTIVIDAD_META[ct].icon} ${COACTIVIDAD_META[ct].label}`, onClick: () => {
-              const nextCoact = exists ? active.coactividad_dispersion.filter((x) => x.tipo !== ct) : [...(active.coactividad_dispersion || []), { tipo: ct, pct_0_100: 25 }];
-              saveSession({ ...active, coactividad_dispersion: nextCoact }); render();
-            } });
+            return el('button', { type: 'button', className: `chip${exists ? ' is-selected' : ''}`, textContent: `${COACTIVIDAD_META[ct].icon} ${COACTIVIDAD_META[ct].label}`, onClick: () => { saveSession({ ...active, coactividad_dispersion: exists ? active.coactividad_dispersion.filter((x) => x.tipo !== ct) : [...(active.coactividad_dispersion || []), { tipo: ct, pct_0_100: 25 }] }); render(); } });
           })),
-          ...coactSliders
+          ...coactSliders,
+          el('label', { className: 'row-actions', style: 'justify-content:space-between;' }, [el('span', { className: 'micro-label', textContent: 'Distracción (min)' }), el('span', { className: 'row-actions' }, [purityBadge, distIn])])
         ]),
         el('button', { type: 'button', className: 'btn btn-primary', textContent: '⏹️ Cerrar', onClick: () => {
           const fresh = ensureDayRecord(fechaIso);
@@ -248,9 +245,7 @@ export function renderLiveConsole(container, opts = {}) {
           saveDayRecord(fresh, { enqueue: true });
           scheduleAutoSync();
           showToast(created.length > 1 ? 'Cerrado · exceso en deriva' : 'Guardado en Timeline');
-          render();
-          opts.onSessionChange?.();
-          opts.onBlocksCreated?.();
+          render(); opts.onSessionChange?.(); opts.onBlocksCreated?.();
         } })
       ]));
       paintClock();

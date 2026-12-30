@@ -64,11 +64,17 @@ export function computeDayMetrics(record, options = {}) {
   const taskMins = {};
   const intervals = [];
   let totalRegisteredM = 0;
+  let totalNetM = 0;
+  let totalDistractionM = 0;
 
   for (const b of blocks) {
     const dur = Math.max(0, Math.round(Number(b.fin_m) - Number(b.inicio_m)));
     if (dur <= 0) continue;
+    const dist = Math.min(dur, Math.max(0, Math.round(Number(b.distraccion_m || 0))));
+    const netDur = Math.max(0, dur - dist);
     totalRegisteredM += dur;
+    totalNetM += netDur;
+    totalDistractionM += dist;
     intervals.push([Number(b.inicio_m), Number(b.fin_m)]);
     if (EJE_1_INTENCION.includes(b.eje_1_intencion)) eje1[b.eje_1_intencion] += dur;
     if (EJE_2_COMPANIA.includes(b.eje_2_compania)) eje2[b.eje_2_compania] += dur;
@@ -76,7 +82,7 @@ export function computeDayMetrics(record, options = {}) {
     const seenTasks = new Set();
     if (b.objeto_ref_tipo === 'tarea' && b.objeto_ref_id) seenTasks.add(String(b.objeto_ref_id));
     (b.vinculos || []).forEach((v) => { if (v?.tipo === 'tarea' && v.ref_id) seenTasks.add(String(v.ref_id)); });
-    seenTasks.forEach((tid) => { taskMins[tid] = (taskMins[tid] || 0) + dur; });
+    seenTasks.forEach((tid) => { taskMins[tid] = (taskMins[tid] || 0) + netDur; });
 
     for (const entry of (b.coactividad_dispersion || [])) {
       if (!entry || !COACTIVIDAD_TIPOS.includes(entry.tipo)) continue;
@@ -144,6 +150,9 @@ export function computeDayMetrics(record, options = {}) {
   return {
     has_blocks: hasBlocks,
     total_registered_m: hasBlocks ? totalRegisteredM : null,
+    total_net_m: hasBlocks ? totalNetM : null,
+    total_distraction_m: hasBlocks ? totalDistractionM : null,
+    pureza_foco_pct: hasBlocks && totalRegisteredM > 0 ? roundFloat2((100 * totalNetM) / totalRegisteredM) : null,
     eje_1: eje1,
     eje_2: eje2,
     coact_stats: coactStats,

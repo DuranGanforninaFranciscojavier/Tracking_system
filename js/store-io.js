@@ -14,6 +14,7 @@ export const STORE_KEYS = Object.freeze({
   SYNC_QUEUE: 'ts_v3_sync_queue',
   TASKS_CACHE: 'ts_v3_tasks_cache',
   TASKS_QUEUE: 'ts_v3_tasks_queue',
+  TASKS_EXT: 'ts_v3_tasks_ext',
   HECHAS_POR_PADRE: 'ts_v3_hechas_por_padre',
   ACTIVE_TASK_VIEW: 'ts_v3_active_task_view',
   EXPLORER_WAGONS: 'ts_v3_explorer_wagons',
@@ -91,6 +92,18 @@ export function remapTaskIdsInStorage(idMap) {
     }
     if (changed) { writeJson(key, raw); updated++; }
   }
+  const extMap = readTasksExtMap();
+  let extChanged = false;
+  const nextExt = {};
+  for (const [tid, meta] of Object.entries(extMap)) {
+    const newTid = idMap[tid] || tid;
+    if (newTid !== tid) extChanged = true;
+    const deps = Array.isArray(meta?.dependencias_ids)
+      ? meta.dependencias_ids.map((d) => { if (idMap[d]) { extChanged = true; return idMap[d]; } return d; })
+      : [];
+    nextExt[newTid] = { ...meta, dependencias_ids: [...new Set(deps)] };
+  }
+  if (extChanged) writeTasksExtMap(nextExt);
   return updated;
 }
 
@@ -109,23 +122,17 @@ export function buildFullBackup(meta) {
   };
 }
 
-export function readWorkSchedule() {
-  return normalizeWorkSchedule(readJson(STORE_KEYS.WORK_SCHEDULE, null));
+export function readWorkSchedule() { return normalizeWorkSchedule(readJson(STORE_KEYS.WORK_SCHEDULE, null)); }
+export function writeWorkSchedule(sched) { const c = normalizeWorkSchedule(sched); writeJson(STORE_KEYS.WORK_SCHEDULE, c); return c; }
+export function readPlanningConfig() { return normalizePlanningConfig(readJson(STORE_KEYS.PLANNING_CONFIG, null)); }
+export function writePlanningConfig(cfg) { const c = normalizePlanningConfig(cfg); writeJson(STORE_KEYS.PLANNING_CONFIG, c); return c; }
+export function readTasksExtMap() {
+  const obj = readJson(STORE_KEYS.TASKS_EXT, {});
+  return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
 }
-
-export function writeWorkSchedule(sched) {
-  const clean = normalizeWorkSchedule(sched);
-  writeJson(STORE_KEYS.WORK_SCHEDULE, clean);
-  return clean;
-}
-
-export function readPlanningConfig() {
-  return normalizePlanningConfig(readJson(STORE_KEYS.PLANNING_CONFIG, null));
-}
-
-export function writePlanningConfig(cfg) {
-  const clean = normalizePlanningConfig(cfg);
-  writeJson(STORE_KEYS.PLANNING_CONFIG, clean);
+export function writeTasksExtMap(map) {
+  const clean = map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+  writeJson(STORE_KEYS.TASKS_EXT, clean);
   return clean;
 }
 
@@ -152,5 +159,6 @@ export function applyFullBackup(backupData, enqueueFn, saveAppearanceFn) {
   if (migrated.appearance) saveAppearanceFn(migrated.appearance);
   if (backupData?.horario_laboral) writeWorkSchedule(backupData.horario_laboral);
   if (backupData?.planning_config) writePlanningConfig(backupData.planning_config);
+  if (backupData?.tasks_ext && typeof backupData.tasks_ext === 'object') writeTasksExtMap(backupData.tasks_ext);
   return { imported_days: dates.length };
 }

@@ -5,33 +5,15 @@
 import { TASK_ENTORNO_META, TASK_MODO_META } from '../utils/tasks.js';
 
 export const PRIMARY_TASK_VIEWS = Object.freeze([
-  Object.freeze({
-    id: 'ahora', tier: 'primary', icono: '⚡', nombre: 'Ahora',
-    descripcion: 'El Oráculo ordena qué hacer ahora; vacía Inbox arriba para un plan completo.'
-  }),
-  Object.freeze({
-    id: 'explorar', tier: 'primary', icono: '🧭', nombre: 'Explorar',
-    descripcion: 'Explora por capas arrastrando los vagones cuando eliges ignorar al Oráculo.'
-  })
+  Object.freeze({ id: 'ahora', tier: 'primary', icono: '⚡', nombre: 'Ahora', descripcion: 'El Oráculo ordena qué hacer ahora; vacía Inbox arriba para un plan completo.' }),
+  Object.freeze({ id: 'explorar', tier: 'primary', icono: '🧭', nombre: 'Explorar', descripcion: 'Explora por capas arrastrando los vagones cuando eliges ignorar al Oráculo.' })
 ]);
 
 export const SECONDARY_TASK_VIEWS = Object.freeze([
-  Object.freeze({
-    id: 'sofa', tier: 'secondary', icono: '🛋️', nombre: 'Sofá',
-    descripcion: 'Qué avanzar desde el sofá, móvil o hablando, agrupado por duración.'
-  }),
-  Object.freeze({
-    id: 'salidas', tier: 'secondary', icono: '🚗', nombre: 'Salidas',
-    descripcion: 'Qué aprovechar al salir de casa o coger el coche.'
-  }),
-  Object.freeze({
-    id: 'mapa', tier: 'secondary', icono: '🗺️', nombre: 'Mapa',
-    descripcion: 'Estructura de proyectos y microproyectos con subtareas.'
-  }),
-  Object.freeze({
-    id: 'archivo', tier: 'secondary', icono: '🗄️', nombre: 'Archivo',
-    descripcion: 'Tareas bloqueadas en espera y archivo operativo en pausa.'
-  })
+  Object.freeze({ id: 'sofa', tier: 'secondary', icono: '🛋️', nombre: 'Sofá', descripcion: 'Qué avanzar desde el sofá, móvil o hablando, agrupado por duración.' }),
+  Object.freeze({ id: 'salidas', tier: 'secondary', icono: '🚗', nombre: 'Salidas', descripcion: 'Qué aprovechar al salir de casa o coger el coche.' }),
+  Object.freeze({ id: 'mapa', tier: 'secondary', icono: '🗺️', nombre: 'Mapa', descripcion: 'Estructura de proyectos y microproyectos con subtareas.' }),
+  Object.freeze({ id: 'archivo', tier: 'secondary', icono: '🗄️', nombre: 'Archivo', descripcion: 'Tareas bloqueadas en espera y archivo operativo en pausa.' })
 ]);
 
 export const ALL_TASK_VIEWS = Object.freeze([...PRIMARY_TASK_VIEWS, ...SECONDARY_TASK_VIEWS]);
@@ -47,7 +29,7 @@ export const EXPLORER_WAGON_META = Object.freeze({
 });
 
 export const EXPLORER_ORDERS = Object.freeze([
-  Object.freeze({ id: 'orden_plan', label: 'Plan (ATC)' }),
+  Object.freeze({ id: 'orden_plan', label: 'Plan (Oráculo)' }),
   Object.freeze({ id: 'importancia', label: 'Importancia' }),
   Object.freeze({ id: 'estimado_asc', label: 'Estimación' })
 ]);
@@ -62,13 +44,7 @@ export const ESTIMADO_BUCKETS = Object.freeze([
 export const SOFA_ENTORNOS = Object.freeze(['movil', 'hablar']);
 export const SALIDAS_ENTORNOS = Object.freeze(['coche', 'calle', 'hablar']);
 
-const MISSING_FIELD_LABELS = Object.freeze({
-  estimado_m: 'tiempo',
-  entorno: 'entorno',
-  modo: 'modo',
-  importancia: 'importancia',
-  area: 'área'
-});
+const MISSING_FIELD_LABELS = Object.freeze({ estimado_m: 'tiempo', entorno: 'entorno', modo: 'modo', importancia: 'importancia', area: 'área' });
 
 export function getTaskViewById(viewId) {
   return ALL_TASK_VIEWS.find((v) => v.id === viewId) || PRIMARY_TASK_VIEWS[0];
@@ -101,8 +77,13 @@ export function getEstimadoBucketId(estM) {
   return found ? found.id : null;
 }
 
-/** Comparador determinista compartido: orden_plan (ATC+2opt), importancia (5->1) o estimado_asc. */
+/** Comparador determinista compartido: orden_plan (Oráculo R2), indice_simple, importancia o estimado_asc. */
 export function compareTaskNodes(a, b, order = 'orden_plan', scheduleMap = null) {
+  if (order === 'indice_simple' && scheduleMap?.get) {
+    const ia = scheduleMap.get(a.id)?.indice_simple ?? a.importancia_efectiva ?? 0;
+    const ib = scheduleMap.get(b.id)?.indice_simple ?? b.importancia_efectiva ?? 0;
+    if (Math.abs(ib - ia) > 1e-6) return ib - ia;
+  }
   if (order === 'orden_plan' && scheduleMap && typeof scheduleMap.get === 'function') {
     const sa = scheduleMap.get(a.id);
     const sb = scheduleMap.get(b.id);

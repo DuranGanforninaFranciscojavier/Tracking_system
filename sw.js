@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tracking-system-v3-5-0';
+const CACHE_NAME = 'tracking-system-v3-6-0';
 const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',
@@ -26,6 +26,10 @@ const ASSETS = [
   './js/utils/curves.js',
   './js/utils/tasks.js',
   './js/utils/calibration.js',
+  './js/utils/oracle-clock.js',
+  './js/utils/oracle-layer1.js',
+  './js/utils/oracle-layer2.js',
+  './js/utils/oracle-layer3.js',
   './js/utils/scheduler.js',
   './js/catalogs/axes-tags.js',
   './js/catalogs/habits.js',
