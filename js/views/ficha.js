@@ -225,7 +225,7 @@ export function renderView(container) {
     const calNodes = tree.nodes.map((n) => (extMap[n.id]?.estimado_inicial_m ? { ...n, estimado_inicial_m: extMap[n.id].estimado_inicial_m } : n));
     const cal = computeCalibrationSummary(calNodes);
     const todayCap = plan.clock.days[0] || { disponible_normal_m: 0, disponible_comprimido_m: 0 };
-    const hardAnchorsN = plan.bloques_accion.filter((b) => b.tipo_ancla === 'ancla_dura').length;
+    const hardAnchorsN = plan.bloques_accion.filter((b) => b.tipo_ancla === 'dura').length;
     const seqM = plan.sequia?.by_mode || { foco: 0, gestion: 0, cuidado: 0 };
     const acc5 = el('details', accProps('planificacion'), [
       el('summary', {}, [

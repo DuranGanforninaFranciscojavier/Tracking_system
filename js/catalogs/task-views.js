@@ -5,7 +5,7 @@
 import { TASK_ENTORNO_META, TASK_MODO_META } from '../utils/tasks.js';
 
 export const PRIMARY_TASK_VIEWS = Object.freeze([
-  Object.freeze({ id: 'ahora', tier: 'primary', icono: '⚡', nombre: 'Ahora', descripcion: 'El Oráculo ordena qué hacer ahora; vacía Inbox arriba para un plan completo.' }),
+  Object.freeze({ id: 'ahora', tier: 'primary', icono: '⚡', nombre: 'Ahora', descripcion: 'Plan en Bloques de Acción del Oráculo por jornada; vacía Inbox arriba para un plan completo.' }),
   Object.freeze({ id: 'explorar', tier: 'primary', icono: '🧭', nombre: 'Explorar', descripcion: 'Explora por capas arrastrando los vagones cuando eliges ignorar al Oráculo.' })
 ]);
 
@@ -29,7 +29,7 @@ export const EXPLORER_WAGON_META = Object.freeze({
 });
 
 export const EXPLORER_ORDERS = Object.freeze([
-  Object.freeze({ id: 'orden_plan', label: 'Plan (Oráculo)' }),
+  Object.freeze({ id: 'indice_simple', label: 'Índice' }),
   Object.freeze({ id: 'importancia', label: 'Importancia' }),
   Object.freeze({ id: 'estimado_asc', label: 'Estimación' })
 ]);
@@ -181,17 +181,18 @@ export function computeAhoraView(tree, scheduleMap = null) {
 }
 
 /** Secundaria 1 — Sofá (entorno ∈ movil/hablar primero, luego 4 tramos de duración). */
-export function computeSofaView(tree, scheduleMap = null, order = 'orden_plan') {
+export function computeSofaView(tree, scheduleMap = null, order = 'indice_simple') {
   const leaves = getActionableLeaves(tree).filter((n) => SOFA_ENTORNOS.includes(n.entorno));
-  const effOrder = order === 'estimado_asc' ? 'estimado_asc' : 'orden_plan';
+  const effOrder = ['indice_simple', 'importancia', 'estimado_asc', 'orden_plan'].includes(order) ? order : 'indice_simple';
   const { missing, ready } = partitionByUniversalInboxRule(leaves, ['estimado_m'], effOrder, scheduleMap);
   return { missing, groups: groupByEstimadoBuckets(ready).filter((g) => g.items.length > 0), total: leaves.length };
 }
 
 /** Secundaria 2 — Salidas (entorno ∈ coche/calle/hablar primero, acordeones por entorno). */
-export function computeSalidasView(tree, scheduleMap = null) {
+export function computeSalidasView(tree, scheduleMap = null, order = 'indice_simple') {
   const leaves = getActionableLeaves(tree).filter((n) => SALIDAS_ENTORNOS.includes(n.entorno));
-  const { missing, ready } = partitionByUniversalInboxRule(leaves, ['estimado_m'], 'orden_plan', scheduleMap);
+  const effOrder = ['indice_simple', 'importancia', 'estimado_asc', 'orden_plan'].includes(order) ? order : 'indice_simple';
+  const { missing, ready } = partitionByUniversalInboxRule(leaves, ['estimado_m'], effOrder, scheduleMap);
   const groups = SALIDAS_ENTORNOS.map((env) => ({
     id: env,
     label: `${TASK_ENTORNO_META[env].icon} ${TASK_ENTORNO_META[env].label}`,
@@ -231,7 +232,7 @@ function matchesBreadcrumb(node, crumb) {
 }
 
 /** Primaria 2 — Explorar (drill-down por cadena de vagones + Regla Universal Inbox). */
-export function computeExplorerStep(tree, { wagons = DEFAULT_EXPLORER_WAGONS, breadcrumbs = [], order = 'orden_plan', scheduleMap = null } = {}) {
+export function computeExplorerStep(tree, { wagons = DEFAULT_EXPLORER_WAGONS, breadcrumbs = [], order = 'indice_simple', scheduleMap = null } = {}) {
   const chain = normalizeExplorerWagons(wagons);
   const crumbs = Array.isArray(breadcrumbs) ? breadcrumbs : [];
   const usedWagons = new Set(crumbs.map((c) => c.wagon));
@@ -241,7 +242,7 @@ export function computeExplorerStep(tree, { wagons = DEFAULT_EXPLORER_WAGONS, br
   const filtered = getActionableLeaves(tree).filter((n) => crumbs.every((c) => matchesBreadcrumb(n, c)));
   const reqFields = [];
   if (activeWagon) reqFields.push(activeWagon);
-  if ((order === 'orden_plan' || order === 'estimado_asc') && !reqFields.includes('estimado_m')) reqFields.push('estimado_m');
+  if ((order === 'indice_simple' || order === 'orden_plan' || order === 'estimado_asc') && !reqFields.includes('estimado_m')) reqFields.push('estimado_m');
 
   const { missing, ready } = partitionByUniversalInboxRule(filtered, reqFields, order, scheduleMap);
 

@@ -46,7 +46,7 @@ export function runTs18Tests() {
   assert.equal(calSummary.sesgo_avg, 0.25);
   assert.equal(calSummary.by_mode.gestion.precision_avg_pct, 100);
 
-  // 3. Etiqueta 'Plan (Oráculo)' disponible en vistas TS-17
-  const planOrder = EXPLORER_ORDERS.find((o) => o.id === 'orden_plan');
-  assert.equal(planOrder?.label, 'Plan (Oráculo)');
+  // 3. Criterio 'Índice' (indice_simple) primero en vistas alternativas TS-20
+  assert.equal(EXPLORER_ORDERS[0]?.id, 'indice_simple');
+  assert.equal(EXPLORER_ORDERS[0]?.label, 'Índice');
 }

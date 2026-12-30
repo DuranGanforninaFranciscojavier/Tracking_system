@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tracking-system-v3-6-0';
+const CACHE_NAME = 'tracking-system-v3-7-0';
 const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',
@@ -47,6 +47,7 @@ const ASSETS = [
   './js/ui/checkin-timer.js',
   './js/ui/checkins-panel.js',
   './js/ui/live-console.js',
+  './js/ui/action-block-list.js',
   './js/ui/task-row.js',
   './js/ui/task-editor.js',
   './js/ui/task-views-nav.js',

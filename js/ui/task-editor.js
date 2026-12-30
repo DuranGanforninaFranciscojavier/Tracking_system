@@ -18,7 +18,7 @@ import {
   TASK_AREAS, TASK_ENTORNOS, TASK_ENTORNO_META, TASK_ESTADOS,
   TASK_MODOS, TASK_MODO_META, formatShortTaskLabel, getValidParentOptions, parseEstimadoM
 } from '../utils/tasks.js';
-import { el, showToast } from './dom.js';
+import { el, setChildren, showToast } from './dom.js';
 
 function labeledField(labelText, controlEl) {
   return el('label', { className: 'field' }, [
@@ -85,9 +85,9 @@ export function completeTaskAction(task) {
 
 /**
  * Formulario compacto de alta / edición de nodo v3.3 con etiquetas <label> visibles en todos los campos.
- * @param {{ task?: object|null, initialParentId?: string, treeNodes?: object[], onSave?: () => void, onCancel?: () => void }} opts
+ * @param {{ task?: object|null, initialParentId?: string, treeNodes?: object[], focusSteps?: boolean, onSave?: () => void, onCancel?: () => void }} opts
  */
-export function createTaskEditorForm({ task = null, initialParentId = 'ninguno', treeNodes = [], onSave, onCancel }) {
+export function createTaskEditorForm({ task = null, initialParentId = 'ninguno', treeNodes = [], focusSteps = false, onSave, onCancel }) {
   const isEdit = Boolean(task?.id);
   const initPadre = isEdit ? (task.padre_id || 'ninguno') : (initialParentId || 'ninguno');
   const validParents = getValidParentOptions(treeNodes, isEdit ? task.id : null);
@@ -141,6 +141,41 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
     type: 'number', min: '0', max: '1440', step: '1', placeholder: 'Auto',
     'aria-label': 'Restante vivo en minutos', value: curExt?.restante_manual_m > 0 ? String(curExt.restante_manual_m) : ''
   }) : null;
+  const canSteps = Boolean(isEdit && !task?.es_contenedor);
+  const steps = canSteps && Array.isArray(curExt?.pasos)
+    ? curExt.pasos.map((p) => ({ texto: String(p?.texto || ''), minutos_m: Math.max(1, Math.round(Number(p?.minutos_m) || 5)), hecho: Boolean(p?.hecho) }))
+    : [];
+  const stepsListHost = canSteps ? el('div', { className: 'task-band-list', style: 'gap:0.2rem;' }) : null;
+  const stepTextIn = canSteps ? el('input', { type: 'text', placeholder: 'Paso…', 'aria-label': 'Texto del micro-paso' }) : null;
+  const stepMinIn = canSteps ? el('input', { type: 'number', min: '1', max: '480', step: '1', value: '15', 'aria-label': 'Minutos del micro-paso' }) : null;
+  const paintSteps = () => {
+    if (!stepsListHost) return;
+    setChildren(stepsListHost, steps.map((st, idx) => el('div', { className: 'steps-row' }, [
+      el('input', { type: 'checkbox', checked: st.hecho, 'aria-label': 'Paso hecho', onChange: (e) => { st.hecho = Boolean(e.currentTarget.checked); paintSteps(); } }),
+      el('span', { className: `steps-row-text${st.hecho ? ' is-done' : ''}`, textContent: st.texto || 'Paso' }),
+      el('span', { className: 'subtext mono', textContent: `${st.minutos_m}m` }),
+      el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: '×', 'aria-label': 'Quitar paso', onClick: () => { steps.splice(idx, 1); paintSteps(); } })
+    ])));
+  };
+  const stepsBox = canSteps ? el('div', { className: 'steps-editor' }, [
+    el('span', { className: 'micro-label', textContent: 'Micro-pasos (opcional · actualiza Restante vivo)' }),
+    stepsListHost,
+    el('div', { className: 'steps-add-row' }, [
+      stepTextIn, stepMinIn,
+      el('button', {
+        type: 'button', className: 'btn-xs', textContent: '➕', 'aria-label': 'Añadir micro-paso',
+        onClick: () => {
+          const txt = stepTextIn.value.trim();
+          const mins = Math.max(1, Math.round(Number(stepMinIn.value) || 15));
+          if (!txt) { stepTextIn.focus(); return; }
+          steps.push({ texto: txt, minutos_m: mins, hecho: false });
+          stepTextIn.value = '';
+          paintSteps();
+        }
+      })
+    ])
+  ]) : null;
+  if (canSteps) paintSteps();
   const inIcono = el('input', { type: 'text', placeholder: 'Emoji', value: task?.icono || '', maxLength: 4 });
   const inBloqueo = el('input', { type: 'text', placeholder: 'Motivo o ID bloqueante (ej. P-018)…', value: task?.bloqueo || '' });
 
@@ -159,25 +194,23 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
         return;
       }
       const payload = {
-        titulo,
-        estado: inEstado.value,
+        titulo, estado: inEstado.value,
         importancia: inImportancia.value === '' ? (padreId === 'ninguno' ? 3 : '') : Number(inImportancia.value),
-        padre_id: padreId,
-        siguiente_paso_5m: inStep.value.trim(),
-        modo_vinculado: inModo.value,
-        entorno: inEntorno.value,
-        area: inArea.value,
-        estimado_m: estNum,
-        icono: inIcono.value.trim(),
-        fecha_propuesta: inPropuesta.value,
-        fecha_limite: inLimite.value,
-        bloqueo: inBloqueo.value.trim()
+        padre_id: padreId, siguiente_paso_5m: inStep.value.trim(), modo_vinculado: inModo.value,
+        entorno: inEntorno.value, area: inArea.value, estimado_m: estNum, icono: inIcono.value.trim(),
+        fecha_propuesta: inPropuesta.value, fecha_limite: inLimite.value, bloqueo: inBloqueo.value.trim()
       };
       const savedId = upsertTaskAction(task, payload);
       if (isEdit && inRestante) {
         const rv = inRestante.value.trim();
         const restNum = rv === '' ? null : Math.max(0, Math.round(Number(rv) || 0));
-        saveTaskExt(savedId, { restante_manual_m: restNum > 0 ? restNum : null });
+        const sumTotal = steps.reduce((s, p) => s + p.minutos_m, 0);
+        const sumPend = steps.filter((p) => !p.hecho).reduce((s, p) => s + p.minutos_m, 0);
+        const initSum = Number(curExt?.suma_pasos_inicial_m) > 0 ? Number(curExt.suma_pasos_inicial_m) : sumTotal;
+        saveTaskExt(savedId, {
+          restante_manual_m: restNum > 0 ? restNum : null,
+          ...(canSteps ? { usa_pasos: steps.length > 0, pasos: steps, suma_pasos_inicial_m: steps.length > 0 ? initSum : 0, suma_pasos_pendientes_m: sumPend } : {})
+        });
       }
       onSave?.();
     }
@@ -188,6 +221,7 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
     el('div', { className: 'form-grid-2' }, [labeledField('Padre', inPadre), labeledField('Modo', inModo)]),
     el('div', { className: 'form-grid-2' }, [labeledField('Entorno', inEntorno), labeledField('Estimación (min)', inEstimado)]),
     isEdit ? labeledField('Restante vivo (min)', inRestante) : null,
+    stepsBox,
     el('div', { className: 'form-grid-2' }, [labeledField('Fecha propuesta', inPropuesta), labeledField('Fecha límite', inLimite)]),
     el('div', { className: 'form-grid-2' }, [labeledField('Área', inArea), labeledField('Icono', inIcono)]),
     labeledField('Bloqueo', inBloqueo),
@@ -196,5 +230,6 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
       el('button', { type: 'submit', className: 'btn-xs btn-primary', textContent: isEdit ? 'Guardar' : '✓ Añadir' })
     ])
   ]);
+  if (focusSteps && (stepTextIn || inRestante)) queueMicrotask(() => (stepTextIn || inRestante)?.focus());
   return form;
 }

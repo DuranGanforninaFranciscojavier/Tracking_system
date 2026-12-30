@@ -59,6 +59,13 @@ export function createTaskRow(node, ctx = {}) {
   metaNodes.push(el('span', { className: `task-peso mono${estLabel ? '' : ' is-missing'}`, textContent: estDisplay, title: estTitle }));
 
   const sched = ctx.scheduleMap?.get?.(node.id) || null;
+  if (ctx.showSimpleIndex && sched && Number.isFinite(sched.indice_simple)) {
+    metaNodes.push(el('span', {
+      className: 'task-idx-pill mono',
+      textContent: `⚡${sched.indice_simple.toFixed(1)}`,
+      title: 'Índice simple R2 (importancia efectiva + urgencia)'
+    }));
+  }
   if (dueTxt) {
     const dueTitle = sched?.holgura_d !== null && sched?.holgura_d !== undefined
       ? `${node.fecha_limite} · Holgura ${sched.holgura_d >= 0 ? '+' : ''}${sched.holgura_d}d`
@@ -88,9 +95,30 @@ export function createTaskRow(node, ctx = {}) {
   if (expanded) {
     const modoMeta = TASK_MODO_META[node.modo_efectivo];
     const mins = Number(node.minutos_acumulados || 0) + Number(ctx.taskMinsMap?.[node.id] ?? ctx.taskMins ?? 0);
-    const holgTxt = sched && sched.holgura_m !== null
-      ? (sched.holgura_m < 0 ? `⚠️ Retraso ${formatEstimadoM(Math.abs(sched.holgura_m))}` : `Holgura +${formatEstimadoM(sched.holgura_m) || '0m'}`)
-      : '';
+    const ext = ctx.tasksExtMap?.[node.id] || null;
+    const r2Pills = [];
+    if (sched) {
+      r2Pills.push(el('span', { className: 'task-r2-pill mono', textContent: `⚡ Índice ${sched.indice_simple.toFixed(2)}` }));
+      r2Pills.push(el('span', { className: 'task-r2-pill mono', textContent: `⏱️ Rest ${Math.round(sched.restante_vivo_m)}m · Eff ${Math.round(sched.duracion_efectiva_m)}m` }));
+      if (Number.isFinite(sched.r_efectivo) && sched.r_efectivo < 900) {
+        r2Pills.push(el('span', { className: `task-r2-pill mono${sched.en_riesgo || sched.comprimida ? ' is-warn' : ''}`, textContent: `R ${sched.r_efectivo.toFixed(2)}` }));
+      }
+      if (sched.es_ancla) {
+        const isHard = sched.tipo_ancla === 'dura';
+        r2Pills.push(el('span', { className: `task-r2-pill${isHard ? ' is-hard' : ''}`, textContent: isHard ? '⚓ Ancla dura' : '🧭 Ancla valor' }));
+      }
+      if (sched.arrastrada) {
+        r2Pills.push(el('span', { className: 'task-r2-pill mono', textContent: `↳ Arrastrada (${Number(sched.atraccion || 0).toFixed(2)})` }));
+      }
+      if (sched.comprimida) r2Pills.push(el('span', { className: 'task-r2-pill is-warn', textContent: '⚡ Compresión' }));
+      if (sched.en_riesgo) r2Pills.push(el('span', { className: 'task-r2-pill is-hard', textContent: '⚠️ En riesgo' }));
+      if (sched.hereda_plazo_de) r2Pills.push(el('span', { className: 'task-r2-pill', textContent: '⛓️ Plazo heredado' }));
+    }
+    if (Array.isArray(ext?.pasos) && ext.pasos.length > 0) {
+      const doneN = ext.pasos.filter((p) => p?.hecho).length;
+      r2Pills.push(el('span', { className: 'task-r2-pill mono', textContent: `☑ Pasos ${doneN}/${ext.pasos.length}` }));
+    }
+
     const metaParts = [
       node.ruta?.length ? node.ruta.join(' / ') : '',
       `Imp ${imp}${node.importancia_heredada ? ' (h)' : ''}`,
@@ -99,22 +127,26 @@ export function createTaskRow(node, ctx = {}) {
       node.fecha_propuesta ? `📅 Pref: ${shortDue(node.fecha_propuesta)}` : '',
       node.fecha_limite ? `⏰ Límite: ${shortDue(node.fecha_limite)}` : '',
       sched?.fecha_fin_est ? `🗓️ Fin est: ${shortDue(sched.fecha_fin_est)}` : '',
-      holgTxt,
-      sched?.en_sprint ? 'Sprint ✓' : '',
-      mins > 0 ? `${mins}m hecho` : '',
-      mins > 0 && node.tiempo_restante_m !== null ? `Rest: ${formatEstimadoM(node.tiempo_restante_m) || '0m'}` : ''
+      mins > 0 ? `${mins}m hecho` : ''
     ].filter(Boolean);
 
     const actions = [
       ctx.onStart ? el('button', { type: 'button', className: 'btn-xs btn-primary', textContent: '▶ Iniciar', onClick: () => ctx.onStart(node) }) : null,
+      ctx.activeTaskId === node.id && ctx.onFocusConsole
+        ? el('button', { type: 'button', className: 'btn-xs', textContent: '🎛️ Distracción', onClick: () => ctx.onFocusConsole() })
+        : null,
       ctx.onComplete ? el('button', { type: 'button', className: 'btn-xs', textContent: '✓ Hecha', onClick: () => ctx.onComplete(node) }) : null,
       ctx.onAddChild && node.puede_tener_hijos ? el('button', { type: 'button', className: 'btn-xs', textContent: '+ Hijo', onClick: () => ctx.onAddChild(node) }) : null,
+      ctx.onEditSteps && !node.es_contenedor
+        ? el('button', { type: 'button', className: 'btn-xs', textContent: '⏱️ Pasos', onClick: () => ctx.onEditSteps(node) })
+        : null,
       ctx.onEdit ? el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: '✎ Editar', onClick: () => ctx.onEdit(node) }) : null
     ].filter(Boolean);
 
     detailEl = el('div', { className: 'task-row-detail' }, [
       node.titulo && node.titulo !== node.titulo_corto ? el('div', { className: 'task-detail-meta', textContent: node.titulo }) : null,
       node.siguiente_paso_5m ? el('div', { className: 'task-detail-step', textContent: `⚡ ${node.siguiente_paso_5m}` }) : null,
+      r2Pills.length ? el('div', { className: 'task-r2-metrics' }, r2Pills) : null,
       node.estado === 'esperando' && node.bloqueo && !ctx.showBloqueo ? el('div', { className: 'task-detail-meta', textContent: `⏳ ${node.bloqueo}` }) : null,
       metaParts.length ? el('div', { className: 'task-detail-meta', textContent: metaParts.join(' · ') }) : null,
       el('div', { className: 'task-detail-actions' }, actions)

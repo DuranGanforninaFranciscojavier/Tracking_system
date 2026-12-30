@@ -130,3 +130,75 @@ export function buildSchedulePlan(tree, opts = {}) {
     by_id: byId
   };
 }
+
+/**
+ * Adapta la salida de buildSchedulePlan al modelo agrupado por jornada para la vista Ahora (TS-20).
+ * Excluye tareas que no estén en readyNodes para evitar duplicados con el aviso naranja Inbox.
+ * @param {object|null} schedule
+ * @param {object[]} [readyNodes]
+ */
+export function buildAhoraBlocksModel(schedule, readyNodes = []) {
+  const readyList = Array.isArray(readyNodes) ? readyNodes : [];
+  const readyById = new Map(readyList.map((n) => [n.id, n]));
+  const placedIds = new Set();
+  const days = [];
+  let totalBlocks = 0;
+
+  for (const d of (Array.isArray(schedule?.plan_dias) ? schedule.plan_dias : [])) {
+    const blocks = [];
+    for (const blk of (Array.isArray(d?.bloques) ? d.bloques : [])) {
+      if (!blk || blk.bloqueada_externa) continue;
+      const surviving = (Array.isArray(blk.entries) ? blk.entries : []).filter((e) => readyById.has(e.id));
+      if (!surviving.length) continue;
+
+      const anchorEntry = surviving[0];
+      const dragLookup = new Map((Array.isArray(blk.dragged) ? blk.dragged : []).map((dm) => [dm.entry?.id, dm]));
+      const draggedItems = surviving.slice(1).map((e) => {
+        const dm = dragLookup.get(e.id) || null;
+        const wEnv = Number(dm?.w_entorno || 0);
+        const wMod = Number(dm?.w_modo || 0);
+        const reason = wEnv > 0 && wMod > 0 ? 'entorno + modo' : (wEnv > 0 ? 'entorno' : (wMod > 0 ? 'modo' : ''));
+        return {
+          node: readyById.get(e.id),
+          atraccion: Number(dm?.atraccion_2 || 0),
+          reason
+        };
+      });
+
+      for (const e of surviving) placedIds.add(e.id);
+      blocks.push({
+        tipo_ancla: blk.tipo_ancla || 'valor',
+        entorno_dominante: blk.entorno_dominante || anchorEntry.entorno || '',
+        modo_dominante: blk.modo_dominante || anchorEntry.modo || 'gestion',
+        duracion_bloque_m: Math.round(blk.metrics?.duracion_bloque_m ?? blk.duracion_bloque_m ?? 0),
+        score_bloque: blk.metrics?.score_bloque_2 ?? 0,
+        comprimido: Boolean(blk.metrics?.comprimido),
+        excede_jornada: Boolean(blk.excede_jornada),
+        en_riesgo: surviving.some((e) => Boolean(schedule?.by_id?.get?.(e.id)?.en_riesgo)),
+        anchor: readyById.get(anchorEntry.id),
+        dragged: draggedItems
+      });
+    }
+    if (blocks.length > 0) {
+      totalBlocks += blocks.length;
+      days.push({
+        day_idx: d.day_idx,
+        fecha_iso: d.fecha_iso,
+        jornada_tipo: d.jornada_tipo,
+        usado_m: Math.round(d.usado_m || 0),
+        cap_aplicada_m: Math.round(d.cap_aplicada_m || 0),
+        comprimido: Boolean(d.comprimido),
+        blocks
+      });
+    }
+  }
+
+  return {
+    days,
+    unplaced: readyList.filter((n) => !placedIds.has(n.id)),
+    compresion_activa: Boolean(schedule?.compresion_activa),
+    riesgo_plazo: Boolean(schedule?.riesgo_plazo),
+    total_blocks: totalBlocks
+  };
+}
+

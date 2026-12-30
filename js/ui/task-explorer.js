@@ -176,16 +176,17 @@ export function renderExplorerView(host, tree, state, ctx) {
     step.activeWagon ? `Falta ${EXPLORER_WAGON_META[step.activeWagon].label.toLowerCase()} o tiempo para clasificar` : 'Faltan datos para ordenar'
   );
 
+  const rowCtx = { ...ctx, showSimpleIndex: state.order === 'indice_simple' };
   let bodyEl;
   if (step.activeWagon) {
     bodyEl = step.groups.length
-      ? el('div', { className: 'task-band-list' }, step.groups.map((g) => buildGroupBlock(g, step, ctx, (grp) => {
+      ? el('div', { className: 'task-band-list' }, step.groups.map((g) => buildGroupBlock(g, step, rowCtx, (grp) => {
         ctx.onPushCrumb?.({ wagon: step.activeWagon, value: grp.id, label: grp.label });
       })))
       : (step.missing.length ? null : el('div', { className: 'empty-hint', textContent: 'Sin tareas' }));
   } else {
     bodyEl = step.ready.length
-      ? el('div', { className: 'prio-band-items', style: 'padding:0;' }, step.ready.map((n) => createTaskRow(n, ctx)))
+      ? el('div', { className: 'prio-band-items', style: 'padding:0;' }, step.ready.map((n) => createTaskRow(n, rowCtx)))
       : (step.missing.length ? null : el('div', { className: 'empty-hint', textContent: 'Sin tareas' }));
   }
 

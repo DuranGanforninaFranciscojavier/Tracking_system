@@ -153,3 +153,71 @@
   cursor: pointer; font-size: 0.78rem; padding: 0;
 }
 .task-editor-grid { display: flex; flex-direction: column; gap: 0.4rem; }
+
+.oracle-status-bar { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.oracle-status-pill {
+  display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.14rem 0.48rem;
+  border-radius: 999px; font-size: 0.69rem; font-weight: 700; white-space: nowrap;
+}
+.oracle-status-pill.is-risk { background: rgba(248, 113, 113, 0.16); border: 1px solid rgba(248, 113, 113, 0.45); color: #fca5a5; }
+.oracle-status-pill.is-comp { background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.42); color: #fde68a; }
+
+.oracle-day-group { display: flex; flex-direction: column; gap: 0.38rem; }
+.oracle-day-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem;
+  padding: 0.18rem 0.15rem 0.05rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.oracle-day-title { font-size: 0.78rem; font-weight: 800; color: var(--text-primary); }
+.oracle-day-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.28rem; font-size: 0.69rem; color: var(--text-secondary); }
+
+.action-block-card {
+  display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem;
+  border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.028);
+  border: 1px solid var(--border-subtle);
+}
+.action-block-card.is-hard-anchor { border-color: rgba(248, 113, 113, 0.42); background: rgba(248, 113, 113, 0.05); }
+.action-block-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem;
+  font-size: 0.7rem; color: var(--text-secondary); padding: 0 0.1rem;
+}
+.action-block-badge {
+  display: inline-flex; align-items: center; gap: 0.18rem; padding: 0.08rem 0.4rem;
+  border-radius: 999px; font-weight: 700; font-size: 0.66rem;
+  background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.32);
+}
+.action-block-badge.is-hard { background: rgba(248, 113, 113, 0.16); color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); }
+.action-block-ctx { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.action-block-dur { flex: 0 0 auto; font-weight: 700; color: var(--text-primary); font-size: 0.69rem; }
+.action-block-body { display: flex; flex-direction: column; gap: 0.28rem; }
+
+.action-block-dragged {
+  display: flex; flex-direction: column; gap: 0.24rem;
+  margin-left: 0.45rem; padding-left: 0.45rem; border-left: 2px dashed rgba(148, 163, 184, 0.35);
+}
+.drag-row-item { display: flex; flex-direction: column; gap: 0.14rem; }
+.drag-row-cue { font-size: 0.66rem; color: var(--text-muted); padding-left: 0.15rem; }
+
+.task-idx-pill {
+  flex: 0 0 auto; font-size: 0.66rem; font-weight: 700; padding: 0.04rem 0.28rem;
+  border-radius: 999px; background: rgba(45, 212, 191, 0.14); color: #5eead4; border: 1px solid rgba(45, 212, 191, 0.32);
+}
+.task-r2-metrics { display: flex; flex-wrap: wrap; gap: 0.24rem; }
+.task-r2-pill {
+  font-size: 0.66rem; padding: 0.08rem 0.36rem; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.task-r2-pill.is-warn { background: rgba(251, 191, 36, 0.14); color: #fde68a; border-color: rgba(251, 191, 36, 0.38); }
+.task-r2-pill.is-hard { background: rgba(248, 113, 113, 0.15); color: #fca5a5; border-color: rgba(248, 113, 113, 0.4); }
+
+.steps-editor {
+  display: flex; flex-direction: column; gap: 0.28rem; padding: 0.42rem;
+  border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border-subtle);
+}
+.steps-row { display: flex; align-items: center; gap: 0.32rem; font-size: 0.78rem; }
+.steps-row input[type="checkbox"] { flex: 0 0 auto; width: auto; min-height: 0; margin: 0; }
+.steps-row-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steps-row-text.is-done { text-decoration: line-through; color: var(--text-muted); }
+.steps-add-row { display: flex; gap: 0.28rem; align-items: center; }
+.steps-add-row input[type="text"] { flex: 1 1 auto; min-width: 0; }
+.steps-add-row input[type="number"] { flex: 0 0 4.2rem; width: 4.2rem; }
+

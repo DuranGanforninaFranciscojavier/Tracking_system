@@ -2,14 +2,28 @@
  * js/ui/task-list-renderer.js — Renderizador de vistas Ahora, Sofá, Salidas, Mapa, Archivo y aviso Inbox (TS-17)
  */
 import {
+  EXPLORER_ORDERS,
   computeAhoraView,
   computeArchivoView,
   computeMapaView,
   computeSalidasView,
   computeSofaView
 } from '../catalogs/task-views.js';
+import { renderAhoraActionBlocks } from './action-block-list.js';
 import { el, setChildren } from './dom.js';
 import { createTaskRow } from './task-row.js';
+
+function buildOrderBar(activeOrder, onChange) {
+  return el('div', { className: 'explorer-order-bar' }, [
+    el('span', { className: 'micro-label', textContent: 'Orden' }),
+    ...EXPLORER_ORDERS.map((o) => el('button', {
+      type: 'button',
+      className: `btn-xs${activeOrder === o.id ? ' is-active' : ' btn-ghost'}`,
+      textContent: o.label,
+      onClick: () => onChange?.(o.id)
+    }))
+  ]);
+}
 
 /**
  * Agrupación superior naranja de la Regla Universal Inbox cuando faltan campos clave.
@@ -136,43 +150,29 @@ export function renderTaskViewContent(host, viewId, tree, ctx = {}) {
     const total = missing.length + ready.length;
     const banner = renderMissingInboxBanner(missing, ctx, 'Plan incompleto: añade tiempo y entorno para que el Oráculo las planifique.');
     const list = ready.length
-      ? el('div', { className: 'prio-band-items', style: 'padding:0;' }, ready.map((n) => createTaskRow(n, ctx)))
+      ? renderAhoraActionBlocks(ctx.schedule, ready, ctx)
       : (missing.length ? null : el('div', { className: 'empty-hint', textContent: 'Sin tareas activas' }));
     setChildren(host, [el('div', { className: 'task-band-list' }, [banner, list])]);
     return total;
   }
 
   if (viewId === 'sofa') {
-    const sofaOrder = ctx.sofaOrder === 'estimado_asc' ? 'estimado_asc' : 'orden_plan';
+    const sofaOrder = ['indice_simple', 'importancia', 'estimado_asc'].includes(ctx.sofaOrder) ? ctx.sofaOrder : 'indice_simple';
     const data = computeSofaView(tree, ctx.scheduleMap, sofaOrder);
-    const orderToggle = el('div', { className: 'explorer-order-bar' }, [
-      el('span', { className: 'micro-label', textContent: 'Orden' }),
-      el('button', {
-        type: 'button',
-        className: `btn-xs${sofaOrder === 'orden_plan' ? ' is-active' : ' btn-ghost'}`,
-        textContent: 'Plan (Oráculo)',
-        onClick: () => ctx.onSofaOrderChange?.('orden_plan')
-      }),
-      el('button', {
-        type: 'button',
-        className: `btn-xs${sofaOrder === 'estimado_asc' ? ' is-active' : ' btn-ghost'}`,
-        textContent: 'Estimación',
-        onClick: () => ctx.onSofaOrderChange?.('estimado_asc')
-      })
-    ]);
     const banner = renderMissingInboxBanner(data.missing, ctx, 'Tareas de móvil o hablar sin tiempo estimado.');
-    const groupsEl = renderGroupAccordions(data.groups, ctx, 'sofa');
+    const groupsEl = renderGroupAccordions(data.groups, { ...ctx, showSimpleIndex: sofaOrder === 'indice_simple' }, 'sofa');
     const empty = !data.total ? el('div', { className: 'empty-hint', textContent: 'Sin tareas de sofá (móvil/hablar)' }) : null;
-    setChildren(host, [el('div', { className: 'task-band-list' }, [orderToggle, banner, groupsEl, empty])]);
+    setChildren(host, [el('div', { className: 'task-band-list' }, [buildOrderBar(sofaOrder, ctx.onSofaOrderChange), banner, groupsEl, empty])]);
     return data.total;
   }
 
   if (viewId === 'salidas') {
-    const data = computeSalidasView(tree, ctx.scheduleMap);
+    const salidasOrder = ['indice_simple', 'importancia', 'estimado_asc'].includes(ctx.salidasOrder) ? ctx.salidasOrder : 'indice_simple';
+    const data = computeSalidasView(tree, ctx.scheduleMap, salidasOrder);
     const banner = renderMissingInboxBanner(data.missing, ctx, 'Tareas de salida sin tiempo estimado.');
-    const groupsEl = renderGroupAccordions(data.groups, ctx, 'salidas');
+    const groupsEl = renderGroupAccordions(data.groups, { ...ctx, showSimpleIndex: salidasOrder === 'indice_simple' }, 'salidas');
     const empty = !data.total ? el('div', { className: 'empty-hint', textContent: 'Sin tareas de salidas (coche/calle/hablar)' }) : null;
-    setChildren(host, [el('div', { className: 'task-band-list' }, [banner, groupsEl, empty])]);
+    setChildren(host, [el('div', { className: 'task-band-list' }, [buildOrderBar(salidasOrder, ctx.onSalidasOrderChange), banner, groupsEl, empty])]);
     return data.total;
   }
 

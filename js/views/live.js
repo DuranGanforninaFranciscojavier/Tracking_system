@@ -27,6 +27,12 @@ export function renderView(container) {
     onStartTaskSession: (task) => {
       startLinkedLiveSession(task);
       consoleCtrl.refresh();
+      thCtrl.refreshTasks();
+      consoleHost.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    },
+    onFocusConsole: () => {
+      consoleHost.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      consoleHost.querySelector('input[aria-label="Distracción (min)"]')?.focus();
     }
   });
 

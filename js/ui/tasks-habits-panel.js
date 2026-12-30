@@ -64,8 +64,9 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
   let habitsCollapsed = false;
   let secondaryMenuOpen = false;
   let explorerBreadcrumbs = [];
-  let explorerOrder = 'orden_plan';
-  let sofaOrder = 'orden_plan';
+  let explorerOrder = 'indice_simple';
+  let sofaOrder = 'indice_simple';
+  let salidasOrder = 'indice_simple';
   const expandedTaskIds = new Set();
   const treeOpenIds = new Set();
   const bandOpenState = {};
@@ -76,22 +77,29 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
     const day = ensureDayRecord(fechaIso);
     const activeViewId = getActiveTaskView();
     const tree = buildTaskTree(getTasksCache(), getHechasPorPadre());
+    const tasksExtMap = getTasksExtMap();
     const schedule = buildSchedulePlan(tree, {
       refDateIso: fechaIso,
       dayRecords: listLocalDayRecords(),
       todayRecord: day,
       workSchedule: getWorkSchedule(),
-      tasksExtMap: getTasksExtMap(),
+      tasksExtMap,
       planningConfig: getPlanningConfig()
     });
     const metrics = computeDayMetrics(day, { habitsCfg: getHabitsCfg() });
+    const activeSess = day.checkins?.active_session;
+    const activeTaskId = activeSess?.objeto_ref_tipo === 'tarea' ? activeSess.objeto_ref_id : null;
 
     const sharedCtx = {
       expandedIds: expandedTaskIds,
       treeOpenIds,
       bandOpenState,
+      schedule,
       scheduleMap: schedule.by_id,
+      tasksExtMap,
+      activeTaskId,
       sofaOrder,
+      salidasOrder,
       taskMinsMap: metrics.task_mins,
       onRerender: renderTasks,
       onToggle: (id) => { if (expandedTaskIds.has(id)) expandedTaskIds.delete(id); else expandedTaskIds.add(id); renderTasks(); },
@@ -99,7 +107,10 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
       onComplete: (node) => { completeTaskAction(node); renderTasks(); },
       onAddChild: (node) => { tasksCollapsed = false; taskFormState = { task: null, parentId: node.id }; renderTasks(); },
       onEdit: (node) => { tasksCollapsed = false; taskFormState = { task: node, parentId: node.padre_id }; renderTasks(); },
+      onEditSteps: (node) => { tasksCollapsed = false; taskFormState = { task: node, parentId: node.padre_id, focusSteps: true }; renderTasks(); },
+      onFocusConsole: () => opts.onFocusConsole?.(),
       onSofaOrderChange: (ord) => { sofaOrder = ord; renderTasks(); },
+      onSalidasOrderChange: (ord) => { salidasOrder = ord; renderTasks(); },
       onWagonsChange: (nextWagons) => { saveExplorerWagons(nextWagons); explorerBreadcrumbs = []; renderTasks(); },
       onOrderChange: (ord) => { explorerOrder = ord; renderTasks(); },
       onPushCrumb: (crumb) => { explorerBreadcrumbs = [...explorerBreadcrumbs, crumb]; renderTasks(); },
@@ -144,6 +155,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
         task: taskFormState.task,
         initialParentId: taskFormState.parentId,
         treeNodes: tree.nodes,
+        focusSteps: Boolean(taskFormState.focusSteps),
         onSave: () => { taskFormState = null; renderTasks(); },
         onCancel: () => { taskFormState = null; renderTasks(); }
       })
