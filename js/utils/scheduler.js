@@ -12,9 +12,29 @@ import { buildActionBlocksLayer2 } from './oracle-layer2.js';
 import { orderAndPackBlocksLayer3 } from './oracle-layer3.js';
 
 const round2 = (v) => Math.round(v * 100) / 100;
+const ENV_DISPLAY = Object.freeze({ pc: 'PC', movil: 'móvil', coche: 'Coche', calle: 'calle', casa: 'casa', hablar: 'hablar' });
+
+function formatDragReason(dm) {
+  if (!dm) return '';
+  if (dm.env_rel === 'elevate') {
+    const dest = ENV_DISPLAY[dm.elevated_to] || dm.elevated_to || '';
+    return dest ? `eleva a ${dest}` : 'eleva contenedor';
+  }
+  if (dm.env_rel === 'absorb') {
+    const fromL = dm.from_env === 'pc' ? 'pc' : (dm.from_env || '');
+    const toL = dm.to_env === 'movil' ? 'móvil' : (dm.to_env || '');
+    const base = fromL && toL ? `entorno · ${fromL}→${toL}` : 'entorno';
+    return Number(dm.w_modo || 0) > 0 ? `${base} + modo` : base;
+  }
+  const wEnv = Number(dm.w_entorno || 0);
+  const wMod = Number(dm.w_modo || 0);
+  if (wEnv > 0 && wMod > 0) return 'entorno + modo';
+  if (wEnv > 0) return 'entorno';
+  return wMod > 0 ? 'modo' : '';
+}
 
 /**
- * Ejecuta el motor Oráculo R2 v2.0 completo en 3 capas sobre un árbol de tareas (buildTaskTree).
+ * Ejecuta el motor Oráculo R2 v2.1 completo en 3 capas sobre un árbol de tareas (buildTaskTree).
  * @param {{ nodes: object[], byId?: Map<string, object> }} tree
  * @param {object} [opts]
  */
@@ -59,6 +79,7 @@ export function buildSchedulePlan(tree, opts = {}) {
   for (const blk of layer3.bloques_accion) {
     let tCursor = Number(blk.t_inicio_m || 0);
     const draggedMap = new Map((blk.dragged || []).map((d) => [d.entry.id, d]));
+    const anclaId = blk.ancla_id || blk.anchor?.id || null;
 
     for (const e of blk.entries) {
       const tStart = tCursor;
@@ -91,7 +112,6 @@ export function buildSchedulePlan(tree, opts = {}) {
         en_riesgo_blando: enRiesgoBlando,
         en_sprint: !blk.bloqueada_externa && tEnd <= sprintPoolM + 1e-6,
         bloqueada: Boolean(blk.bloqueada_externa),
-        // Métricas R2 v2.0 (contrato TS-19 -> TS-20)
         restante_vivo_m: round2(e.restante_vivo_m),
         duracion_efectiva_m: round2(e.dur_eff),
         importancia_efectiva_r2: round2(e.importancia_efectiva_r2),
@@ -103,10 +123,14 @@ export function buildSchedulePlan(tree, opts = {}) {
         score_c1: e.score_c1_2,
         score_bloque: blk.metrics?.score_bloque_2 ?? e.score_c1_2,
         bloque_id: blk.id,
-        es_ancla: blk.anchor.id === e.id,
+        ancla_id: anclaId,
+        es_ancla: anclaId === e.id,
         tipo_ancla: blk.tipo_ancla,
+        salto_ancla: Boolean(blk.salto_ancla),
+        elevado_de: blk.elevado_de || null,
         arrastrada: Boolean(dragMeta),
         atraccion: dragMeta ? dragMeta.atraccion_2 : 0,
+        motivo_arrastre: dragMeta ? formatDragReason(dragMeta) : '',
         comprimida: Boolean(e.comprimida || blk.metrics?.comprimido),
         hereda_plazo_de: e.hereda_plazo_de || null
       });
@@ -115,7 +139,7 @@ export function buildSchedulePlan(tree, opts = {}) {
   }
 
   return {
-    version: '2.0',
+    version: '2.1',
     ref_date_iso: refDateIso,
     config: cfg,
     clock,
@@ -132,8 +156,8 @@ export function buildSchedulePlan(tree, opts = {}) {
 }
 
 /**
- * Adapta la salida de buildSchedulePlan al modelo agrupado por jornada para la vista Ahora (TS-20).
- * Excluye tareas que no estén en readyNodes para evitar duplicados con el aviso naranja Inbox.
+ * Adapta la salida de buildSchedulePlan al modelo agrupado por jornada para la vista Ahora (TS-20/TS-21).
+ * Preserva el orden exacto de ejecución en `items` (incluyendo Salto de Ancla) sin duplicar tareas de Inbox.
  * @param {object|null} schedule
  * @param {object[]} [readyNodes]
  */
@@ -151,32 +175,42 @@ export function buildAhoraBlocksModel(schedule, readyNodes = []) {
       const surviving = (Array.isArray(blk.entries) ? blk.entries : []).filter((e) => readyById.has(e.id));
       if (!surviving.length) continue;
 
-      const anchorEntry = surviving[0];
+      const rawAnclaId = blk.ancla_id || blk.anchor?.id || surviving[0].id;
+      const anclaId = surviving.some((e) => e.id === rawAnclaId) ? rawAnclaId : surviving[0].id;
       const dragLookup = new Map((Array.isArray(blk.dragged) ? blk.dragged : []).map((dm) => [dm.entry?.id, dm]));
-      const draggedItems = surviving.slice(1).map((e) => {
-        const dm = dragLookup.get(e.id) || null;
-        const wEnv = Number(dm?.w_entorno || 0);
-        const wMod = Number(dm?.w_modo || 0);
-        const reason = wEnv > 0 && wMod > 0 ? 'entorno + modo' : (wEnv > 0 ? 'entorno' : (wMod > 0 ? 'modo' : ''));
+      const items = surviving.map((e, idx) => {
+        const isAnchor = e.id === anclaId;
+        const dm = isAnchor ? null : (dragLookup.get(e.id) || null);
         return {
           node: readyById.get(e.id),
+          es_ancla: isAnchor,
+          arrastrada: !isAnchor,
           atraccion: Number(dm?.atraccion_2 || 0),
-          reason
+          reason: formatDragReason(dm),
+          env_rel: dm?.env_rel || '',
+          elevated_to: dm?.elevated_to || null,
+          idx
         };
       });
 
+      const anchorItem = items.find((it) => it.es_ancla) || items[0];
+      const saltoAncla = Boolean(items[0] && !items[0].es_ancla);
       for (const e of surviving) placedIds.add(e.id);
       blocks.push({
         tipo_ancla: blk.tipo_ancla || 'valor',
-        entorno_dominante: blk.entorno_dominante || anchorEntry.entorno || '',
-        modo_dominante: blk.modo_dominante || anchorEntry.modo || 'gestion',
+        ancla_id: anclaId,
+        salto_ancla: saltoAncla,
+        elevado_de: blk.elevado_de || null,
+        entorno_dominante: blk.entorno_dominante || surviving[0].entorno || '',
+        modo_dominante: blk.modo_dominante || surviving[0].modo || 'gestion',
         duracion_bloque_m: Math.round(blk.metrics?.duracion_bloque_m ?? blk.duracion_bloque_m ?? 0),
         score_bloque: blk.metrics?.score_bloque_2 ?? 0,
         comprimido: Boolean(blk.metrics?.comprimido),
         excede_jornada: Boolean(blk.excede_jornada),
         en_riesgo: surviving.some((e) => Boolean(schedule?.by_id?.get?.(e.id)?.en_riesgo)),
-        anchor: readyById.get(anchorEntry.id),
-        dragged: draggedItems
+        anchor: anchorItem.node,
+        dragged: items.filter((it) => !it.es_ancla),
+        items
       });
     }
     if (blocks.length > 0) {

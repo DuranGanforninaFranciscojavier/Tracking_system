@@ -221,3 +221,19 @@
 .steps-add-row input[type="text"] { flex: 1 1 auto; min-width: 0; }
 .steps-add-row input[type="number"] { flex: 0 0 4.2rem; width: 4.2rem; }
 
+.action-block-elev {
+  font-size: 0.64rem; padding: 0.05rem 0.34rem; border-radius: 999px;
+  background: rgba(45, 212, 191, 0.14); color: #5eead4; border: 1px solid rgba(45, 212, 191, 0.32); white-space: nowrap;
+}
+.drag-row-cue.is-elevate { color: #5eead4; font-weight: 600; }
+.drag-row-cue.is-anchor-cue { color: #fde68a; font-weight: 700; }
+.task-anchor-star {
+  flex: 0 0 auto; font-size: 0.74rem; line-height: 1; padding: 0.06rem 0.22rem;
+  border-radius: 4px; background: rgba(56, 189, 248, 0.14); color: #7dd3fc;
+}
+.task-anchor-star.is-jumped {
+  background: rgba(251, 191, 36, 0.22); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.5);
+}
+.task-row-wrap.is-anchor-jumped { box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.38); }
+
+

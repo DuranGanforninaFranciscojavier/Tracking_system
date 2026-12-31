@@ -88,10 +88,10 @@ export function runTs19Tests() {
   approx(e101.score_c1, 5.02, 0.01, 'score_c1');
   assert.equal(e101.es_ancla_dura, true);
 
-  // Capa 2 numérico canónico
-  const atr = computeAttraction({ entorno: 'pc', modo: 'foco' }, { entorno: 'pc', modo: 'foco', imp_base_1_5: 3, dur_eff: 55.35 });
-  assert.equal(atr.empuje_imp, 3);
-  assert.equal(atr.atraccion_2, 0.29);
+  // Capa 2 numérico canónico (actualizado por TS-21 a Formulas!29:30: Alt A con Nivel_total y freno suave)
+  const atr = computeAttraction({ entorno: 'pc', modo: 'foco' }, e101);
+  assert.equal(atr.empuje_nivel_2, 7.55);
+  assert.equal(atr.atraccion_2, 17.10);
 
   // Capa 3 numérico canónico
   const bm = computeBlockMetricsFromExplicitDeadline(

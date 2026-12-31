@@ -46,6 +46,7 @@ import { runTs17Tests } from './verify-ts17.mjs';
 import { runTs18Tests } from './verify-ts18.mjs';
 import { runTs19Tests } from './verify-ts19.mjs';
 import { runTs20Tests } from './verify-ts20.mjs';
+import { runTs21Tests } from './verify-ts21.mjs';
 
 // 1. time.js — corte 05:00, sueño cruzando medianoche, hito inteligente y eje Timeline dinámico
 assert.equal(computeLogicalDayIso(new Date(2026, 11, 27, 2, 30)), '2026-12-26');
@@ -242,7 +243,7 @@ assert.ok(filterTasksForBlockMode(sampleTasks, 'foco', { includeAll: true }).len
 
 // 9. Pruebas Apps Script 3 capas (Code.gs + BackupRaw.gs + Planificacion.gs) y TS-14..TS-18
 runAppsScriptTests(FICHAS_DIARIAS_HEADERS, EVENT_HEADERS);
-runTs14Tests(); runTs15Tests(); runTs16Tests(); runTs17Tests(); runTs18Tests(); runTs19Tests(); runTs20Tests();
+runTs14Tests(); runTs15Tests(); runTs16Tests(); runTs17Tests(); runTs18Tests(); runTs19Tests(); runTs20Tests(); runTs21Tests();
 
 // 10. Fronteras arquitectónicas: 0 DOM en núcleo y <= 300 L en todo .js/.css/.gs/.mjs
 const nonDomFiles = [
@@ -286,4 +287,4 @@ assert.equal((await pullDayRecord('2026-12-26')).fecha_iso, '2026-12-26');
 const rbRes = await rebuildTelemetryFromRaw();
 assert.equal(rbRes.ok, true); assert.equal(rbRes.days, 1); assert.equal(lastPostBody.action, 'rebuildTelemetry');
 
-console.log('OK — Tests v3.7 (TS-13..TS-20), Oráculo R2 v2.0 + Bloques de Acción + Índice Simple y <= 300 L superados.');
+console.log('OK — Tests v3.8 (TS-13..TS-21), Oráculo R2 v2.1 (cohesión entorno, freno suave, salto de ancla) y <= 300 L superados.');

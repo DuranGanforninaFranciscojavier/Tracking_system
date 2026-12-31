@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tracking-system-v3-7-0';
+const CACHE_NAME = 'tracking-system-v3-8-0';
 const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',

@@ -33,7 +33,8 @@ export function createTaskRow(node, ctx = {}) {
     `prio-${imp}`,
     node.importancia_heredada ? 'is-inherited' : '',
     node.estado === 'esperando' ? 'is-waiting' : '',
-    node.es_archivo ? 'is-archived' : ''
+    node.es_archivo ? 'is-archived' : '',
+    ctx.anchorJumped ? 'is-anchor-jumped' : ''
   ].filter(Boolean).join(' ');
 
   const metaNodes = [];
@@ -81,6 +82,7 @@ export function createTaskRow(node, ctx = {}) {
     onClick: () => ctx.onToggle?.(node.id)
   }, [
     el('span', { className: `task-imp mono${node.importancia_heredada ? ' is-inherited' : ''}`, textContent: String(imp), title: `Importancia ${imp}` }),
+    ctx.isBlockAnchor ? el('span', { className: `task-anchor-star${ctx.anchorJumped ? ' is-jumped' : ''}`, textContent: '⚓', title: ctx.anchorJumped ? 'Ancla del bloque (salto por contenedor)' : 'Ancla del bloque' }) : null,
     node.estado === 'inbox' ? el('span', { className: 'task-inbox-tag', textContent: '📥', title: 'Inbox' }) : null,
     envMeta ? el('span', { className: 'task-row-env', textContent: envMeta.icon, title: envMeta.label }) : null,
     el('span', { className: 'task-row-title', textContent: displayTitle }),
@@ -106,9 +108,11 @@ export function createTaskRow(node, ctx = {}) {
       if (sched.es_ancla) {
         const isHard = sched.tipo_ancla === 'dura';
         r2Pills.push(el('span', { className: `task-r2-pill${isHard ? ' is-hard' : ''}`, textContent: isHard ? '⚓ Ancla dura' : '🧭 Ancla valor' }));
+        if (sched.salto_ancla) r2Pills.push(el('span', { className: 'task-r2-pill is-warn', textContent: '⚓ Salto de ancla' }));
       }
       if (sched.arrastrada) {
-        r2Pills.push(el('span', { className: 'task-r2-pill mono', textContent: `↳ Arrastrada (${Number(sched.atraccion || 0).toFixed(2)})` }));
+        const dragLbl = sched.motivo_arrastre || 'Arrastrada';
+        r2Pills.push(el('span', { className: 'task-r2-pill mono', textContent: `↳ ${dragLbl} (${Number(sched.atraccion || 0).toFixed(1)})` }));
       }
       if (sched.comprimida) r2Pills.push(el('span', { className: 'task-r2-pill is-warn', textContent: '⚡ Compresión' }));
       if (sched.en_riesgo) r2Pills.push(el('span', { className: 'task-r2-pill is-hard', textContent: '⚠️ En riesgo' }));
