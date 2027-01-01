@@ -2,7 +2,7 @@
  * js/ui/planning-panel.js — Ajustes del Oráculo R2 v2.0, JSON W1 y Calibración Predictiva (TS-19)
  */
 import {
-  getPlanningConfig, getTasksCache, getTasksExtMap, savePlanningConfig
+  getPlanningConfig, getTasksCache, savePlanningConfig
 } from '../store.js';
 import {
   DEFAULT_ORACLE_CONFIG, computeCalibrationSummary,
@@ -29,10 +29,6 @@ function fmtBias(sesgo) {
   return pct > 0 ? `+${pct}%` : `${pct}%`;
 }
 
-/**
- * Construye el acordeón de parámetros Oráculo R2 v2.0 (sin akrasia α), Copy/Import JSON W1 y Calibración Predictiva.
- * @returns {HTMLDetailsElement}
- */
 export function buildPlanningCapacityCard() {
   const summaryBadge = el('span', { className: 'pill mono' });
   const bodyHost = el('div', { className: 'ficha-acc-body' });
@@ -53,12 +49,8 @@ export function buildPlanningCapacityCard() {
 
   function paint() {
     const cfg = getPlanningConfig();
-    const extMap = getTasksExtMap();
-    const nodes = buildTaskTree(getTasksCache()).nodes.map((n) => {
-      const ext = extMap[n.id];
-      return ext?.estimado_inicial_m ? { ...n, estimado_inicial_m: ext.estimado_inicial_m } : n;
-    });
-    const cal = computeCalibrationSummary(nodes);
+    const nodes = buildTaskTree(getTasksCache()).nodes;
+    const cal = computeCalibrationSummary(nodes, cfg.calibracion_banda_muerta_m);
 
     summaryBadge.textContent = `R2 · h=${cfg.hofstadter.toFixed(2)} · U=${cfg.u_max}`;
 
@@ -69,8 +61,8 @@ export function buildPlanningCapacityCard() {
     };
 
     const calText = cal.count > 0
-      ? `Precisión ${cal.precision_avg_pct}% · Sesgo ${fmtBias(cal.sesgo_avg)} (${cal.count} muestra${cal.count === 1 ? '' : 's'} · 0 monedas)`
-      : 'Sin tareas con estimado inicial y minutos acumulados (0 monedas)';
+      ? `Precisión ${cal.precision_global_pct}% · Sesgo ${fmtBias(cal.sesgo_avg)} (${cal.count} muestra${cal.count === 1 ? '' : 's'} · ±${cfg.calibracion_banda_muerta_m}m · 0 monedas)`
+      : `Sin tareas con estimado inicial y minutos acumulados (±${cfg.calibracion_banda_muerta_m}m · 0 monedas)`;
 
     const jsonArea = importOpen ? el('textarea', {
       rows: 6, className: 'mono', placeholder: '{"oraculo_r2_params": { ... }}',
@@ -79,14 +71,14 @@ export function buildPlanningCapacityCard() {
     }) : null;
 
     setChildren(bodyHost, [
-      el('span', { className: 'micro-label', textContent: 'Reloj y Colchón de Ocio (R2 v2.0)' }),
+      el('span', { className: 'micro-label', textContent: 'Reloj y Colchón de Ocio (R2 v2.2)' }),
       el('div', { className: 'kv-grid' }, [
         numField('Hofstadter (×)', cfg.hofstadter, 1, 2.5, 0.01, (v) => patchParam('hofstadter', v)),
         numField('Colchón ocio lab (m)', cfg.colchon_ocio_lab_m, 0, 600, 5, (v) => patchParam('colchon_ocio_lab_m', v)),
         numField('Colchón ocio no lab (m)', cfg.colchon_ocio_nolab_m, 0, 720, 5, (v) => patchParam('colchon_ocio_nolab_m', v)),
         numField('Suelo ocio comp. (m)', cfg.suelo_ocio_compresion_m, 0, 240, 5, (v) => patchParam('suelo_ocio_compresion_m', v))
       ]),
-      el('span', { className: 'micro-label', textContent: 'Capa 1 · Sequía, Remate y Curva S' }),
+      el('span', { className: 'micro-label', textContent: 'Capa 1–2 · Sequía, Curva S y Fricción Com.' }),
       el('div', { className: 'kv-grid' }, [
         numField('Velocidad sequía', cfg.sequia_vel, 0, 5, 0.1, (v) => patchParam('sequia_vel', v)),
         numField('Coef. remate', cfg.remate_coef, 0, 5, 0.1, (v) => patchParam('remate_coef', v)),
@@ -96,6 +88,7 @@ export function buildPlanningCapacityCard() {
         numField('U_pref_max (prop.)', cfg.u_pref_max, 0, 10, 0.5, (v) => patchParam('u_pref_max', v)),
         numField('R_mid', cfg.r_mid, 0.25, 20, 0.25, (v) => patchParam('r_mid', v)),
         numField('Umbral ancla dura (R)', cfg.ancla_dura_r, 0.5, 30, 0.5, (v) => patchParam('ancla_dura_r', v)),
+        numField('Peso fricción com. (📞)', cfg.peso_friccion_com, 0, 50, 1, (v) => patchParam('peso_friccion_com', v)),
         numField('Escala empuje imp.', cfg.empuje_imp_escala, 0, 10, 0.1, (v) => patchParam('empuje_imp_escala', v))
       ]),
       el('div', { className: 'row-actions', style: 'flex-wrap:wrap;' }, [
@@ -123,7 +116,7 @@ export function buildPlanningCapacityCard() {
         ])
       ]) : null,
       el('div', { className: 'field' }, [
-        el('span', { className: 'micro-label', textContent: '🎯 Calibración Predictiva (0 monedas)' }),
+        el('span', { className: 'micro-label', textContent: '🎯 Calibración Predictiva v2 (±15m · 0 monedas)' }),
         el('div', { className: 'subtext mono', textContent: calText })
       ]),
       el('div', { className: 'row-actions', style: 'justify-content:flex-end;' }, [

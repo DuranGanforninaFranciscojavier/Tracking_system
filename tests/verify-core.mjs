@@ -47,6 +47,7 @@ import { runTs18Tests } from './verify-ts18.mjs';
 import { runTs19Tests } from './verify-ts19.mjs';
 import { runTs20Tests } from './verify-ts20.mjs';
 import { runTs21Tests } from './verify-ts21.mjs';
+import { runTs22Tests } from './verify-ts22.mjs';
 
 // 1. time.js — corte 05:00, sueño cruzando medianoche, hito inteligente y eje Timeline dinámico
 assert.equal(computeLogicalDayIso(new Date(2026, 11, 27, 2, 30)), '2026-12-26');
@@ -243,15 +244,15 @@ assert.ok(filterTasksForBlockMode(sampleTasks, 'foco', { includeAll: true }).len
 
 // 9. Pruebas Apps Script 3 capas (Code.gs + BackupRaw.gs + Planificacion.gs) y TS-14..TS-18
 runAppsScriptTests(FICHAS_DIARIAS_HEADERS, EVENT_HEADERS);
-runTs14Tests(); runTs15Tests(); runTs16Tests(); runTs17Tests(); runTs18Tests(); runTs19Tests(); runTs20Tests(); runTs21Tests();
+runTs14Tests(); runTs15Tests(); runTs16Tests(); runTs17Tests(); runTs18Tests(); runTs19Tests(); runTs20Tests(); runTs21Tests(); runTs22Tests();
 
 // 10. Fronteras arquitectónicas: 0 DOM en núcleo y <= 300 L en todo .js/.css/.gs/.mjs
 const nonDomFiles = [
-  'js/utils/time.js', 'js/utils/day-slots.js', 'js/utils/span-milestones.js', 'js/utils/curves.js', 'js/utils/tasks.js',
+  'js/utils/time.js', 'js/utils/day-slots.js', 'js/utils/span-milestones.js', 'js/utils/curves.js', 'js/utils/task-fields.js', 'js/utils/tasks.js',
   'js/utils/calibration.js', 'js/utils/oracle-clock.js', 'js/utils/oracle-layer1.js', 'js/utils/oracle-layer2.js',
   'js/utils/oracle-layer3.js', 'js/utils/scheduler.js',
   'js/catalogs/axes-tags.js', 'js/catalogs/habits.js', 'js/catalogs/templates.js', 'js/catalogs/task-views.js',
-  'js/schema.js', 'js/projections.js', 'js/migrate.js', 'js/store-io.js', 'js/store.js', 'js/sync.js', 'js/rebuild.js'
+  'js/schema.js', 'js/projections.js', 'js/migrate.js', 'js/store-io.js', 'js/store.js', 'js/task-gate.js', 'js/sync.js', 'js/rebuild.js'
 ];
 for (const f of nonDomFiles) {
   assert.equal(/\bdocument\./.test(fs.readFileSync(path.resolve(f), 'utf8')), false, `DOM prohibido en ${f}`);
@@ -287,4 +288,4 @@ assert.equal((await pullDayRecord('2026-12-26')).fecha_iso, '2026-12-26');
 const rbRes = await rebuildTelemetryFromRaw();
 assert.equal(rbRes.ok, true); assert.equal(rbRes.days, 1); assert.equal(lastPostBody.action, 'rebuildTelemetry');
 
-console.log('OK — Tests v3.8 (TS-13..TS-21), Oráculo R2 v2.1 (cohesión entorno, freno suave, salto de ancla) y <= 300 L superados.');
+console.log('OK — Tests v3.9 (TS-13..TS-22), 27 cols A:AA, puerta única anti-resurrección, W_friccion_com=7, Calibración v2 y <= 300 L superados.');

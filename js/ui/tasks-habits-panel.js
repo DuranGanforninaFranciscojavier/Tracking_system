@@ -6,14 +6,15 @@ import { getActiveHabitsForDay } from '../catalogs/habits.js';
 import { computeDayMetrics } from '../projections.js';
 import {
   ensureDayRecord, getActiveDateIso, getActiveTaskView, getDayRecord, getExplorerWagons,
-  getHabitsCfg, getHechasPorPadre, getPlanningConfig, getTasksCache, getTasksExtMap, getWorkSchedule,
+  getHabitsCfg, getHechasPorPadre, getPlanningConfig, getRecentHechasCache, getTasksCache, getWorkSchedule,
   listLocalDayRecords, saveDayRecord, saveExplorerWagons, setActiveTaskView
 } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
+import { reopenTask } from '../task-gate.js';
 import { buildSchedulePlan } from '../utils/scheduler.js';
-import { buildTaskTree } from '../utils/tasks.js';
+import { buildTaskTree, formatShortTaskLabel } from '../utils/tasks.js';
 import { nowLogicalMins, shiftIsoDate } from '../utils/time.js';
-import { el, setChildren } from './dom.js';
+import { el, setChildren, showToast } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
 import { completeTaskAction, createTaskEditorForm } from './task-editor.js';
 import { renderExplorerView } from './task-explorer.js';
@@ -52,14 +53,8 @@ function syncHabitAutoBlock(day, habit, reg) {
   }
 }
 
-/**
- * Renderiza tarjetas colapsables de Tareas (navegación 2+4 + Explorar) y Hábitos de hoy en Live.
- * @param {HTMLElement} tasksHost
- * @param {HTMLElement} habitsHost
- * @param {{ onStartTaskSession?: (task: object) => void }} [opts]
- */
 export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
-  let taskFormState = null; // { task: object|null, parentId: string }
+  let taskFormState = null;
   let tasksCollapsed = false;
   let habitsCollapsed = false;
   let secondaryMenuOpen = false;
@@ -67,6 +62,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
   let explorerOrder = 'indice_simple';
   let sofaOrder = 'indice_simple';
   let salidasOrder = 'indice_simple';
+  let hideSofaFriccion = false;
   const expandedTaskIds = new Set();
   const treeOpenIds = new Set();
   const bandOpenState = {};
@@ -77,13 +73,11 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
     const day = ensureDayRecord(fechaIso);
     const activeViewId = getActiveTaskView();
     const tree = buildTaskTree(getTasksCache(), getHechasPorPadre());
-    const tasksExtMap = getTasksExtMap();
     const schedule = buildSchedulePlan(tree, {
       refDateIso: fechaIso,
       dayRecords: listLocalDayRecords(),
       todayRecord: day,
       workSchedule: getWorkSchedule(),
-      tasksExtMap,
       planningConfig: getPlanningConfig()
     });
     const metrics = computeDayMetrics(day, { habitsCfg: getHabitsCfg() });
@@ -96,7 +90,9 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
       bandOpenState,
       schedule,
       scheduleMap: schedule.by_id,
-      tasksExtMap,
+      hechasRecientes: getRecentHechasCache(),
+      refDateIso: fechaIso,
+      hideSofaFriccion,
       activeTaskId,
       sofaOrder,
       salidasOrder,
@@ -105,10 +101,16 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
       onToggle: (id) => { if (expandedTaskIds.has(id)) expandedTaskIds.delete(id); else expandedTaskIds.add(id); renderTasks(); },
       onStart: (node) => opts.onStartTaskSession?.(node),
       onComplete: (node) => { completeTaskAction(node); renderTasks(); },
+      onReopen: (node) => {
+        const res = reopenTask(node.id, { refDateIso: fechaIso, immediateSync: true });
+        showToast(res.ok ? `Reabierta: ${formatShortTaskLabel(node.titulo)}` : (res.error || 'No se pudo reabrir'));
+        renderTasks();
+      },
       onAddChild: (node) => { tasksCollapsed = false; taskFormState = { task: null, parentId: node.id }; renderTasks(); },
       onEdit: (node) => { tasksCollapsed = false; taskFormState = { task: node, parentId: node.padre_id }; renderTasks(); },
       onEditSteps: (node) => { tasksCollapsed = false; taskFormState = { task: node, parentId: node.padre_id, focusSteps: true }; renderTasks(); },
       onFocusConsole: () => opts.onFocusConsole?.(),
+      onToggleSofaFriccion: () => { hideSofaFriccion = !hideSofaFriccion; renderTasks(); },
       onSofaOrderChange: (ord) => { sofaOrder = ord; renderTasks(); },
       onSalidasOrderChange: (ord) => { salidasOrder = ord; renderTasks(); },
       onWagonsChange: (nextWagons) => { saveExplorerWagons(nextWagons); explorerBreadcrumbs = []; renderTasks(); },

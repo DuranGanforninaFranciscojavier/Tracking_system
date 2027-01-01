@@ -7,6 +7,7 @@ import { SCHEMA_VERSION } from './schema.js';
 import { migrateFullBackupToV3 } from './migrate.js';
 import { normalizeWorkSchedule } from './utils/day-slots.js';
 import { normalizePlanningConfig } from './utils/calibration.js';
+import { parseDependenciasIds, normalizeTaskNode } from './utils/tasks.js';
 
 export const STORE_KEYS = Object.freeze({
   DAY_PREFIX: 'ts_v3_day_',
@@ -14,7 +15,10 @@ export const STORE_KEYS = Object.freeze({
   SYNC_QUEUE: 'ts_v3_sync_queue',
   TASKS_CACHE: 'ts_v3_tasks_cache',
   TASKS_QUEUE: 'ts_v3_tasks_queue',
-  TASKS_EXT: 'ts_v3_tasks_ext',
+  PENDING_CLOSE_IDS: 'ts_v3_pending_close_ids',
+  HECHAS_RECENT_CACHE: 'ts_v3_hechas_recent',
+  CONSOLIDATED_BLOCKS: 'ts_v3_consolidated_blocks',
+  LEGACY_TASKS_EXT: 'ts_v3_tasks_ext',
   HECHAS_POR_PADRE: 'ts_v3_hechas_por_padre',
   ACTIVE_TASK_VIEW: 'ts_v3_active_task_view',
   EXPLORER_WAGONS: 'ts_v3_explorer_wagons',
@@ -54,6 +58,10 @@ export function writeJson(key, value) {
   getStorage().setItem(key, JSON.stringify(value));
 }
 
+export function removeKey(key) {
+  getStorage().removeItem(key);
+}
+
 export function listDayKeys() {
   const ls = getStorage();
   const keys = [];
@@ -65,13 +73,15 @@ export function listDayKeys() {
 }
 
 /**
- * Remapea IDs locales (local_*) a IDs definitivos P-XXX en todas las fichas guardadas.
+ * Remapea IDs locales (local_*) a IDs definitivos P-XXX en fichas, tareas, tombstones y cola.
  * @param {Record<string, string>} idMap
  * @returns {number}
  */
 export function remapTaskIdsInStorage(idMap) {
   if (!idMap || !Object.keys(idMap).length) return 0;
   let updated = 0;
+  const mapId = (id) => (id && idMap[id] ? idMap[id] : id);
+
   for (const key of listDayKeys()) {
     const raw = readJson(key, null);
     if (!raw) continue;
@@ -92,18 +102,27 @@ export function remapTaskIdsInStorage(idMap) {
     }
     if (changed) { writeJson(key, raw); updated++; }
   }
-  const extMap = readTasksExtMap();
-  let extChanged = false;
-  const nextExt = {};
-  for (const [tid, meta] of Object.entries(extMap)) {
-    const newTid = idMap[tid] || tid;
-    if (newTid !== tid) extChanged = true;
-    const deps = Array.isArray(meta?.dependencias_ids)
-      ? meta.dependencias_ids.map((d) => { if (idMap[d]) { extChanged = true; return idMap[d]; } return d; })
-      : [];
-    nextExt[newTid] = { ...meta, dependencias_ids: [...new Set(deps)] };
+
+  const remapTaskArr = (arr) => arr.map((t) => {
+    if (!t || typeof t !== 'object') return t;
+    const nid = mapId(t.id);
+    const npad = t.padre_id && t.padre_id !== 'ninguno' ? mapId(t.padre_id) : t.padre_id;
+    const deps = parseDependenciasIds(t.dependencias_ids, nid).map(mapId);
+    const changed = nid !== t.id || npad !== t.padre_id || deps.some((d, i) => d !== parseDependenciasIds(t.dependencias_ids, t.id)[i]);
+    if (changed) updated++;
+    return changed ? normalizeTaskNode({ ...t, id: nid, padre_id: npad, dependencias_ids: deps }) : t;
+  });
+
+  const tasks = readJson(STORE_KEYS.TASKS_CACHE, []);
+  if (Array.isArray(tasks) && tasks.length) writeJson(STORE_KEYS.TASKS_CACHE, remapTaskArr(tasks));
+
+  const recent = readJson(STORE_KEYS.HECHAS_RECENT_CACHE, []);
+  if (Array.isArray(recent) && recent.length) writeJson(STORE_KEYS.HECHAS_RECENT_CACHE, remapTaskArr(recent));
+
+  const pendingClose = readJson(STORE_KEYS.PENDING_CLOSE_IDS, []);
+  if (Array.isArray(pendingClose) && pendingClose.length) {
+    writeJson(STORE_KEYS.PENDING_CLOSE_IDS, [...new Set(pendingClose.map(mapId))]);
   }
-  if (extChanged) writeTasksExtMap(nextExt);
   return updated;
 }
 
@@ -126,15 +145,6 @@ export function readWorkSchedule() { return normalizeWorkSchedule(readJson(STORE
 export function writeWorkSchedule(sched) { const c = normalizeWorkSchedule(sched); writeJson(STORE_KEYS.WORK_SCHEDULE, c); return c; }
 export function readPlanningConfig() { return normalizePlanningConfig(readJson(STORE_KEYS.PLANNING_CONFIG, null)); }
 export function writePlanningConfig(cfg) { const c = normalizePlanningConfig(cfg); writeJson(STORE_KEYS.PLANNING_CONFIG, c); return c; }
-export function readTasksExtMap() {
-  const obj = readJson(STORE_KEYS.TASKS_EXT, {});
-  return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
-}
-export function writeTasksExtMap(map) {
-  const clean = map && typeof map === 'object' && !Array.isArray(map) ? map : {};
-  writeJson(STORE_KEYS.TASKS_EXT, clean);
-  return clean;
-}
 
 export function readAllLocalDayRecords() {
   const out = [];
@@ -159,6 +169,6 @@ export function applyFullBackup(backupData, enqueueFn, saveAppearanceFn) {
   if (migrated.appearance) saveAppearanceFn(migrated.appearance);
   if (backupData?.horario_laboral) writeWorkSchedule(backupData.horario_laboral);
   if (backupData?.planning_config) writePlanningConfig(backupData.planning_config);
-  if (backupData?.tasks_ext && typeof backupData.tasks_ext === 'object') writeTasksExtMap(backupData.tasks_ext);
-  return { imported_days: dates.length };
+  if (Array.isArray(backupData?.hechas_recientes)) writeJson(STORE_KEYS.HECHAS_RECENT_CACHE, backupData.hechas_recientes);
+  return { imported_days: dates.length, legacy_tasks_ext: backupData?.tasks_ext || null };
 }

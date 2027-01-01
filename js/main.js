@@ -7,6 +7,7 @@ import * as emocionalView from './views/emocional.js';
 import * as fichaView from './views/ficha.js';
 import * as ajustesView from './views/ajustes.js';
 import { getAppearance } from './store.js';
+import { migrateLegacyTasksExtOnce } from './task-gate.js';
 import { applyAppearanceToDom } from './ui/dom.js';
 import { initHeaderBar } from './ui/header-bar.js';
 import { buildViewHelpCard } from './ui/view-help.js';
@@ -85,6 +86,7 @@ export function navigateTo(viewId) {
  * Inicializa apariencia, cabecera global, botón ⓘ, router hash y Service Worker.
  */
 export function initApp() {
+  migrateLegacyTasksExtOnce();
   applyAppearanceToDom(getAppearance());
   initHeaderBar({
     onDateChange: () => navigateTo(currentViewId),

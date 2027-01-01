@@ -18,7 +18,7 @@ import { buildSchedulePlan } from '../js/utils/scheduler.js';
 import { buildTaskTree } from '../js/utils/tasks.js';
 import { createActiveSession, createEmptyDayRecord, createTimeBlock, finalizeActiveSession, splitTimeBlockAtMidpoint } from '../js/schema.js';
 import { computeDayMetrics } from '../js/projections.js';
-import { getTasksExtMap, remapTaskIdsAcrossDays, saveTaskExt } from '../js/store.js';
+import { getTasksCache, remapTaskIdsAcrossDays, setTasksCache } from '../js/store.js';
 
 const approx = (actual, expected, eps = 0.011, msg = '') => {
   assert.ok(Math.abs(actual - expected) <= eps, `${msg} esperado ${expected}, obtenido ${actual}`);
@@ -37,7 +37,7 @@ export function runTs19Tests() {
     30
   );
   assert.equal(tState.estimado_inicial_m, 70);
-  assert.equal(tState.precision_org_pct, 42.86);
+  assert.equal(tState.precision_org_pct, 64.29);
   assert.equal(tState.restante_vivo_m, 45);
   approx(tState.duracion_efectiva_m, 55.35, 0.001, 'duracion_efectiva_m');
 
@@ -180,10 +180,12 @@ export function runTs19Tests() {
   assert.equal(mDay.total_distraction_m, 15);
   assert.equal(mDay.pureza_foco_pct, 75);
 
-  saveTaskExt('local_t19', { estimado_inicial_m: 50, dependencias_ids: ['local_dep19'] });
+  setTasksCache([{ id: 'local_t19', titulo: 'T19', estado: 'activa', estimado_inicial_m: 50, dependencias_ids: ['local_dep19'] }]);
   remapTaskIdsAcrossDays({ local_t19: 'P-919', local_dep19: 'P-920' });
-  assert.equal(getTasksExtMap()['P-919']?.estimado_inicial_m, 50);
-  assert.deepEqual(getTasksExtMap()['P-919']?.dependencias_ids, ['P-920']);
+  const r19 = getTasksCache().find((t) => t.id === 'P-919');
+  assert.equal(r19?.estimado_inicial_m, 50);
+  assert.deepEqual(r19?.dependencias_ids, ['P-920']);
+  setTasksCache([]);
 
   const w1Json = exportOracleConfigJson({ ...DEFAULT_ORACLE_CONFIG, hofstadter: 1.4, colchon_ocio_lab_m: 60 });
   const parsed = parseOracleConfigJson(w1Json);

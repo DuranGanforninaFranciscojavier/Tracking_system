@@ -14,7 +14,6 @@ import {
 import { computeTaskTimeState } from '../js/utils/oracle-clock.js';
 import { buildAhoraBlocksModel, buildSchedulePlan } from '../js/utils/scheduler.js';
 import { buildTaskTree } from '../js/utils/tasks.js';
-import { getTaskExt, saveTaskExt } from '../js/store.js';
 
 export function runTs20Tests() {
   // 1. EXPLORER_ORDERS conecta indice_simple primero junto a Importancia y Estimación
@@ -79,23 +78,18 @@ export function runTs20Tests() {
   const pcGrp = expStep.groups.find((g) => g.id === 'pc');
   assert.equal(pcGrp.items[0].id, 'P-401');
 
-  // 4. Micro-pasos en ts_v3_tasks_ext actualizan restante_vivo_m y duracion_efectiva_m sin alterar estimado_inicial_m
-  saveTaskExt('P-401', {
-    usa_pasos: true,
-    estimado_inicial_m: 60,
-    suma_pasos_inicial_m: 60,
+  // 4. Micro-pasos inline en pasos_json (27 cols A:AA) actualizan restante_vivo_m y duracion_efectiva_m
+  const ts = computeTaskTimeState({
+    id: 'P-401', estimado_m: 60, estimado_inicial_m: 60, minutos_acumulados: 20,
     pasos: [
-      { texto: 'Preparar esquema', minutos_m: 20, hecho: true },
-      { texto: 'Implementar núcleo', minutos_m: 40, hecho: false }
+      { titulo: 'Preparar esquema', estimado_m: 20, duracion_m: 20, hecha: true },
+      { titulo: 'Implementar núcleo', estimado_m: 40, duracion_m: 0, hecha: false }
     ],
-    suma_pasos_pendientes_m: 40
+    restante_vivo_m: 40
   });
-  const ext = getTaskExt('P-401');
-  const ts = computeTaskTimeState({ id: 'P-401', estimado_m: 60, minutos_acumulados: 20 }, ext);
   assert.equal(ts.estimado_inicial_m, 60);
   assert.equal(ts.restante_vivo_m, 40);
   assert.ok(Math.abs(ts.duracion_efectiva_m - 49.2) < 0.01);
-  saveTaskExt('P-401', { usa_pasos: false, pasos: [], suma_pasos_inicial_m: 0, suma_pasos_pendientes_m: 0 });
 
   // 5. Guardia anti-tablas HTML y anti-códigos internos visibles en UI de Bloques y Filas
   const blockListSrc = fs.readFileSync(path.resolve('js/ui/action-block-list.js'), 'utf8');

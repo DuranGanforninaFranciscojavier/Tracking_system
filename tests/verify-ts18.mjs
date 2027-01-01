@@ -27,12 +27,12 @@ export function runTs18Tests() {
   assert.equal(getPlanningConfig().hofstadter, 1.35);
   savePlanningConfig(DEFAULT_ORACLE_CONFIG);
 
-  // 2. Calibración Predictiva (precisión simétrica y sesgo, 0 monedas, usa estimado_inicial_m congelado)
+  // 2. Calibración Predictiva v2 (banda muerta ±15m, ponderada por duración, 0 monedas)
   const cal1 = computeTaskCalibration(60, 90);
-  assert.equal(cal1.precision_pct, 66.67);
+  assert.equal(cal1.precision_pct, 83.33);
   assert.equal(cal1.sesgo, 0.5);
   const cal2 = computeTaskCalibration(60, 30);
-  assert.equal(cal2.precision_pct, 50);
+  assert.equal(cal2.precision_pct, 75);
   assert.equal(cal2.sesgo, -0.5);
   assert.equal(computeTaskCalibration(null, 30), null);
 
@@ -42,7 +42,8 @@ export function runTs18Tests() {
   ]);
   assert.equal(calSummary.count, 2);
   assert.equal(calSummary.coins_awarded, 0);
-  assert.equal(calSummary.precision_avg_pct, 83.34);
+  assert.equal(calSummary.precision_global_pct, 87.5);
+  assert.equal(calSummary.precision_avg_pct, 87.5);
   assert.equal(calSummary.sesgo_avg, 0.25);
   assert.equal(calSummary.by_mode.gestion.precision_avg_pct, 100);
 

@@ -13,18 +13,18 @@ import { buildTaskTree } from '../js/utils/tasks.js';
 
 export function runTs21Tests() {
   // (a) Cohesión dura por entorno: entornos incompatibles nunca se mezclan solo por compartir modo
-  assert.equal(computeAttraction({ entorno: 'hablar', modo: 'gestion' }, { entorno: 'pc', modo: 'gestion', indice_simple: 5, dur_eff: 30 }).atraccion, 0);
+  assert.equal(computeAttraction({ entorno: 'casa', modo: 'gestion' }, { entorno: 'pc', modo: 'gestion', indice_simple: 5, dur_eff: 30 }).atraccion, 0);
   assert.equal(computeAttraction({ entorno: 'calle', modo: 'gestion' }, { entorno: 'movil', modo: 'gestion', indice_simple: 5, dur_eff: 20 }).atraccion, 0);
-  assert.equal(computeAttraction({ entorno: 'casa', modo: 'cuidado' }, { entorno: 'hablar', modo: 'cuidado', indice_simple: 5, dur_eff: 20 }).atraccion, 0);
+  assert.equal(computeAttraction({ entorno: 'casa', modo: 'cuidado' }, { entorno: 'movil', modo: 'cuidado', indice_simple: 5, dur_eff: 20 }).atraccion, 0);
 
   const isoTree = buildTaskTree([
-    { id: 'P-601', titulo: 'Llamar seguro', estado: 'activa', importancia: 4, modo_vinculado: 'gestion', entorno: 'hablar', estimado_m: 15, fecha_limite: '2026-12-31' },
+    { id: 'P-601', titulo: 'Llamar seguro', estado: 'activa', importancia: 4, modo_vinculado: 'gestion', entorno: 'movil', friccion_comunicacion: 1, estimado_m: 15, fecha_limite: '2026-12-31' },
     { id: 'P-602', titulo: 'Recoger paquete', estado: 'activa', importancia: 3, modo_vinculado: 'gestion', entorno: 'calle', estimado_m: 20 },
-    { id: 'P-603', titulo: 'Revisar factura PC', estado: 'activa', importancia: 3, modo_vinculado: 'gestion', entorno: 'pc', estimado_m: 30 },
+    { id: 'P-603', titulo: 'Revisar factura PC', estado: 'activa', importancia: 3, modo_vinculado: 'foco', entorno: 'pc', estimado_m: 30 },
     { id: 'P-604', titulo: 'Ordenar mesa casa', estado: 'activa', importancia: 3, modo_vinculado: 'gestion', entorno: 'casa', estimado_m: 20 }
   ]);
   const isoPlan = buildSchedulePlan(isoTree, { refDateIso: '2026-12-31', dayRecords: [] });
-  assert.equal(isoPlan.bloques_accion.length, 4, 'hablar, calle, pc y casa deben formar 4 bloques separados aunque compartan modo gestion');
+  assert.equal(isoPlan.bloques_accion.length, 4, 'movil, calle, pc(foco) y casa deben formar 4 bloques separados');
 
   // (b) Freno suave en Atracción + Nivel_total: Imp 4 de 35m con fecha adelanta a Imp 2 de 15m sin fecha
   const atrImp4Date = computeAttraction(
@@ -53,7 +53,7 @@ export function runTs21Tests() {
   const elevTree = buildTaskTree([
     { id: 'P-611', titulo: 'Enviar resguardo móvil', estado: 'activa', importancia: 4, modo_vinculado: 'gestion', entorno: 'movil', estimado_m: 20, fecha_limite: '2026-12-31' },
     { id: 'P-612', titulo: 'Subir factura PC', estado: 'activa', importancia: 3, modo_vinculado: 'gestion', entorno: 'pc', estimado_m: 35 },
-    { id: 'P-613', titulo: 'Llamar cliente', estado: 'activa', importancia: 3, modo_vinculado: 'gestion', entorno: 'hablar', estimado_m: 15 }
+    { id: 'P-613', titulo: 'Ordenar estantería', estado: 'activa', importancia: 3, modo_vinculado: 'gestion', entorno: 'casa', estimado_m: 15 }
   ]);
   const elevPlan = buildSchedulePlan(elevTree, { refDateIso: '2026-12-31', dayRecords: [] });
   const elevBlk = elevPlan.bloques_accion.find((b) => b.ancla_id === 'P-611');

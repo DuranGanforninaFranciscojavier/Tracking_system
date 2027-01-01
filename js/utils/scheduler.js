@@ -12,25 +12,26 @@ import { buildActionBlocksLayer2 } from './oracle-layer2.js';
 import { orderAndPackBlocksLayer3 } from './oracle-layer3.js';
 
 const round2 = (v) => Math.round(v * 100) / 100;
-const ENV_DISPLAY = Object.freeze({ pc: 'PC', movil: 'móvil', coche: 'Coche', calle: 'calle', casa: 'casa', hablar: 'hablar' });
+const ENV_DISPLAY = Object.freeze({ pc: 'PC', movil: 'móvil', coche: 'Coche', calle: 'calle', casa: 'casa' });
 
 function formatDragReason(dm) {
   if (!dm) return '';
+  const fricSuffix = Number(dm.w_friccion_com || 0) > 0 ? ' + 📞' : '';
   if (dm.env_rel === 'elevate') {
     const dest = ENV_DISPLAY[dm.elevated_to] || dm.elevated_to || '';
-    return dest ? `eleva a ${dest}` : 'eleva contenedor';
+    return `${dest ? `eleva a ${dest}` : 'eleva contenedor'}${fricSuffix}`;
   }
   if (dm.env_rel === 'absorb') {
     const fromL = dm.from_env === 'pc' ? 'pc' : (dm.from_env || '');
     const toL = dm.to_env === 'movil' ? 'móvil' : (dm.to_env || '');
     const base = fromL && toL ? `entorno · ${fromL}→${toL}` : 'entorno';
-    return Number(dm.w_modo || 0) > 0 ? `${base} + modo` : base;
+    return `${Number(dm.w_modo || 0) > 0 ? `${base} + modo` : base}${fricSuffix}`;
   }
   const wEnv = Number(dm.w_entorno || 0);
   const wMod = Number(dm.w_modo || 0);
-  if (wEnv > 0 && wMod > 0) return 'entorno + modo';
-  if (wEnv > 0) return 'entorno';
-  return wMod > 0 ? 'modo' : '';
+  if (wEnv > 0 && wMod > 0) return `entorno + modo${fricSuffix}`;
+  if (wEnv > 0) return `entorno${fricSuffix}`;
+  return wMod > 0 ? `modo${fricSuffix}` : (fricSuffix ? '📞 fricción' : '');
 }
 
 /**

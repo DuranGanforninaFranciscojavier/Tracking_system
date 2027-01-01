@@ -16,6 +16,7 @@ import {
   saveWorkSchedule
 } from '../store.js';
 import { pushTemplatesConfig } from '../sync.js';
+import { migrateLegacyTasksExtOnce } from '../task-gate.js';
 import { DEFAULT_WORK_SCHEDULE } from '../utils/day-slots.js';
 import { applyAppearanceToDom, el, showToast } from '../ui/dom.js';
 import { renderDrivePanel } from '../ui/drive-panel.js';
@@ -188,6 +189,7 @@ export function renderView(container) {
         try {
           const parsed = JSON.parse(await file.text());
           const res = importFullBackup(parsed);
+          if (res.legacy_tasks_ext) migrateLegacyTasksExtOnce(res.legacy_tasks_ext);
           applyAppearanceToDom(getAppearance());
           showToast(`Importadas ${res.imported_days} ficha(s)`);
         } catch (err) {

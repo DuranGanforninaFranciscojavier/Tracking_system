@@ -1,14 +1,34 @@
 /**
- * js/utils/tasks.js — Taxonomía, árbol autorreferenciado (<=3 niveles), herencia y etiquetas cortas
+ * js/utils/tasks.js — Taxonomía 27 cols A:AA, árbol (<=3 niveles), herencia y etiquetas cortas (TS-22)
  * PROHIBIDO tocar el DOM desde este módulo.
  */
+import {
+  TASK_HEADERS_27,
+  TASK_ID_RE,
+  parseDependenciasIds,
+  parseExactMinutes,
+  parseFlag01,
+  parsePasosJson,
+  serializeDependenciasIds,
+  serializePasosJson,
+  sumPasosMinutes
+} from './task-fields.js';
 
-const TECH_ID_RE = /^(P-\d+|local_[a-z0-9_]+)$/i;
+export {
+  TASK_HEADERS_27,
+  parseDependenciasIds,
+  parseExactMinutes,
+  parseFlag01,
+  parsePasosJson,
+  serializeDependenciasIds,
+  serializePasosJson,
+  sumPasosMinutes
+};
 
 export const MAX_TASK_DEPTH = 3;
 export const TASK_ESTADOS = Object.freeze(['inbox', 'activa', 'esperando', 'pausa']);
 export const TASK_MODOS = Object.freeze(['gestion', 'foco', 'cuidado']);
-export const TASK_ENTORNOS = Object.freeze(['movil', 'pc', 'hablar', 'casa', 'calle', 'coche']);
+export const TASK_ENTORNOS = Object.freeze(['movil', 'pc', 'casa', 'calle', 'coche']);
 export const TASK_AREAS = Object.freeze(['Trabajo', 'Hogar_Familia', 'Vehiculo', 'Personal_Salud', 'Finanzas', 'Sistemas']);
 export const TASK_PESOS = Object.freeze(['micro', 'medio', 'profundo']);
 export const TASK_PESO_DOTS = Object.freeze({ micro: '●', medio: '●●', profundo: '●●●' });
@@ -17,7 +37,6 @@ export const TASK_PESO_ORDER = Object.freeze({ micro: 1, medio: 2, profundo: 3 }
 export const TASK_ENTORNO_META = Object.freeze({
   movil: Object.freeze({ icon: '📱', label: 'Móvil' }),
   pc: Object.freeze({ icon: '💻', label: 'PC' }),
-  hablar: Object.freeze({ icon: '🗣️', label: 'Hablar' }),
   casa: Object.freeze({ icon: '🏠', label: 'Casa' }),
   calle: Object.freeze({ icon: '🚶', label: 'Calle' }),
   coche: Object.freeze({ icon: '🚗', label: 'Coche' })
@@ -29,42 +48,24 @@ export const TASK_MODO_META = Object.freeze({
   cuidado: Object.freeze({ icon: '💪', label: 'Cuidado' })
 });
 
-/**
- * Devuelve una etiqueta descriptiva corta (máx. maxWords palabras) sin IDs técnicos.
- * @param {string|null|undefined} rawTitle
- * @param {number} [maxWords]
- * @returns {string}
- */
 export function formatShortTaskLabel(rawTitle, maxWords = 3) {
   const clean = String(rawTitle || '').replace(/\s+/g, ' ').trim();
-  if (!clean || TECH_ID_RE.test(clean)) return 'Tarea';
+  if (!clean || TASK_ID_RE.test(clean)) return 'Tarea';
   const words = clean.split(' ').slice(0, Math.max(1, maxWords));
   return words.join(' ').replace(/[,;:\-–—]+$/, '').trim() || 'Tarea';
 }
 
-/**
- * Resuelve un taskId interno (P-XXX o local_*) a su etiqueta corta legible (<= 3 palabras).
- * Nunca expone un ID técnico en la interfaz.
- * @param {string|null|undefined} taskId
- * @param {Array<{ id?: string, titulo?: string }>} [tasksCache]
- * @returns {string}
- */
 export function resolveTaskShortLabel(taskId, tasksCache = []) {
   const idStr = String(taskId || '').trim();
   if (!idStr) return 'Tarea';
   const found = Array.isArray(tasksCache) ? tasksCache.find((t) => t && t.id === idStr) : null;
   if (found && found.titulo) return formatShortTaskLabel(found.titulo, 3);
-  if (TECH_ID_RE.test(idStr)) return 'Tarea';
+  if (TASK_ID_RE.test(idStr)) return 'Tarea';
   return formatShortTaskLabel(idStr, 3);
 }
 
 export const LEGACY_PESO_TO_MIN = Object.freeze({ micro: 15, medio: 35, profundo: 90 });
 
-/**
- * Parsea importancia numérica pura 1–5 (acepta defensivamente prefijo P1–P5).
- * @param {unknown} val
- * @returns {number|null}
- */
 export function parseImportancia(val) {
   if (val === '' || val === null || val === undefined) return null;
   const cleaned = String(val).trim().replace(/^p/i, '');
@@ -73,11 +74,6 @@ export function parseImportancia(val) {
   return Number.isFinite(n) && n >= 1 && n <= 5 ? n : null;
 }
 
-/**
- * Parsea estimado_m (entero >= 1 min). Convierte valores legacy micro/medio/profundo.
- * @param {unknown} val
- * @returns {number|null}
- */
 export function parseEstimadoM(val) {
   if (val === '' || val === null || val === undefined) return null;
   const s = String(val).trim().toLowerCase();
@@ -86,11 +82,6 @@ export function parseEstimadoM(val) {
   return Number.isFinite(n) && n >= 1 ? n : null;
 }
 
-/**
- * Formatea minutos estimados de forma compacta ('15m', '1h', '1h 30m' o '').
- * @param {number|null|undefined} mins
- * @returns {string}
- */
 export function formatEstimadoM(mins) {
   if (mins === null || mins === undefined || !Number.isFinite(Number(mins))) return '';
   const total = Math.round(Number(mins));
@@ -102,26 +93,35 @@ export function formatEstimadoM(mins) {
 }
 
 /**
- * Normaliza una tarea cruda (20 cols v3.3 o legado v3.2/v3.1) preservando importancia null si hereda.
- * @param {object} raw
- * @returns {object|null}
+ * Normaliza una tarea v4.0 (27 cols A:AA) migrando entorno='hablar' -> 'movil' + friccion_comunicacion=1.
+ * Conserva pasos_json íntegro incluso en tareas cerradas (Hechas).
  */
 export function normalizeTaskNode(raw) {
   if (!raw || typeof raw !== 'object' || !raw.id) return null;
   const id = String(raw.id).trim();
   if (!id) return null;
   const rawEst = String(raw.estado || 'inbox').trim().toLowerCase();
-  const estado = rawEst === 'hoy' || rawEst === 'semana' ? 'activa' : (TASK_ESTADOS.includes(rawEst) ? rawEst : 'inbox');
+  const isClosed = rawEst === 'hecha' || rawEst === 'descartada';
+  const estado = isClosed ? rawEst : (rawEst === 'hoy' || rawEst === 'semana' ? 'activa' : (TASK_ESTADOS.includes(rawEst) ? rawEst : 'inbox'));
   const rawPad = String(raw.padre_id !== undefined && raw.padre_id !== '' ? raw.padre_id : (raw.proyecto || '')).trim();
-  const padreId = rawPad && rawPad !== 'ninguno' && TECH_ID_RE.test(rawPad) ? rawPad : 'ninguno';
+  const padreId = rawPad && rawPad !== 'ninguno' && TASK_ID_RE.test(rawPad) ? rawPad : 'ninguno';
   const rawModo = String(raw.modo_vinculado !== undefined && raw.modo_vinculado !== '' ? raw.modo_vinculado : (raw.modo_sugerido || '')).trim().toLowerCase();
   const modo = TASK_MODOS.includes(rawModo) ? rawModo : '';
   const rawEnt = String(raw.entorno || '').trim().toLowerCase();
+  const wasHablar = rawEnt === 'hablar';
+  const entorno = wasHablar ? 'movil' : (TASK_ENTORNOS.includes(rawEnt) ? rawEnt : '');
   const rawArea = String(raw.area || '').trim();
   const impRaw = raw.importancia !== undefined && raw.importancia !== '' ? raw.importancia : raw.prioridad;
   const estRaw = raw.estimado_m !== undefined && raw.estimado_m !== '' ? raw.estimado_m : raw.peso;
-  const fProp = String(raw.fecha_propuesta || '').trim().slice(0, 10);
-  const fLim = String(raw.fecha_limite || '').trim().slice(0, 10);
+  const pasos = parsePasosJson(raw.pasos_json ?? raw.pasos);
+  const pasosJson = pasos.length ? JSON.stringify(pasos) : '';
+  const deps = parseDependenciasIds(raw.dependencias_ids, id);
+  const estMin = parseEstimadoM(estRaw);
+  const estInicial = parseExactMinutes(raw.estimado_inicial_m);
+  const minAcum = Math.max(0, Math.round(Number(raw.minutos_acumulados || 0) || 0));
+  let restVivo = parseExactMinutes(raw.restante_vivo_m, { allowZero: true });
+  if (isClosed) restVivo = 0;
+  else if (restVivo === null && pasos.length > 0) restVivo = sumPasosMinutes(pasos, { onlyPending: true });
 
   return {
     id,
@@ -131,38 +131,40 @@ export function normalizeTaskNode(raw) {
     importancia: parseImportancia(impRaw),
     padre_id: padreId,
     siguiente_paso_5m: String(raw.siguiente_paso_5m || '').trim(),
-    fecha_propuesta: fProp,
-    fecha_limite: fLim,
+    fecha_propuesta: String(raw.fecha_propuesta || '').trim().slice(0, 10),
+    fecha_limite: String(raw.fecha_limite || '').trim().slice(0, 10),
     modo_vinculado: modo,
-    entorno: TASK_ENTORNOS.includes(rawEnt) ? rawEnt : '',
+    entorno,
     area: TASK_AREAS.includes(rawArea) ? rawArea : '',
-    estimado_m: parseEstimadoM(estRaw),
+    estimado_m: estMin,
     bloqueo: String(raw.bloqueo || '').trim(),
     icono: String(raw.icono || '').trim(),
     veces_postergada: Number(raw.veces_postergada || 0) || 0,
-    minutos_acumulados: Number(raw.minutos_acumulados || 0) || 0,
+    minutos_acumulados: minAcum,
     contexto: String(raw.contexto || '').trim(),
     creado_en: String(raw.creado_en || '').trim(),
     actualizado_en: String(raw.actualizado_en || '').trim(),
-    cerrado_en: String(raw.cerrado_en || '').trim()
+    cerrado_en: String(raw.cerrado_en || '').trim(),
+    compromiso_terceros: parseFlag01(raw.compromiso_terceros),
+    friccion_comunicacion: wasHablar ? 1 : parseFlag01(raw.friccion_comunicacion),
+    estimado_inicial_m: estInicial,
+    restante_vivo_m: restVivo,
+    revisar_restante: isClosed ? 0 : parseFlag01(raw.revisar_restante),
+    dependencias_ids: deps,
+    pasos,
+    pasos_json: pasosJson
   };
 }
 
-/**
- * Construye el árbol de tareas con detección de ciclos, tope 3 niveles, herencia, suma estimado_m y progreso anti-H6.
- * @param {object[]} tasksCache
- * @param {Record<string, number>} [hechasPorPadre]
- */
 export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
   const byId = new Map();
   for (const raw of (Array.isArray(tasksCache) ? tasksCache : [])) {
     const n = normalizeTaskNode(raw);
     if (n && !byId.has(n.id)) byId.set(n.id, { ...n, hijos_abiertos_ids: [] });
   }
-
-  const hasCycle = (nodeId, candidateParentId) => {
+  const hasCycle = (nodeId, candParentId) => {
     const seen = new Set([nodeId]);
-    let cur = candidateParentId;
+    let cur = candParentId;
     while (cur && cur !== 'ninguno' && byId.has(cur)) {
       if (seen.has(cur)) return true;
       seen.add(cur);
@@ -170,7 +172,6 @@ export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
     }
     return false;
   };
-
   for (const node of byId.values()) {
     if (node.padre_id !== 'ninguno' && byId.has(node.padre_id) && !hasCycle(node.id, node.padre_id)) {
       byId.get(node.padre_id).hijos_abiertos_ids.push(node.id);
@@ -178,13 +179,11 @@ export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
       node.padre_id = 'ninguno';
     }
   }
-
   const resolved = new Set();
   const resolveNode = (node) => {
     if (resolved.has(node.id)) return node;
     const parent = node.padre_id !== 'ninguno' && byId.has(node.padre_id) && node.padre_id !== node.id
-      ? resolveNode(byId.get(node.padre_id))
-      : null;
+      ? resolveNode(byId.get(node.padre_id)) : null;
     node.nivel = parent ? Math.min(MAX_TASK_DEPTH, parent.nivel + 1) : 1;
     node.profundidad_real = parent ? parent.profundidad_real + 1 : 1;
     node.puede_tener_hijos = node.profundidad_real < MAX_TASK_DEPTH;
@@ -207,27 +206,25 @@ export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
   };
   for (const node of byId.values()) resolveNode(node);
 
-  // Agregación bottom-up de estimado_m desde hijos abiertos + cálculo T_rest
   const estResolved = new Set();
   const resolveEstimado = (node) => {
     if (estResolved.has(node.id)) return node.estimado_m_efectivo;
     if (node.hijos_abiertos_ids.length > 0) {
       let sum = 0, anyEst = false;
       for (const cid of node.hijos_abiertos_ids) {
-        const child = byId.get(cid);
-        if (!child) continue;
-        const cEst = resolveEstimado(child);
+        const cEst = byId.get(cid) ? resolveEstimado(byId.get(cid)) : null;
         if (cEst !== null) { sum += cEst; anyEst = true; }
       }
       node.estimado_m_efectivo = anyEst ? sum : node.estimado_m;
       node.estimado_agregado = anyEst;
+      node.tiempo_restante_m = node.estimado_m_efectivo !== null ? Math.max(0, node.estimado_m_efectivo - node.minutos_acumulados) : null;
     } else {
       node.estimado_m_efectivo = node.estimado_m;
       node.estimado_agregado = false;
+      node.tiempo_restante_m = node.restante_vivo_m !== null
+        ? node.restante_vivo_m
+        : (node.estimado_m_efectivo !== null ? Math.max(0, node.estimado_m_efectivo - node.minutos_acumulados) : null);
     }
-    node.tiempo_restante_m = node.estimado_m_efectivo !== null
-      ? Math.max(0, node.estimado_m_efectivo - node.minutos_acumulados)
-      : null;
     estResolved.add(node.id);
     return node.estimado_m_efectivo;
   };
@@ -246,15 +243,9 @@ export function buildTaskTree(tasksCache = [], hechasPorPadre = {}) {
   for (const node of byId.values()) node.siguiente_hijo = node.es_contenedor ? findNextLeaf(node) : null;
 
   const nodes = [...byId.values()];
-  const roots = nodes.filter((n) => n.padre_id === 'ninguno' || !byId.has(n.padre_id));
-  return { nodes, byId, roots };
+  return { nodes, byId, roots: nodes.filter((n) => n.padre_id === 'ninguno' || !byId.has(n.padre_id)) };
 }
 
-/**
- * Filtra IDs de posibles padres válidos (sin auto-referencia, descendientes ni nivel >= 3).
- * @param {object[]} allNodes
- * @param {string|null} editingId
- */
 export function getValidParentOptions(allNodes = [], editingId = null) {
   const byId = new Map(allNodes.map((n) => [n.id, n]));
   const excluded = new Set();
@@ -269,12 +260,6 @@ export function getValidParentOptions(allNodes = [], editingId = null) {
   return allNodes.filter((n) => !excluded.has(n.id) && (n.profundidad_real || 1) < MAX_TASK_DEPTH && !n.es_archivo);
 }
 
-/**
- * Filtra tareas abiertas para los selectores de Consola Live y Timeline según modo activo del bloque.
- * @param {object[]} tasksCache
- * @param {string|null} blockMode
- * @param {{ includeAll?: boolean, hechasPorPadre?: Record<string, number> }} [opts]
- */
 export function filterTasksForBlockMode(tasksCache, blockMode, { includeAll = false, hechasPorPadre = {} } = {}) {
   const { nodes } = buildTaskTree(tasksCache, hechasPorPadre);
   const modeClean = String(blockMode || '').trim().toLowerCase();

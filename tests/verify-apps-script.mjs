@@ -127,13 +127,20 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
   assert.deepEqual(gsEvents, [...expectedEventHeaders]);
   assert.deepEqual(gsTplHdr, ['id', 'icono', 'nombre', 'rol', 'estado_vida', 'updated_at_iso']);
   assert.equal(gsHabHdr.length, 14);
-  assert.equal(gsPendHdr.length, 20);
+  assert.equal(gsPendHdr.length, 27);
   assert.equal(gsPendHdr[0], 'id');
   assert.equal(gsPendHdr[3], 'importancia');
   assert.equal(gsPendHdr[4], 'padre_id');
   assert.equal(gsPendHdr[8], 'modo_vinculado');
   assert.equal(gsPendHdr[11], 'estimado_m');
   assert.equal(gsPendHdr[19], 'cerrado_en');
+  assert.equal(gsPendHdr[20], 'compromiso_terceros');
+  assert.equal(gsPendHdr[21], 'friccion_comunicacion');
+  assert.equal(gsPendHdr[22], 'estimado_inicial_m');
+  assert.equal(gsPendHdr[23], 'restante_vivo_m');
+  assert.equal(gsPendHdr[24], 'revisar_restante');
+  assert.equal(gsPendHdr[25], 'dependencias_ids');
+  assert.equal(gsPendHdr[26], 'pasos_json');
   assert.equal(vm.runInContext('typeof PROYECTOS_HEADERS', ctx), 'undefined');
   assert.equal(vm.runInContext('typeof SHEET_PROYECTOS', ctx), 'undefined');
   for (const forbidden of ['valencia_m10_10', 'energia_m10_10', 'energia_0_10', 'cansancio_0_10', 'lab_desgaste_0_10', 'descanso_0_10']) {
@@ -172,7 +179,7 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
   assert.equal(telemetrySs.getSheetByName('Config_Plantillas'), null);
   assert.equal(planSs.getSheetByName('Config_Plantillas')._data()[1][1], '📝');
 
-  // 1c. mutatePendientes 20 cols v3.3 (importancia 1-5, estimado_m + fallbacks legacy prioridad/peso)
+  // 1c. mutatePendientes 27 cols A:AA (importancia 1-5, estimado_m + fallbacks legacy prioridad/peso)
   const mutRes = callPost({
     action: 'mutatePendientes',
     mutations: [
@@ -194,21 +201,22 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
   assert.equal(rootTask.importancia, 3);
   assert.equal(rootTask.estimado_m, 60);
   assert.equal(child2.padre_id, 'P-001');
-  assert.equal(child2.importancia, 4); // Update con 'P4' -> 4 numérico puro
+  assert.equal(child2.importancia, 4);
   assert.equal(child2.estimado_m, 25);
-  assert.equal(child3.importancia, ''); // Preserva vacío para herencia
+  assert.equal(child3.importancia, '');
   assert.equal(child2.modo_vinculado, 'gestion');
   assert.equal(child2.entorno, 'pc');
   const hechasData = planSs.getSheetByName('Hechas')._data();
-  assert.equal(hechasData[0].length, 20);
-  assert.equal(hechasData[1].length, 20);
+  assert.equal(hechasData[0].length, 27);
+  assert.equal(hechasData[1].length, 27);
   assert.equal(hechasData[1][0], 'P-002');
   assert.equal(hechasData[1][2], 'hecha');
   assert.equal(hechasData[1][4], 'P-001');
   assert.equal(hechasData[1][8], 'foco');
-  assert.equal(hechasData[1][11], 35); // Legacy peso 'medio' -> 35
-  // Fila no-'hecha' en Hechas no debe contar en hechas_por_padre
-  planSs.getSheetByName('Hechas').appendRow(['P-099', 'Descartada', 'descartada', 2, 'P-001', '', '', '', '', '', '', '', '', '', 0, 0, '', '', '', '']);
+  assert.equal(hechasData[1][11], 35);
+  assert.equal(hechasData[1][23], 0);
+  assert.equal(hechasData[1][24], 0);
+  planSs.getSheetByName('Hechas').appendRow(['P-099', 'Descartada', 'descartada', 2, 'P-001', '', '', '', '', '', '', '', '', '', 0, 0, '', '', '', '', 0, 0, '', 0, 0, '', '']);
   assert.deepEqual(mutRes.hechas_por_padre, { 'P-001': 1 });
   assert.ok(planSs.getSheetByName('Log_Pendientes')._data().length >= 5);
 

@@ -10,10 +10,10 @@ export const PRIMARY_TASK_VIEWS = Object.freeze([
 ]);
 
 export const SECONDARY_TASK_VIEWS = Object.freeze([
-  Object.freeze({ id: 'sofa', tier: 'secondary', icono: '🛋️', nombre: 'Sofá', descripcion: 'Qué avanzar desde el sofá, móvil o hablando, agrupado por duración.' }),
+  Object.freeze({ id: 'sofa', tier: 'secondary', icono: '🛋️', nombre: 'Sofá', descripcion: 'Qué avanzar desde el sofá o móvil, con opción de ocultar fricción comunicativa.' }),
   Object.freeze({ id: 'salidas', tier: 'secondary', icono: '🚗', nombre: 'Salidas', descripcion: 'Qué aprovechar al salir de casa o coger el coche.' }),
   Object.freeze({ id: 'mapa', tier: 'secondary', icono: '🗺️', nombre: 'Mapa', descripcion: 'Estructura de proyectos y microproyectos con subtareas.' }),
-  Object.freeze({ id: 'archivo', tier: 'secondary', icono: '🗄️', nombre: 'Archivo', descripcion: 'Tareas bloqueadas en espera y archivo operativo en pausa.' })
+  Object.freeze({ id: 'archivo', tier: 'secondary', icono: '🗄️', nombre: 'Archivo', descripcion: 'Tareas bloqueadas en espera, archivo operativo en pausa y hechas recientes (7 días).' })
 ]);
 
 export const ALL_TASK_VIEWS = Object.freeze([...PRIMARY_TASK_VIEWS, ...SECONDARY_TASK_VIEWS]);
@@ -41,8 +41,8 @@ export const ESTIMADO_BUCKETS = Object.freeze([
   Object.freeze({ id: 'grandes', label: '🏔️ Grandes / Despiezar (> 90m)', test: (m) => m > 90 })
 ]);
 
-export const SOFA_ENTORNOS = Object.freeze(['movil', 'hablar']);
-export const SALIDAS_ENTORNOS = Object.freeze(['coche', 'calle', 'hablar']);
+export const SOFA_ENTORNOS = Object.freeze(['movil']);
+export const SALIDAS_ENTORNOS = Object.freeze(['coche', 'calle']);
 
 const MISSING_FIELD_LABELS = Object.freeze({ estimado_m: 'tiempo', entorno: 'entorno', modo: 'modo', importancia: 'importancia', area: 'área' });
 
@@ -180,15 +180,17 @@ export function computeAhoraView(tree, scheduleMap = null) {
   return partitionByUniversalInboxRule(leaves, ['estimado_m', 'entorno'], 'orden_plan', scheduleMap);
 }
 
-/** Secundaria 1 — Sofá (entorno ∈ movil/hablar primero, luego 4 tramos de duración). */
-export function computeSofaView(tree, scheduleMap = null, order = 'indice_simple') {
-  const leaves = getActionableLeaves(tree).filter((n) => SOFA_ENTORNOS.includes(n.entorno));
+/** Secundaria 1 — Sofá (entorno === movil, con toggle opcional para ocultar friccion_comunicacion). */
+export function computeSofaView(tree, scheduleMap = null, order = 'indice_simple', { hideFriccionCom = false } = {}) {
+  const allSofa = getActionableLeaves(tree).filter((n) => SOFA_ENTORNOS.includes(n.entorno));
+  const friccionCount = allSofa.filter((n) => Number(n.friccion_comunicacion) === 1).length;
+  const leaves = hideFriccionCom ? allSofa.filter((n) => Number(n.friccion_comunicacion) !== 1) : allSofa;
   const effOrder = ['indice_simple', 'importancia', 'estimado_asc', 'orden_plan'].includes(order) ? order : 'indice_simple';
   const { missing, ready } = partitionByUniversalInboxRule(leaves, ['estimado_m'], effOrder, scheduleMap);
-  return { missing, groups: groupByEstimadoBuckets(ready).filter((g) => g.items.length > 0), total: leaves.length };
+  return { missing, groups: groupByEstimadoBuckets(ready).filter((g) => g.items.length > 0), total: leaves.length, friccion_count: friccionCount };
 }
 
-/** Secundaria 2 — Salidas (entorno ∈ coche/calle/hablar primero, acordeones por entorno). */
+/** Secundaria 2 — Salidas (entorno ∈ coche/calle, sin hablar). */
 export function computeSalidasView(tree, scheduleMap = null, order = 'indice_simple') {
   const leaves = getActionableLeaves(tree).filter((n) => SALIDAS_ENTORNOS.includes(n.entorno));
   const effOrder = ['indice_simple', 'importancia', 'estimado_asc', 'orden_plan'].includes(order) ? order : 'indice_simple';
@@ -208,14 +210,31 @@ export function computeMapaView(tree) {
   return { roots };
 }
 
-/** Secundaria 4 — Archivo (Esperando + Nevera/Pausa). */
-export function computeArchivoView(tree) {
+function cutoff7dIso(refDateIso) {
+  const base = /^\d{4}-\d{2}-\d{2}$/.test(String(refDateIso || '')) ? String(refDateIso) : new Date().toISOString().slice(0, 10);
+  const [y, m, d] = base.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 7)).toISOString().slice(0, 10);
+}
+
+/** Secundaria 4 — Archivo (Esperando + Nevera/Pausa + Hechas recientes <= 7 días). */
+export function computeArchivoView(tree, hechasRecientes = [], refDateIso = null) {
   const nodes = tree?.nodes || [];
   const esperando = nodes.filter((n) => n.estado === 'esperando')
     .sort((a, b) => compareTaskNodes(a, b, 'importancia'));
   const pausa = nodes.filter((n) => n.estado === 'pausa')
     .sort((a, b) => (a.es_archivo === b.es_archivo ? 0 : (a.es_archivo ? 1 : -1)) || compareTaskNodes(a, b, 'importancia'));
-  return { esperando, pausa, total: esperando.length + pausa.length };
+  const cut = cutoff7dIso(refDateIso);
+  const hechas = (Array.isArray(hechasRecientes) ? hechasRecientes : [])
+    .filter((h) => h && h.estado === 'hecha' && (!h.cerrado_en || h.cerrado_en >= cut))
+    .map((h) => ({
+      ...h,
+      estimado_m_efectivo: h.estimado_m_efectivo ?? h.estimado_m ?? null,
+      importancia_efectiva: h.importancia_efectiva ?? h.importancia ?? 3,
+      modo_efectivo: h.modo_efectivo ?? h.modo_vinculado ?? 'gestion',
+      area_efectiva: h.area_efectiva ?? h.area ?? ''
+    }))
+    .sort((a, b) => String(b.cerrado_en || '').localeCompare(String(a.cerrado_en || '')));
+  return { esperando, pausa, hechas_recientes: hechas, total: esperando.length + pausa.length + hechas.length };
 }
 
 function matchesBreadcrumb(node, crumb) {

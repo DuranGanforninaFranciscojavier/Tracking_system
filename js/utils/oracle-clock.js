@@ -38,24 +38,35 @@ export function computeBlockFocusPurity(relojM, distraccionM = 0) {
 export function computeTaskTimeState(node, extMeta = null, rawCfg = null, extraNetM = 0) {
   const cfg = normalizeOracleConfig(rawCfg);
   const ext = extMeta && typeof extMeta === 'object' ? extMeta : {};
-  const pasos = Array.isArray(ext.pasos) ? ext.pasos.filter((p) => p && Number(p.minutos_m) > 0) : [];
-  const usaPasos = Boolean(ext.usa_pasos || pasos.length > 0);
-  const sumPasosTotal = pasos.reduce((s, p) => s + Number(p.minutos_m || 0), 0);
-  const sumPasosPend = pasos.filter((p) => !p.hecho).reduce((s, p) => s + Number(p.minutos_m || 0), 0);
+  const rawSteps = Array.isArray(node?.pasos) && node.pasos.length
+    ? node.pasos
+    : (Array.isArray(ext.pasos) ? ext.pasos : []);
+  const pasos = rawSteps
+    .map((p) => ({ m: Number(p?.estimado_m ?? p?.minutos_m ?? 0) || 0, done: Boolean(p?.hecha ?? p?.hecho) }))
+    .filter((p) => p.m > 0);
+  const usaPasos = Boolean(pasos.length > 0 || ext.usa_pasos);
+  const sumPasosTotal = pasos.reduce((s, p) => s + p.m, 0);
+  const sumPasosPend = pasos.filter((p) => !p.done).reduce((s, p) => s + p.m, 0);
 
-  const estDirecto = Number(ext.estimado_inicial_m ?? node?.estimado_m_efectivo ?? node?.estimado_m ?? 0) || 0;
+  const estDirecto = Number(node?.estimado_inicial_m ?? ext.estimado_inicial_m ?? node?.estimado_m_efectivo ?? node?.estimado_m ?? 0) || 0;
   const estInicial = usaPasos
-    ? Math.max(0, Number(ext.suma_pasos_inicial_m || sumPasosTotal || estDirecto) || 0)
+    ? Math.max(0, Number(node?.estimado_inicial_m ?? ext.suma_pasos_inicial_m ?? sumPasosTotal ?? estDirecto) || 0)
     : Math.max(0, estDirecto);
 
   const netoAcum = Math.max(0, Number(node?.minutos_acumulados || 0) + Math.max(0, Number(extraNetM || 0)));
+  const nodeRest = node?.restante_vivo_m !== undefined && node?.restante_vivo_m !== null && node?.restante_vivo_m !== ''
+    ? Number(node.restante_vivo_m)
+    : null;
   const manualRest = Number(ext.restante_manual_m || 0) || 0;
-  const restanteVivo = usaPasos
-    ? Math.max(0, Number(ext.suma_pasos_pendientes_m ?? sumPasosPend))
-    : (manualRest > 0 ? manualRest : Math.max(0, estInicial - netoAcum));
+  const restanteVivo = nodeRest !== null && Number.isFinite(nodeRest)
+    ? Math.max(0, nodeRest)
+    : (usaPasos
+      ? Math.max(0, Number(ext.suma_pasos_pendientes_m ?? sumPasosPend))
+      : (manualRest > 0 ? manualRest : Math.max(0, estInicial - netoAcum)));
 
+  const errEff = Math.max(0, Math.abs(netoAcum - estInicial) - cfg.calibracion_banda_muerta_m);
   const precisionOrg = estInicial > 0 && netoAcum > 0
-    ? round2((100 * Math.min(netoAcum, estInicial)) / Math.max(netoAcum, estInicial))
+    ? round2(100 * (1 - errEff / Math.max(netoAcum, estInicial)))
     : null;
 
   const baseForOracle = restanteVivo > 0 ? restanteVivo : (estInicial > 0 ? 5 : cfg.default_est_m);

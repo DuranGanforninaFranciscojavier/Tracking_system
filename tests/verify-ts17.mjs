@@ -68,16 +68,20 @@ export function runTs17Tests() {
   assert.ok(ahora.ready.some((n) => n.id === 'P-4' && n.estado === 'inbox'));
   assert.ok(ahora.ready.some((n) => n.id === 'P-2'));
 
-  // 4. Frontera contexto en Sofá (movil/hablar primero) y 4 tramos de duración
+  // 4. Frontera contexto en Sofá (movil; P-3 migrada desde hablar -> movil + friccion_com=1) y 4 tramos de duración
   const sofa = computeSofaView(tree, schedule.by_id, 'orden_plan');
-  assert.deepEqual(sofa.missing.map((m) => m.node.id), ['P-5']); // P-6 (sin entorno) y P-7 (coche) excluidas
-  assert.deepEqual(sofa.groups.map((g) => g.id), ['rapidas', 'medio']); // P-3 (15m) + P-4 (35m inbox mezclada)
+  assert.deepEqual(sofa.missing.map((m) => m.node.id), ['P-5']);
+  assert.deepEqual(sofa.groups.map((g) => g.id), ['rapidas', 'medio']);
+  assert.equal(sofa.groups[0].items[0].id, 'P-3');
+  assert.equal(sofa.groups[0].items[0].friccion_comunicacion, 1);
   assert.equal(sofa.groups[1].items[0].id, 'P-4');
+  const sofaNoFric = computeSofaView(tree, schedule.by_id, 'orden_plan', { hideFriccionCom: true });
+  assert.deepEqual(sofaNoFric.groups.map((g) => g.id), ['medio']);
 
-  // 5. Frontera contexto en Salidas (coche/calle/hablar primero)
+  // 5. Frontera contexto en Salidas (coche/calle sin hablar)
   const salidas = computeSalidasView(tree, schedule.by_id);
-  assert.deepEqual(salidas.missing.map((m) => m.node.id), ['P-7']); // coche sin tiempo sube a aviso naranja
-  assert.deepEqual(salidas.groups.map((g) => g.id), ['calle', 'hablar']); // P-8 y P-3; P-6 sin entorno no entra
+  assert.deepEqual(salidas.missing.map((m) => m.node.id), ['P-7']);
+  assert.deepEqual(salidas.groups.map((g) => g.id), ['calle']);
 
   // 6. Mapa: solo padres con hijos (P-1), excluye tareas atómicas sueltas
   const mapa = computeMapaView(tree);
@@ -120,7 +124,7 @@ export function runTs17Tests() {
   });
   assert.equal(step2.activeWagon, 'modo');
   assert.deepEqual(step2.missing.map((m) => m.node.id), ['P-5']); // orden_plan exige estimado_m
-  assert.deepEqual(step2.ready.map((n) => n.id), ['P-4']);
+  assert.deepEqual(step2.ready.map((n) => n.id), ['P-3', 'P-4']);
 
   const bands = groupByImportanceBands(ahora.ready);
   assert.deepEqual(bands.map((b) => b.label), ['5', '3–4', '1–2']);

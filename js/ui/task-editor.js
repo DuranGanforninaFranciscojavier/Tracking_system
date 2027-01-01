@@ -1,24 +1,15 @@
 /**
- * js/ui/task-editor.js — Formulario alta/edición de tareas 20 cols y acciones optimistas
+ * js/ui/task-editor.js — Formulario alta/edición 27 cols A:AA (sin siguiente_paso_5m ni Hablar) (TS-22)
  */
+import { closeTask, upsertTask } from '../task-gate.js';
 import {
-  enqueueTaskMutation,
-  ensureDayRecord,
-  getActiveDateIso,
-  getHechasPorPadre,
-  getTaskExt,
-  getTasksCache,
-  saveDayPatch,
-  saveTaskExt,
-  setHechasPorPadre,
-  setTasksCache
-} from '../store.js';
-import { scheduleAutoSync } from '../sync.js';
-import {
-  TASK_AREAS, TASK_ENTORNOS, TASK_ENTORNO_META, TASK_ESTADOS,
-  TASK_MODOS, TASK_MODO_META, formatShortTaskLabel, getValidParentOptions, parseEstimadoM
+  TASK_AREAS, TASK_ENTORNOS, TASK_ENTORNO_META, TASK_ESTADOS, TASK_MODOS, TASK_MODO_META,
+  formatShortTaskLabel, getValidParentOptions, parseDependenciasIds, parseEstimadoM,
+  parseExactMinutes, serializeDependenciasIds, serializePasosJson, sumPasosMinutes
 } from '../utils/tasks.js';
-import { el, setChildren, showToast } from './dom.js';
+import { createCompactMultiSelect } from './compact-picker.js';
+import { el, showToast } from './dom.js';
+import { buildStepsEditor } from './steps-editor.js';
 
 function labeledField(labelText, controlEl) {
   return el('label', { className: 'field' }, [
@@ -27,73 +18,33 @@ function labeledField(labelText, controlEl) {
   ]);
 }
 
-function freezeInitialEstimateIfNeeded(taskId, payload) {
-  if (!taskId || payload?.estado !== 'activa') return;
-  const est = Number(payload?.estimado_m || 0);
-  if (!(est > 0)) return;
-  const curExt = getTaskExt(taskId);
-  if (!(Number(curExt?.estimado_inicial_m) > 0)) {
-    saveTaskExt(taskId, { estimado_inicial_m: est });
-  }
-}
-
-/** Guarda una nueva tarea o actualiza una existente en caché local y cola remota. */
+/** Guarda o actualiza una tarea a través de la puerta única upsertTask. */
 export function upsertTaskAction(existingTask, payload) {
-  const cur = getTasksCache();
-  if (existingTask?.id) {
-    setTasksCache(cur.map((t) => (t.id === existingTask.id ? { ...t, ...payload } : t)));
-    freezeInitialEstimateIfNeeded(existingTask.id, payload);
-    enqueueTaskMutation({ op: 'update', id: existingTask.id, payload });
-    scheduleAutoSync();
-    showToast(`Actualizada: ${formatShortTaskLabel(payload.titulo || existingTask.titulo)}`);
-    return existingTask.id;
-  }
-  const localId = `local_${Date.now().toString(36)}`;
-  const nextObj = {
-    id: localId, ...payload, veces_postergada: 0, minutos_acumulados: 0,
-    creado_en: getActiveDateIso(), actualizado_en: new Date().toISOString(), cerrado_en: ''
-  };
-  setTasksCache([nextObj, ...cur]);
-  freezeInitialEstimateIfNeeded(localId, payload);
-  enqueueTaskMutation({ op: 'create', local_id: localId, payload });
-  scheduleAutoSync();
-  showToast(`Añadida: ${formatShortTaskLabel(payload.titulo)}`);
-  return localId;
+  const id = upsertTask(existingTask, payload, { immediateSync: true });
+  showToast(`${existingTask?.id ? 'Actualizada' : 'Añadida'}: ${formatShortTaskLabel(payload.titulo || existingTask?.titulo)}`);
+  return id;
 }
 
-/** Marca una tarea como hecha, incrementa hechas_por_padre optimista y vincula a sesión Live. */
+/** Cierra una tarea a través de la puerta única closeTask (anti-resurrección + desbloqueo). */
 export function completeTaskAction(task) {
   if (!task?.id) return;
-  setTasksCache(getTasksCache().filter((x) => x.id !== task.id));
-  if (task.padre_id && task.padre_id !== 'ninguno') {
-    const map = { ...getHechasPorPadre() };
-    map[task.padre_id] = Number(map[task.padre_id] || 0) + 1;
-    setHechasPorPadre(map);
-  }
-  const fechaIso = getActiveDateIso();
-  const day = ensureDayRecord(fechaIso);
-  if (day.checkins?.active_session) {
-    const curMc = day.checkins.active_session.micro_cierres_ids || [];
-    if (!curMc.includes(task.id)) {
-      saveDayPatch(fechaIso, { checkins: { active_session: { ...day.checkins.active_session, micro_cierres_ids: [...curMc, task.id] } } });
-    }
-  }
-  enqueueTaskMutation({ op: 'complete', id: task.id });
-  scheduleAutoSync();
-  showToast(`Hecha: ${formatShortTaskLabel(task.titulo)}`);
+  const res = closeTask(task, { immediateSync: true });
+  if (!res.ok) return;
+  const extra = res.unblockedIds.length ? ` · +${res.unblockedIds.length} desbloqueada(s)` : '';
+  showToast(`Hecha: ${formatShortTaskLabel(task.titulo)}${extra}`);
 }
 
 /**
- * Formulario compacto de alta / edición de nodo v3.3 con etiquetas <label> visibles en todos los campos.
- * @param {{ task?: object|null, initialParentId?: string, treeNodes?: object[], focusSteps?: boolean, onSave?: () => void, onCancel?: () => void }} opts
+ * Formulario compacto de alta / edición de nodo v4.0 (27 cols A:AA).
+ * Retira Primer paso (5m) y Hablar; añade 👥, 📞, dependencias_ids y pasos_json (±5m/±20m).
  */
 export function createTaskEditorForm({ task = null, initialParentId = 'ninguno', treeNodes = [], focusSteps = false, onSave, onCancel }) {
   const isEdit = Boolean(task?.id);
   const initPadre = isEdit ? (task.padre_id || 'ninguno') : (initialParentId || 'ninguno');
   const validParents = getValidParentOptions(treeNodes, isEdit ? task.id : null);
+  const isContainer = Boolean(isEdit && task?.es_contenedor);
 
   const inTitle = el('input', { type: 'text', placeholder: 'Título…', required: true, value: task?.titulo || '' });
-  const inStep = el('input', { type: 'text', placeholder: '⚡ Primer paso 5m…', value: task?.siguiente_paso_5m || '' });
   const inEstado = el('select', { 'aria-label': 'Estado' }, TASK_ESTADOS.map((s) => el('option', { value: s, textContent: s })));
   inEstado.value = task?.estado || (initPadre !== 'ninguno' ? 'activa' : 'inbox');
 
@@ -120,7 +71,7 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
     el('option', { value: '', textContent: 'Sin definir' }),
     ...TASK_ENTORNOS.map((en) => el('option', { value: en, textContent: `${TASK_ENTORNO_META[en].icon} ${TASK_ENTORNO_META[en].label}` }))
   ]);
-  inEntorno.value = task?.entorno || '';
+  inEntorno.value = TASK_ENTORNOS.includes(task?.entorno) ? task.entorno : (task?.entorno === 'hablar' ? 'movil' : '');
 
   const initEst = task ? (parseEstimadoM(task.estimado_m ?? task.peso) ?? '') : '';
   const inEstimado = el('input', {
@@ -128,56 +79,45 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
     'aria-label': 'Estimación en minutos', value: initEst === '' ? '' : String(initEst)
   });
 
+  const inRestante = !isContainer ? el('input', {
+    type: 'number', min: '0', max: '1440', step: '1', placeholder: 'Auto (min exacto)',
+    'aria-label': 'Restante vivo en minutos',
+    value: task?.restante_vivo_m !== null && task?.restante_vivo_m !== undefined ? String(task.restante_vivo_m) : ''
+  }) : null;
+
   const inArea = el('select', { 'aria-label': 'Área' }, [
     el('option', { value: '', textContent: 'Heredar' }),
     ...TASK_AREAS.map((a) => el('option', { value: a, textContent: a.replace('_', ' / ') }))
   ]);
   inArea.value = task?.area || '';
 
+  const chkCompromiso = el('input', { type: 'checkbox', checked: Boolean(Number(task?.compromiso_terceros)), 'aria-label': 'Compromiso con terceros' });
+  const chkFriccion = el('input', { type: 'checkbox', checked: Boolean(Number(task?.friccion_comunicacion) || task?.entorno === 'hablar'), 'aria-label': 'Fricción comunicativa' });
+
   const inPropuesta = el('input', { type: 'date', 'aria-label': 'Fecha propuesta', value: task?.fecha_propuesta || '' });
   const inLimite = el('input', { type: 'date', 'aria-label': 'Fecha límite', value: task?.fecha_limite || '' });
-  const curExt = isEdit ? getTaskExt(task.id) : null;
-  const inRestante = isEdit ? el('input', {
-    type: 'number', min: '0', max: '1440', step: '1', placeholder: 'Auto',
-    'aria-label': 'Restante vivo en minutos', value: curExt?.restante_manual_m > 0 ? String(curExt.restante_manual_m) : ''
-  }) : null;
-  const canSteps = Boolean(isEdit && !task?.es_contenedor);
-  const steps = canSteps && Array.isArray(curExt?.pasos)
-    ? curExt.pasos.map((p) => ({ texto: String(p?.texto || ''), minutos_m: Math.max(1, Math.round(Number(p?.minutos_m) || 5)), hecho: Boolean(p?.hecho) }))
-    : [];
-  const stepsListHost = canSteps ? el('div', { className: 'task-band-list', style: 'gap:0.2rem;' }) : null;
-  const stepTextIn = canSteps ? el('input', { type: 'text', placeholder: 'Paso…', 'aria-label': 'Texto del micro-paso' }) : null;
-  const stepMinIn = canSteps ? el('input', { type: 'number', min: '1', max: '480', step: '1', value: '15', 'aria-label': 'Minutos del micro-paso' }) : null;
-  const paintSteps = () => {
-    if (!stepsListHost) return;
-    setChildren(stepsListHost, steps.map((st, idx) => el('div', { className: 'steps-row' }, [
-      el('input', { type: 'checkbox', checked: st.hecho, 'aria-label': 'Paso hecho', onChange: (e) => { st.hecho = Boolean(e.currentTarget.checked); paintSteps(); } }),
-      el('span', { className: `steps-row-text${st.hecho ? ' is-done' : ''}`, textContent: st.texto || 'Paso' }),
-      el('span', { className: 'subtext mono', textContent: `${st.minutos_m}m` }),
-      el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: '×', 'aria-label': 'Quitar paso', onClick: () => { steps.splice(idx, 1); paintSteps(); } })
-    ])));
-  };
-  const stepsBox = canSteps ? el('div', { className: 'steps-editor' }, [
-    el('span', { className: 'micro-label', textContent: 'Micro-pasos (opcional · actualiza Restante vivo)' }),
-    stepsListHost,
-    el('div', { className: 'steps-add-row' }, [
-      stepTextIn, stepMinIn,
-      el('button', {
-        type: 'button', className: 'btn-xs', textContent: '➕', 'aria-label': 'Añadir micro-paso',
-        onClick: () => {
-          const txt = stepTextIn.value.trim();
-          const mins = Math.max(1, Math.round(Number(stepMinIn.value) || 15));
-          if (!txt) { stepTextIn.focus(); return; }
-          steps.push({ texto: txt, minutos_m: mins, hecho: false });
-          stepTextIn.value = '';
-          paintSteps();
-        }
-      })
-    ])
-  ]) : null;
-  if (canSteps) paintSteps();
   const inIcono = el('input', { type: 'text', placeholder: 'Emoji', value: task?.icono || '', maxLength: 4 });
-  const inBloqueo = el('input', { type: 'text', placeholder: 'Motivo o ID bloqueante (ej. P-018)…', value: task?.bloqueo || '' });
+  const inBloqueo = el('input', { type: 'text', placeholder: 'Motivo externo (ej. esperar respuesta)…', value: task?.bloqueo || '' });
+
+  let selectedDeps = parseDependenciasIds(task?.dependencias_ids, isEdit ? task.id : '');
+  const depOptions = treeNodes
+    .filter((n) => n && n.id !== task?.id && !n.es_archivo)
+    .map((n) => ({ id: n.id, label: `${n.icono ? `${n.icono} ` : ''}${n.titulo_corto}` }));
+  const depsPicker = createCompactMultiSelect({
+    label: 'Dependencias internas',
+    options: depOptions,
+    selected: selectedDeps,
+    placeholder: 'Ninguna',
+    onChange: (next) => { selectedDeps = next; }
+  });
+
+  const stepsEditor = !isContainer ? buildStepsEditor(task?.pasos || task?.pasos_json || [], {
+    onChange: (nextSteps) => {
+      if (inRestante && nextSteps.length > 0) {
+        inRestante.value = String(sumPasosMinutes(nextSteps, { onlyPending: true }));
+      }
+    }
+  }) : null;
 
   const form = el('form', {
     className: 'inline-form task-editor-grid',
@@ -187,49 +127,55 @@ export function createTaskEditorForm({ task = null, initialParentId = 'ninguno',
       if (!titulo) return;
       const padreId = inPadre.value || 'ninguno';
       const estNum = inEstimado.value.trim() === '' ? '' : (parseEstimadoM(inEstimado.value) ?? '');
-      const isContainer = Boolean(isEdit && task?.es_contenedor);
       if (inEstado.value === 'activa' && !isContainer && !(Number(estNum) > 0)) {
         showToast('Para pasar a activa indica Estimación (min) > 0');
         inEstimado.focus();
         return;
       }
+      const steps = stepsEditor ? stepsEditor.getSteps() : [];
+      const restRaw = inRestante ? inRestante.value.trim() : '';
+      const restNum = restRaw === '' ? (steps.length ? sumPasosMinutes(steps, { onlyPending: true }) : null) : parseExactMinutes(restRaw, { allowZero: true });
       const payload = {
-        titulo, estado: inEstado.value,
+        titulo,
+        estado: inEstado.value,
         importancia: inImportancia.value === '' ? (padreId === 'ninguno' ? 3 : '') : Number(inImportancia.value),
-        padre_id: padreId, siguiente_paso_5m: inStep.value.trim(), modo_vinculado: inModo.value,
-        entorno: inEntorno.value, area: inArea.value, estimado_m: estNum, icono: inIcono.value.trim(),
-        fecha_propuesta: inPropuesta.value, fecha_limite: inLimite.value, bloqueo: inBloqueo.value.trim()
+        padre_id: padreId,
+        modo_vinculado: inModo.value,
+        entorno: inEntorno.value,
+        area: inArea.value,
+        estimado_m: estNum,
+        icono: inIcono.value.trim(),
+        fecha_propuesta: inPropuesta.value,
+        fecha_limite: inLimite.value,
+        bloqueo: inBloqueo.value.trim(),
+        compromiso_terceros: chkCompromiso.checked ? 1 : 0,
+        friccion_comunicacion: chkFriccion.checked ? 1 : 0,
+        dependencias_ids: serializeDependenciasIds(selectedDeps),
+        ...(stepsEditor ? { pasos_json: serializePasosJson(steps), restante_vivo_m: restNum } : {})
       };
-      const savedId = upsertTaskAction(task, payload);
-      if (isEdit && inRestante) {
-        const rv = inRestante.value.trim();
-        const restNum = rv === '' ? null : Math.max(0, Math.round(Number(rv) || 0));
-        const sumTotal = steps.reduce((s, p) => s + p.minutos_m, 0);
-        const sumPend = steps.filter((p) => !p.hecho).reduce((s, p) => s + p.minutos_m, 0);
-        const initSum = Number(curExt?.suma_pasos_inicial_m) > 0 ? Number(curExt.suma_pasos_inicial_m) : sumTotal;
-        saveTaskExt(savedId, {
-          restante_manual_m: restNum > 0 ? restNum : null,
-          ...(canSteps ? { usa_pasos: steps.length > 0, pasos: steps, suma_pasos_inicial_m: steps.length > 0 ? initSum : 0, suma_pasos_pendientes_m: sumPend } : {})
-        });
-      }
+      upsertTaskAction(task, payload);
       onSave?.();
     }
   }, [
     labeledField('Título', inTitle),
-    labeledField('Primer paso (5m)', inStep),
     el('div', { className: 'form-grid-2' }, [labeledField('Estado', inEstado), labeledField('Importancia (1–5)', inImportancia)]),
     el('div', { className: 'form-grid-2' }, [labeledField('Padre', inPadre), labeledField('Modo', inModo)]),
     el('div', { className: 'form-grid-2' }, [labeledField('Entorno', inEntorno), labeledField('Estimación (min)', inEstimado)]),
-    isEdit ? labeledField('Restante vivo (min)', inRestante) : null,
-    stepsBox,
+    inRestante ? labeledField('Restante vivo (min exacto)', inRestante) : null,
+    el('div', { className: 'form-grid-2' }, [
+      el('label', { className: 'row-actions' }, [chkCompromiso, el('span', { className: 'subtext', textContent: '👥 Terceros' })]),
+      el('label', { className: 'row-actions' }, [chkFriccion, el('span', { className: 'subtext', textContent: '📞 Fricción com.' })])
+    ]),
+    stepsEditor ? stepsEditor.element : null,
     el('div', { className: 'form-grid-2' }, [labeledField('Fecha propuesta', inPropuesta), labeledField('Fecha límite', inLimite)]),
     el('div', { className: 'form-grid-2' }, [labeledField('Área', inArea), labeledField('Icono', inIcono)]),
-    labeledField('Bloqueo', inBloqueo),
+    depOptions.length ? depsPicker.element : null,
+    labeledField('Bloqueo externo', inBloqueo),
     el('div', { className: 'row-actions', style: 'justify-content:flex-end;' }, [
       el('button', { type: 'button', className: 'btn-xs btn-ghost', textContent: 'Cancelar', onClick: () => onCancel?.() }),
       el('button', { type: 'submit', className: 'btn-xs btn-primary', textContent: isEdit ? 'Guardar' : '✓ Añadir' })
     ])
   ]);
-  if (focusSteps && (stepTextIn || inRestante)) queueMicrotask(() => (stepTextIn || inRestante)?.focus());
+  if (focusSteps && stepsEditor) queueMicrotask(() => stepsEditor.focusInput());
   return form;
 }

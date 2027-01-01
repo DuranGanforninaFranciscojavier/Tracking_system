@@ -228,6 +228,8 @@ export function evaluateLayer1(tree, clock, opts = {}) {
       modo,
       entorno: node.entorno || '',
       area,
+      friccion_comunicacion: Number(node.friccion_comunicacion || 0) === 1 ? 1 : 0,
+      compromiso_terceros: Number(node.compromiso_terceros || 0) === 1 ? 1 : 0,
       imp_base_1_5: impBase,
       dependencias_ids: deps,
       bloqueada_externa: node.estado === 'esperando' && deps.length === 0,

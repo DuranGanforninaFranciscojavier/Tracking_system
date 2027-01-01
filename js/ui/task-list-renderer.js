@@ -110,7 +110,7 @@ function renderMapaTree(tree, roots, ctx) {
 }
 
 function renderArchivoBlocks(data, ctx) {
-  if (!data.total) return el('div', { className: 'empty-hint', textContent: 'Sin tareas en espera ni en archivo' });
+  if (!data.total) return el('div', { className: 'empty-hint', textContent: 'Sin tareas en espera, archivo ni hechas recientes' });
   const blocks = [];
   if (data.esperando.length) {
     blocks.push(el('details', { className: 'prio-band', open: true }, [
@@ -128,22 +128,24 @@ function renderArchivoBlocks(data, ctx) {
         el('span', { className: 'prio-band-right' }, [el('span', { className: 'pill mono', textContent: String(data.pausa.length) })])
       ]),
       el('div', { className: 'prio-band-items' }, data.pausa.map((n) => createTaskRow(n, {
-        ...ctx,
-        badgeText: n.es_archivo ? 'Nevera' : 'Pausa'
+        ...ctx, badgeText: n.es_archivo ? 'Nevera' : 'Pausa'
+      })))
+    ]));
+  }
+  if (Array.isArray(data.hechas_recientes) && data.hechas_recientes.length) {
+    blocks.push(el('details', { className: 'prio-band', open: true }, [
+      el('summary', {}, [
+        el('span', { textContent: '✅ Hechas recientes (7d)' }),
+        el('span', { className: 'prio-band-right' }, [el('span', { className: 'pill mono', textContent: String(data.hechas_recientes.length) })])
+      ]),
+      el('div', { className: 'prio-band-items' }, data.hechas_recientes.map((n) => createTaskRow(n, {
+        ...ctx, onReopen: ctx.onReopen
       })))
     ]));
   }
   return el('div', { className: 'task-band-list' }, blocks);
 }
 
-/**
- * Renderiza el contenido de las vistas Ahora, Sofá, Salidas, Mapa o Archivo dentro de host.
- * @param {HTMLElement} host
- * @param {string} viewId
- * @param {object} tree
- * @param {object} ctx
- * @returns {number}
- */
 export function renderTaskViewContent(host, viewId, tree, ctx = {}) {
   if (viewId === 'ahora') {
     const { missing, ready } = computeAhoraView(tree, ctx.scheduleMap);
@@ -158,11 +160,23 @@ export function renderTaskViewContent(host, viewId, tree, ctx = {}) {
 
   if (viewId === 'sofa') {
     const sofaOrder = ['indice_simple', 'importancia', 'estimado_asc'].includes(ctx.sofaOrder) ? ctx.sofaOrder : 'indice_simple';
-    const data = computeSofaView(tree, ctx.scheduleMap, sofaOrder);
-    const banner = renderMissingInboxBanner(data.missing, ctx, 'Tareas de móvil o hablar sin tiempo estimado.');
+    const hideFric = Boolean(ctx.hideSofaFriccion);
+    const data = computeSofaView(tree, ctx.scheduleMap, sofaOrder, { hideFriccionCom: hideFric });
+    const fricToggle = el('button', {
+      type: 'button',
+      className: `btn-xs${hideFric ? ' is-active' : ' btn-ghost'}`,
+      textContent: hideFric ? '📞 Ocultas' : '📞 Ocultar fricción',
+      'aria-pressed': String(hideFric),
+      onClick: () => ctx.onToggleSofaFriccion?.()
+    });
+    const orderRow = el('div', { className: 'row-actions', style: 'justify-content:space-between;flex-wrap:wrap;' }, [
+      buildOrderBar(sofaOrder, ctx.onSofaOrderChange),
+      fricToggle
+    ]);
+    const banner = renderMissingInboxBanner(data.missing, ctx, 'Tareas de móvil sin tiempo estimado.');
     const groupsEl = renderGroupAccordions(data.groups, { ...ctx, showSimpleIndex: sofaOrder === 'indice_simple' }, 'sofa');
-    const empty = !data.total ? el('div', { className: 'empty-hint', textContent: 'Sin tareas de sofá (móvil/hablar)' }) : null;
-    setChildren(host, [el('div', { className: 'task-band-list' }, [buildOrderBar(sofaOrder, ctx.onSofaOrderChange), banner, groupsEl, empty])]);
+    const empty = !data.total ? el('div', { className: 'empty-hint', textContent: hideFric ? 'Sin tareas de sofá sin fricción' : 'Sin tareas de sofá (móvil)' }) : null;
+    setChildren(host, [el('div', { className: 'task-band-list' }, [orderRow, banner, groupsEl, empty])]);
     return data.total;
   }
 
@@ -171,7 +185,7 @@ export function renderTaskViewContent(host, viewId, tree, ctx = {}) {
     const data = computeSalidasView(tree, ctx.scheduleMap, salidasOrder);
     const banner = renderMissingInboxBanner(data.missing, ctx, 'Tareas de salida sin tiempo estimado.');
     const groupsEl = renderGroupAccordions(data.groups, { ...ctx, showSimpleIndex: salidasOrder === 'indice_simple' }, 'salidas');
-    const empty = !data.total ? el('div', { className: 'empty-hint', textContent: 'Sin tareas de salidas (coche/calle/hablar)' }) : null;
+    const empty = !data.total ? el('div', { className: 'empty-hint', textContent: 'Sin tareas de salidas (coche/calle)' }) : null;
     setChildren(host, [el('div', { className: 'task-band-list' }, [buildOrderBar(salidasOrder, ctx.onSalidasOrderChange), banner, groupsEl, empty])]);
     return data.total;
   }
@@ -182,7 +196,7 @@ export function renderTaskViewContent(host, viewId, tree, ctx = {}) {
     return roots.length;
   }
 
-  const arch = computeArchivoView(tree);
+  const arch = computeArchivoView(tree, ctx.hechasRecientes || [], ctx.refDateIso);
   setChildren(host, [renderArchivoBlocks(arch, ctx)]);
   return arch.total;
 }

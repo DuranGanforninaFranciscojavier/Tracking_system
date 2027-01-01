@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tracking-system-v3-8-0';
+const CACHE_NAME = 'tracking-system-v3-9-0';
 const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',
@@ -19,11 +19,13 @@ const ASSETS = [
   './js/rebuild.js',
   './js/store-io.js',
   './js/store.js',
+  './js/task-gate.js',
   './js/sync.js',
   './js/utils/time.js',
   './js/utils/day-slots.js',
   './js/utils/span-milestones.js',
   './js/utils/curves.js',
+  './js/utils/task-fields.js',
   './js/utils/tasks.js',
   './js/utils/calibration.js',
   './js/utils/oracle-clock.js',
@@ -49,6 +51,7 @@ const ASSETS = [
   './js/ui/live-console.js',
   './js/ui/action-block-list.js',
   './js/ui/task-row.js',
+  './js/ui/steps-editor.js',
   './js/ui/task-editor.js',
   './js/ui/task-views-nav.js',
   './js/ui/task-explorer.js',
