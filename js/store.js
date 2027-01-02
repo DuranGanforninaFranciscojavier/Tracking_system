@@ -11,9 +11,12 @@ import { clampRetroactiveStartM, computeLogicalDayIso, nowLogicalMins } from './
 import { closeActiveSessionIntoDay } from './utils/span-milestones.js';
 import { normalizeTaskNode } from './utils/tasks.js';
 import {
-  STORE_KEYS, applyFullBackup, buildFullBackup, readAllLocalDayRecords, readJson,
-  readPlanningConfig, readWorkSchedule, remapTaskIdsInStorage, removeKey,
-  writeJson, writePlanningConfig, writeWorkSchedule
+  STORE_KEYS, applyFullBackup, buildFullBackup, readAllLocalDayRecords,
+  readAllowedCoactivitiesCfg, readJson, readPlanningConfig,
+  readRecurringCommitmentsCfg, readWorkCalendarCfg, readWorkSchedule,
+  remapTaskIdsInStorage, removeKey, writeAllowedCoactivitiesCfg, writeJson,
+  writePlanningConfig, writeRecurringCommitmentsCfg, writeWorkCalendarCfg,
+  writeWorkSchedule
 } from './store-io.js';
 
 let activeDateIso = computeLogicalDayIso();
@@ -75,7 +78,9 @@ export function saveDayPatch(fechaIso, patch) {
     sueno: p.sueno ? { ...cur.sueno, ...p.sueno } : cur.sueno,
     checkins: p.checkins ? { ...cur.checkins, ...p.checkins } : cur.checkins,
     coactividades_override_m: p.coactividades_override_m ? { ...cur.coactividades_override_m, ...p.coactividades_override_m } : cur.coactividades_override_m,
-    registros_habito: p.registros_habito ? { ...cur.registros_habito, ...p.registros_habito } : cur.registros_habito
+    registros_habito: p.registros_habito ? { ...cur.registros_habito, ...p.registros_habito } : cur.registros_habito,
+    habitos_dia: p.habitos_dia ? { ...(cur.habitos_dia || {}), ...p.habitos_dia } : (cur.habitos_dia || {}),
+    compromisos_dia: p.compromisos_dia ? { ...(cur.compromisos_dia || {}), ...p.compromisos_dia } : (cur.compromisos_dia || { cancelados_ids: [], movidos: {}, puntuales: [] })
   }, { enqueue: true });
 }
 
@@ -98,10 +103,10 @@ export function resetDayRecord(fechaIso) {
 export function getHabitsCfg() {
   const saved = readJson(STORE_KEYS.HABITS_CFG, null) || readJson(STORE_KEYS.LEGACY_HABITS_CFG, null);
   const src = Array.isArray(saved) && saved.length > 0 ? [...saved] : [...DEFAULT_HABITS_CATALOG];
-  if (!src.some((h) => h && h.id === 'cenar_sin_movil')) {
-    const def = DEFAULT_HABITS_CATALOG.find((h) => h.id === 'cenar_sin_movil');
-    if (def) src.push(def);
-  }
+  const requiredIds = new Set(['despertar', 'llegada', 'desayuno', 'comer', 'ducha', 'cenar', 'acostarse', 'cenar_sin_movil']);
+  DEFAULT_HABITS_CATALOG.forEach((def) => {
+    if (requiredIds.has(def.id) && !src.some((h) => h && h.id === def.id)) src.push(def);
+  });
   return src.map(normalizeHabitDefinition).filter(Boolean);
 }
 export function saveHabitsCfg(arr) { const c = (Array.isArray(arr) ? arr : []).map(normalizeHabitDefinition).filter(Boolean); writeJson(STORE_KEYS.HABITS_CFG, c); notify(); return c; }
@@ -175,13 +180,21 @@ export const getWorkSchedule = () => readWorkSchedule();
 export const saveWorkSchedule = (s) => { const n = writeWorkSchedule(s); notify(); return n; };
 export const getPlanningConfig = () => readPlanningConfig();
 export const savePlanningConfig = (c) => { const n = writePlanningConfig(c); notify(); return n; };
+export const getWorkCalendarCfg = () => readWorkCalendarCfg();
+export const saveWorkCalendarCfg = (c) => { const n = writeWorkCalendarCfg(c); notify(); return n; };
+export const getRecurringCommitmentsCfg = () => readRecurringCommitmentsCfg();
+export const saveRecurringCommitmentsCfg = (a) => { const n = writeRecurringCommitmentsCfg(a); notify(); return n; };
+export const getAllowedCoactivitiesCfg = () => readAllowedCoactivitiesCfg();
+export const saveAllowedCoactivitiesCfg = (c) => { const n = writeAllowedCoactivitiesCfg(c); notify(); return n; };
 export const listLocalDayRecords = () => readAllLocalDayRecords();
 
 export function exportFullBackup() {
   return buildFullBackup({
     habits_cfg: getHabitsCfg(), templates_cfg: getTemplatesCfg(), explorer_wagons: getExplorerWagons(),
     custom_catalog: getCustomCatalog(), appearance: getAppearance(), horario_laboral: getWorkSchedule(),
-    planning_config: getPlanningConfig(), hechas_recientes: getRecentHechasCache()
+    planning_config: getPlanningConfig(), calendario_laboral: getWorkCalendarCfg(),
+    compromisos_recurrentes: getRecurringCommitmentsCfg(), coactividades_permitidas: getAllowedCoactivitiesCfg(),
+    hechas_recientes: getRecentHechasCache()
   });
 }
 

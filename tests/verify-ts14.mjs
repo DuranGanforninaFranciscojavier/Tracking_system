@@ -101,7 +101,7 @@ export function runTs14Tests() {
     alto_impacto: ['deporte', 'meditacion', 'lectura_estudio', 'diario_reflexion']
   };
   assert.equal(HABIT_FUNCTIONAL_GROUPS.length, 4);
-  assert.equal(DEFAULT_HABITS_CATALOG.length, 17);
+  assert.equal(DEFAULT_HABITS_CATALOG.length, 23);
   for (const [gid, ids] of Object.entries(expected)) {
     for (const id of ids) {
       const h = DEFAULT_HABITS_CATALOG.find((x) => x.id === id);

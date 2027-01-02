@@ -93,25 +93,30 @@ export function renderView(container) {
 
   function renderTemplatesPane() {
     const cfg = getTemplatesCfg();
-    const setTplState = (id, nextState) => {
+    const saveTplPatch = (id, patch, toastMsg) => {
       const next = DEFAULT_TEMPLATES_CATALOG.map((t) => {
         const cur = getTemplateById(t.id, cfg);
-        return {
-          id: t.id,
-          icono: cur.icono || t.icono,
-          nombre: cur.nombre || t.nombre,
-          rol: t.rol,
-          estado_vida: t.id === id ? nextState : cur.estado_vida
+        const baseObj = {
+          id: t.id, icono: cur.icono || t.icono, nombre: cur.nombre || t.nombre,
+          rol: t.rol, estado_vida: cur.estado_vida,
+          emociones_prioritarias: Array.isArray(cur.emociones_prioritarias) ? cur.emociones_prioritarias : []
         };
+        return t.id === id ? { ...baseObj, ...patch } : baseObj;
       });
       saveTemplatesCfg(next);
       pushTemplatesConfig();
-      showToast(`Plantilla: ${nextState}`);
+      if (toastMsg) showToast(toastMsg);
       renderPane();
     };
 
     const rows = DEFAULT_TEMPLATES_CATALOG.map((base) => {
       const cur = getTemplateById(base.id, cfg);
+      const prioIn = el('input', {
+        type: 'text', placeholder: 'Emociones prioritarias (coma)…',
+        value: (cur.emociones_prioritarias || []).join(', '),
+        'aria-label': `Emociones prioritarias ${base.nombre}`,
+        onChange: () => saveTplPatch(base.id, { emociones_prioritarias: prioIn.value.split(',').map((s) => s.trim()).filter(Boolean) }, `Emociones: ${base.nombre}`)
+      });
       return el('div', { className: 'habit-item' }, [
         el('div', { className: 'habit-top' }, [
           el('div', {}, [
@@ -124,15 +129,16 @@ export function renderView(container) {
               type: 'button',
               className: `btn-xs${cur.estado_vida === st ? ' is-active' : ' btn-ghost'}`,
               textContent: st === 'activo' ? '🟢' : (st === 'sugerencia' ? '💡' : '⏸️'),
-              onClick: () => setTplState(base.id, st)
+              onClick: () => saveTplPatch(base.id, { estado_vida: st }, `Plantilla: ${st}`)
             })))
-        ])
+        ]),
+        base.emociones ? el('div', { className: 'field', style: 'margin-top:0.35rem;' }, [prioIn]) : null
       ]);
     });
 
     paneCard.replaceChildren(
       el('h2', { className: 'card-title', textContent: '✍️ Plantillas' }),
-      el('p', { className: 'subtext info-only', textContent: 'Activa o pausa plantillas sin borrar registros pasados.' }),
+      el('p', { className: 'subtext info-only', textContent: 'Config_Plantillas (7 cols): estado y emociones prioritarias.' }),
       el('div', { className: 'item-list' }, rows)
     );
   }

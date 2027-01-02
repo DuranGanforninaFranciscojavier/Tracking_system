@@ -3,8 +3,9 @@
  */
 import { COACTIVIDAD_TIPOS, EJE_2_COMPANIA } from '../schema.js';
 import { COACTIVIDAD_META, EJE_2_META } from '../catalogs/axes-tags.js';
+import { getAllowedCoactivities } from '../catalogs/config-files.js';
 import { getSpanMilestoneDef } from '../catalogs/habits.js';
-import { ensureDayRecord, getActiveDateIso, getHabitsCfg, saveDayRecord } from '../store.js';
+import { ensureDayRecord, getActiveDateIso, getAllowedCoactivitiesCfg, getHabitsCfg, saveDayRecord } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
 import {
   deriveDuchaMomentoFromBlock,
@@ -135,13 +136,14 @@ function buildMealControls(day, evId, def, targetObj, isSession, onRefresh) {
   }
 
   if (targetObj && def.admite_coactividad) {
-    const activeCoact = targetObj.coactividad_dispersion || [];
+    const allowedCoacts = getAllowedCoactivities({ habito_id: evId, modo: 'cuidado' }, getAllowedCoactivitiesCfg()).filter((ct) => COACTIVIDAD_TIPOS.includes(ct) && COACTIVIDAD_META[ct]);
+    const activeCoact = (targetObj.coactividad_dispersion || []).filter((c) => COACTIVIDAD_META[c.tipo]);
     const durM = isSession
       ? Math.max(5, nowLogicalMins() - targetObj.start_m)
       : Math.max(5, targetObj.fin_m - targetObj.inicio_m);
     nodes.push(el('div', { className: 'layer-section' }, [
       el('span', { className: 'micro-label', textContent: 'Paralelo' }),
-      el('div', { className: 'chip-row' }, COACTIVIDAD_TIPOS.map((ct) => {
+      el('div', { className: 'chip-row' }, allowedCoacts.map((ct) => {
         const exists = activeCoact.some((x) => x.tipo === ct);
         return el('button', {
           type: 'button',

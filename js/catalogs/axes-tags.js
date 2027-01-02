@@ -66,8 +66,7 @@ export const COACTIVIDAD_META = Object.freeze({
   comunicacion: Object.freeze({ id: 'comunicacion', label: 'Comunicación', icon: '📞' }),
   audio_fondo: Object.freeze({ id: 'audio_fondo', label: 'Audio fondo', icon: '🎧' }),
   video: Object.freeze({ id: 'video', label: 'Video', icon: '▶️' }),
-  feed_scroll: Object.freeze({ id: 'feed_scroll', label: 'Feed / Scroll', icon: '📜' }),
-  dispersion: Object.freeze({ id: 'dispersion', label: 'Dispersión', icon: '⚡' })
+  feed_scroll: Object.freeze({ id: 'feed_scroll', label: 'Feed / Scroll', icon: '📜' })
 });
 
 export const OBJECT_TAGS_MATRIX = Object.freeze({

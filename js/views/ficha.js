@@ -89,30 +89,21 @@ export function renderView(container) {
       kv('🚿 Ducha', fmtVal(day.checkins?.ducha)),
       kv('🌙 Cenar', fmtVal(day.checkins?.cenar)),
       kv('🛏️ Acostarse', fmtVal(day.checkins?.acostarse || row.hora_acostarse)),
-      kv('Ducha momento', fmtVal(row.ducha_momento)),
-      kv('Ducha fría', fmtVal(row.ducha_fria_pct, '%')),
-      kv('Comer sin móvil', fmtVal(row.comer_sin_movil)),
-      kv('Cenar sin móvil', fmtVal(row.cenar_sin_movil)),
-      kv('Micro-victorias', `⭐ ${fmtVal(row.micro_victorias_n)}`)
+      kv('Hábitos hechos', fmtVal(row.habitos_hechos_n)),
+      kv('Hábitos omitidos', fmtVal(row.habitos_omitidos_n)),
+      kv('Reglas cumplidas', fmtVal(row.reglas_cumplidas_n)),
+      kv('Reglas falladas', fmtVal(row.reglas_falladas_n)),
+      kv('Tareas avanzadas', fmtVal(row.tareas_avanzadas_n)),
+      kv('Tareas hechas', fmtVal(row.tareas_hechas_n))
     ].filter(Boolean);
 
     const acc1 = el('details', accProps('hitos'), [
       el('summary', {}, [
-        el('span', { textContent: '🏠 Hitos y Hábitos' }),
-        el('span', { className: 'contract-meta mono', textContent: `⭐ ${fmtVal(row.micro_victorias_n)} · ${fmtVal(row.habitos_cumplidos_n)}` })
+        el('span', { textContent: '🏠 Rutina y Reglas' }),
+        el('span', { className: 'contract-meta mono', textContent: `✓ ${fmtVal(row.habitos_hechos_n)} · 📏 ${fmtVal(row.reglas_cumplidas_n)}` })
       ]),
       el('div', { className: 'ficha-acc-body' }, [el('div', { className: 'kv-grid' }, hitosCells)])
     ]);
-
-    const taskTokens = row.tareas_vinculadas
-      ? String(row.tareas_vinculadas).split('|').map((s) => s.trim()).filter(Boolean)
-      : [];
-    const tareasLabel = taskTokens.length
-      ? taskTokens.map((tok) => {
-        const [id, mins] = tok.split(':');
-        return `${resolveTaskShortLabel(id, tasksCache)}${mins ? ` (${mins})` : ''}`;
-      }).join(', ')
-      : '—';
 
     const blockLines = (day.bloques_tiempo || []).map((b) => {
       const m1 = EJE_1_META[b.eje_1_intencion] || EJE_1_META.gestion;
@@ -123,9 +114,10 @@ export function renderView(container) {
         : (b.objeto_ref_tipo === 'habito' && b.objeto_ref_id
           ? (habitsCfg.find((h) => h.id === b.objeto_ref_id)?.nombre || b.objeto_ref_id)
           : null);
+      const segTxt = (b.segmentos || []).length ? ` · ${b.segmentos.map((s) => `${s.modo}:${s.duracion_m}m`).join('+')}` : '';
       return el('div', {
         className: 'subtext mono',
-        textContent: `${minsToHHMM(b.inicio_m)}–${minsToHHMM(b.fin_m)} · ${m1.shortLabel} · ${m2.label}${refTxt ? ` · ${refTxt}` : ''}${co ? ` · ${co}` : ''}`
+        textContent: `${minsToHHMM(b.inicio_m)}–${minsToHHMM(b.fin_m)} · ${m1.shortLabel} · ${m2.label}${refTxt ? ` · ${refTxt}` : ''}${segTxt}${co ? ` · ${co}` : ''}`
       });
     });
 
@@ -142,10 +134,12 @@ export function renderView(container) {
           kv('🎮 Ocio', fmtVal(row.ocio_m, 'm')),
           kv('🛋️ Descanso', fmtVal(row.descanso_m, 'm')),
           kv('🌀 Deriva', fmtVal(row.deriva_m, 'm')),
-          kv('Hueco tarde', fmtVal(row.sin_dato_tarde_m, 'm')),
+          kv('Distracción', fmtVal(row.distraccion_m, 'm')),
+          kv('Prórroga previa', fmtVal(row.prorroga_previa_m, 'm')),
+          kv('Exceso post', fmtVal(row.exceso_post_m, 'm')),
+          kv('Libre s/d', fmtVal(row.sin_dato_libre_m, 'm')),
           kv('🤝 Amigos', fmtVal(row.comp_amigos_m, 'm')),
-          kv('🏠 Familia', fmtVal(row.comp_familia_m, 'm')),
-          kv('📌 Tareas', tareasLabel)
+          kv('🏠 Familia', fmtVal(row.comp_familia_m, 'm'))
         ]),
         el('span', { className: 'micro-label', textContent: 'Paralelo' }),
         el('div', { className: 'kv-grid' }, [
@@ -153,8 +147,7 @@ export function renderView(container) {
           kv('📞 Comunicación', fmtVal(row.coact_comunicacion_m, 'm')),
           kv('🎧 Audio fondo', fmtVal(row.coact_audio_fondo_m, 'm')),
           kv('▶️ Video', fmtVal(row.coact_video_m, 'm')),
-          kv('📜 Feed/Scroll', fmtVal(row.coact_feed_scroll_m, 'm')),
-          kv('⚡ Dispersión', fmtVal(row.coact_dispersion_m, 'm'))
+          kv('📜 Feed/Scroll', fmtVal(row.coact_feed_scroll_m, 'm'))
         ]),
         blockLines.length ? el('div', { className: 'field' }, [el('span', { className: 'micro-label', textContent: 'Tramos' }), ...blockLines]) : null
       ])

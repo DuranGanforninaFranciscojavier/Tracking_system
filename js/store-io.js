@@ -8,6 +8,7 @@ import { migrateFullBackupToV3 } from './migrate.js';
 import { normalizeWorkSchedule } from './utils/day-slots.js';
 import { normalizePlanningConfig } from './utils/calibration.js';
 import { parseDependenciasIds, normalizeTaskNode } from './utils/tasks.js';
+import { normalizeAllowedCoactivities, normalizeRecurringCommitments, normalizeWorkCalendar } from './catalogs/config-files.js';
 
 export const STORE_KEYS = Object.freeze({
   DAY_PREFIX: 'ts_v3_day_',
@@ -28,7 +29,10 @@ export const STORE_KEYS = Object.freeze({
   CUSTOM_CATALOG: 'ts_v3_custom_catalog',
   APPEARANCE: 'ts_v3_appearance',
   WORK_SCHEDULE: 'ts_v3_work_schedule',
-  PLANNING_CONFIG: 'ts_v3_planning_config'
+  PLANNING_CONFIG: 'ts_v3_planning_config',
+  CALENDAR_CFG: 'ts_v4_calendar_cfg',
+  COMMITMENTS_CFG: 'ts_v4_commitments_cfg',
+  COACTIVITIES_CFG: 'ts_v4_coactivities_cfg'
 });
 
 const memoryFallback = new Map();
@@ -145,6 +149,12 @@ export function readWorkSchedule() { return normalizeWorkSchedule(readJson(STORE
 export function writeWorkSchedule(sched) { const c = normalizeWorkSchedule(sched); writeJson(STORE_KEYS.WORK_SCHEDULE, c); return c; }
 export function readPlanningConfig() { return normalizePlanningConfig(readJson(STORE_KEYS.PLANNING_CONFIG, null)); }
 export function writePlanningConfig(cfg) { const c = normalizePlanningConfig(cfg); writeJson(STORE_KEYS.PLANNING_CONFIG, c); return c; }
+export function readWorkCalendarCfg() { return normalizeWorkCalendar(readJson(STORE_KEYS.CALENDAR_CFG, null)); }
+export function writeWorkCalendarCfg(cfg) { const c = normalizeWorkCalendar(cfg); writeJson(STORE_KEYS.CALENDAR_CFG, c); return c; }
+export function readRecurringCommitmentsCfg() { return normalizeRecurringCommitments(readJson(STORE_KEYS.COMMITMENTS_CFG, null)); }
+export function writeRecurringCommitmentsCfg(arr) { const c = normalizeRecurringCommitments(arr); writeJson(STORE_KEYS.COMMITMENTS_CFG, c); return c; }
+export function readAllowedCoactivitiesCfg() { return normalizeAllowedCoactivities(readJson(STORE_KEYS.COACTIVITIES_CFG, null)); }
+export function writeAllowedCoactivitiesCfg(cfg) { const c = normalizeAllowedCoactivities(cfg); writeJson(STORE_KEYS.COACTIVITIES_CFG, c); return c; }
 
 export function readAllLocalDayRecords() {
   const out = [];
@@ -169,6 +179,9 @@ export function applyFullBackup(backupData, enqueueFn, saveAppearanceFn) {
   if (migrated.appearance) saveAppearanceFn(migrated.appearance);
   if (backupData?.horario_laboral) writeWorkSchedule(backupData.horario_laboral);
   if (backupData?.planning_config) writePlanningConfig(backupData.planning_config);
+  if (backupData?.calendario_laboral) writeWorkCalendarCfg(backupData.calendario_laboral);
+  if (Array.isArray(backupData?.compromisos_recurrentes)) writeRecurringCommitmentsCfg(backupData.compromisos_recurrentes);
+  if (backupData?.coactividades_permitidas) writeAllowedCoactivitiesCfg(backupData.coactividades_permitidas);
   if (Array.isArray(backupData?.hechas_recientes)) writeJson(STORE_KEYS.HECHAS_RECENT_CACHE, backupData.hechas_recientes);
   return { imported_days: dates.length, legacy_tasks_ext: backupData?.tasks_ext || null };
 }

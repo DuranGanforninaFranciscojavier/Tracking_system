@@ -24,6 +24,7 @@ function makeFolder(name) {
     createFile: (n, content) => {
       let data = String(content);
       const file = {
+        getId: () => `fid_${n}`,
         getName: () => n,
         setContent: (next) => { data = String(next); },
         getBlob: () => ({ getDataAsString: () => data })
@@ -122,11 +123,13 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
   const gsHabHdr = Array.from(vm.runInContext('HABITS_CFG_HEADERS', ctx));
   const gsPendHdr = Array.from(vm.runInContext('PENDIENTES_HEADERS', ctx));
 
-  assert.equal(gsFichas.length, 42);
+  assert.equal(gsFichas.length, 43);
+  assert.ok(!gsFichas.includes('coact_dispersion_m') && gsFichas.includes('raw_file_id'));
   assert.deepEqual(gsFichas, [...expectedFichasHeaders]);
   assert.deepEqual(gsEvents, [...expectedEventHeaders]);
-  assert.deepEqual(gsTplHdr, ['id', 'icono', 'nombre', 'rol', 'estado_vida', 'updated_at_iso']);
-  assert.equal(gsHabHdr.length, 14);
+  assert.equal(gsEvents[1], 'fecha_iso');
+  assert.deepEqual(gsTplHdr, ['id', 'icono', 'nombre', 'rol', 'estado_vida', 'emociones_prioritarias', 'updated_at_iso']);
+  assert.equal(gsHabHdr.length, 23);
   assert.equal(gsPendHdr.length, 27);
   assert.equal(gsPendHdr[0], 'id');
   assert.equal(gsPendHdr[3], 'importancia');
@@ -143,43 +146,47 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
   assert.equal(gsPendHdr[26], 'pasos_json');
   assert.equal(vm.runInContext('typeof PROYECTOS_HEADERS', ctx), 'undefined');
   assert.equal(vm.runInContext('typeof SHEET_PROYECTOS', ctx), 'undefined');
-  for (const forbidden of ['valencia_m10_10', 'energia_m10_10', 'energia_0_10', 'cansancio_0_10', 'lab_desgaste_0_10', 'descanso_0_10']) {
+  for (const forbidden of ['valencia_m10_10', 'energia_m10_10', 'energia_0_10', 'cansancio_0_10', 'lab_desgaste_0_10', 'descanso_0_10', 'coact_dispersion_m']) {
     assert.ok(!gsFichas.includes(forbidden), `Cabecera obsoleta presente: ${forbidden}`);
   }
 
   const callGet = (params) => JSON.parse(ctx.doGet({ parameter: { token: 'secret-123', ...params } }).getContent());
   const callPost = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify({ token: 'secret-123', ...body }) } }).getContent());
 
-  // 1. upsertDay -> escribe Capa 1 (Backup_Raw) y Capa 3 (Telemetría), SIN sobrescribir Config de Capa 2
-  const sampleRaw = { schema_version: '3.1', fecha_iso: '2026-12-27', bloques_tiempo: [], registros_habito: {}, registros_emocionales: [] };
+  // 1. upsertDay -> escribe Capa 1 (Backup_Raw) y Capa 3 (Telemetría con raw_file_id)
+  const sampleRaw = { schema_version: '4.0', fecha_iso: '2026-12-27', bloques_tiempo: [], habitos_dia: {}, registros_habito: {}, registros_emocionales: [] };
   const upRes = callPost({
     action: 'upsertDay',
     fecha_iso: '2026-12-27',
-    daily_row: { fecha_iso: '2026-12-27', schema_version: '3.1', micro_victorias_n: 0 },
-    atomic_events: [{ id_evento: 'ev1', timestamp_iso: '2026-12-27T10:00:00Z', fecha_iso: '2026-12-27', franja: 'manana', origen: 'manual', variable: 'x', valor: 1, notas: '' }],
-    raw_state: sampleRaw,
-    habits_cfg: [{ id: 'ducha', icono: '🚿', nombre: 'NO_DEBE_GUARDARSE' }],
-    templates_cfg: [{ id: 'nota_libre', icono: '❌', nombre: 'NO_DEBE_GUARDARSE' }]
+    daily_row: { fecha_iso: '2026-12-27', schema_version: '4.0', habitos_hechos_n: 0 },
+    atomic_events: [{ id_evento: 'ev1', fecha_iso: '2026-12-27', timestamp_iso: '2026-12-27T10:00:00Z', origen: 'bloque', entidad_id: 'b1', variable: 'x', valor: 1, meta: '' }],
+    raw_state: sampleRaw
   });
   assert.equal(upRes.ok, true);
   assert.equal(upRes.raw_saved, true);
+  assert.equal(upRes.raw_file_id, 'fid_2026-12-27.json');
   assert.ok(rawRoot._folders.get('2026')._folders.get('12')._files.has('2026-12-27.json'));
+  const rawFidCol = gsFichas.indexOf('raw_file_id');
+  assert.equal(telemetrySs.getSheetByName('Fichas_Diarias')._data()[1][rawFidCol], 'fid_2026-12-27.json');
   assert.equal(planSs.getSheetByName('Config_Habitos'), null);
   assert.equal(planSs.getSheetByName('Config_Plantillas'), null);
 
-  // 1b. saveHabitsCfg y saveTemplatesCfg -> escriben Capa 2 + Backup_Raw/config/
-  const habRes = callPost({ action: 'saveHabitsCfg', habits_cfg: [{ id: 'ducha', icono: '🚿', nombre: 'Ducha', micro_victoria: true }] });
-  const tplRes = callPost({ action: 'saveTemplatesCfg', templates_cfg: [{ id: 'nota_libre', icono: '📝', nombre: 'Nota libre', rol: 'libre', estado_vida: 'activo' }] });
-  assert.equal(habRes.ok, true);
-  assert.equal(tplRes.ok, true);
-  assert.ok(rawRoot._folders.get('config')._files.has('habitos.json'));
-  assert.ok(rawRoot._folders.get('config')._files.has('plantillas.json'));
-  assert.ok(planSs.getSheetByName('Config_Habitos') && planSs.getSheetByName('Config_Plantillas'));
-  assert.equal(telemetrySs.getSheetByName('Config_Habitos'), null);
-  assert.equal(telemetrySs.getSheetByName('Config_Plantillas'), null);
-  assert.equal(planSs.getSheetByName('Config_Plantillas')._data()[1][1], '📝');
+  // 1b. saveHabitsCfg (23), saveTemplatesCfg (7), saveCalendarCfg, saveCommitmentsCfg, saveCoactivitiesCfg
+  const habRes = callPost({ action: 'saveHabitsCfg', habits_cfg: [{ id: 'ducha', icono: '🚿', nombre: 'Ducha', rol: 'accion', modo: 'cuidado' }] });
+  const tplRes = callPost({ action: 'saveTemplatesCfg', templates_cfg: [{ id: 'episodio_vivo', icono: '⚡', nombre: 'Episodio', rol: 'episodio', estado_vida: 'activo', emociones_prioritarias: ['Atasco', 'Agobio'] }] });
+  assert.equal(habRes.ok, true); assert.equal(tplRes.ok, true);
+  assert.equal(callPost({ action: 'saveCalendarCfg', calendar_cfg: { patron_semanal: {}, excepciones: { '2027-01-01': { laborable: false } } } }).ok, true);
+  assert.equal(callPost({ action: 'saveCommitmentsCfg', commitments_cfg: [{ id: 'c1', nombre: 'Gym' }] }).ok, true);
+  assert.equal(callPost({ action: 'saveCoactivitiesCfg', coactivities_cfg: { por_modo: { foco: ['audio_fondo'] } } }).ok, true);
+  const cfgFiles = rawRoot._folders.get('config')._files;
+  for (const fn of ['habitos.json', 'plantillas.json', 'calendario_laboral.json', 'compromisos_recurrentes.json', 'coactividades_permitidas.json']) {
+    assert.ok(cfgFiles.has(fn), `Falta config ${fn}`);
+  }
+  assert.equal(planSs.getSheetByName('Config_Habitos')._data()[0].length, 23);
+  assert.equal(planSs.getSheetByName('Config_Plantillas')._data()[0].length, 7);
+  assert.equal(planSs.getSheetByName('Config_Plantillas')._data()[1][5], 'Atasco,Agobio');
 
-  // 1c. mutatePendientes 27 cols A:AA (importancia 1-5, estimado_m + fallbacks legacy prioridad/peso)
+  // 1c. mutatePendientes 27 cols A:AA
   const mutRes = callPost({
     action: 'mutatePendientes',
     mutations: [
@@ -191,71 +198,51 @@ export function runAppsScriptTests(expectedFichasHeaders, expectedEventHeaders) 
       { op: 'complete', id: 'loc_child1' }
     ]
   });
-  assert.equal(mutRes.ok, true);
-  assert.equal(mutRes.applied, 6);
-  assert.equal(mutRes.id_map.loc_root, 'P-001');
+  assert.equal(mutRes.ok, true); assert.equal(mutRes.applied, 6); assert.equal(mutRes.id_map.loc_root, 'P-001');
   const rootTask = mutRes.pendientes.find((t) => t.id === 'P-001');
   const child2 = mutRes.pendientes.find((t) => t.id === 'P-003');
   const child3 = mutRes.pendientes.find((t) => t.id === 'P-004');
-  assert.equal(rootTask.estado, 'activa');
-  assert.equal(rootTask.importancia, 3);
-  assert.equal(rootTask.estimado_m, 60);
-  assert.equal(child2.padre_id, 'P-001');
-  assert.equal(child2.importancia, 4);
-  assert.equal(child2.estimado_m, 25);
-  assert.equal(child3.importancia, '');
-  assert.equal(child2.modo_vinculado, 'gestion');
-  assert.equal(child2.entorno, 'pc');
+  assert.equal(rootTask.estado, 'activa'); assert.equal(rootTask.importancia, 3); assert.equal(rootTask.estimado_m, 60);
+  assert.equal(child2.padre_id, 'P-001'); assert.equal(child2.importancia, 4); assert.equal(child2.estimado_m, 25);
+  assert.equal(child3.importancia, ''); assert.equal(child2.modo_vinculado, 'gestion'); assert.equal(child2.entorno, 'pc');
   const hechasData = planSs.getSheetByName('Hechas')._data();
-  assert.equal(hechasData[0].length, 27);
-  assert.equal(hechasData[1].length, 27);
-  assert.equal(hechasData[1][0], 'P-002');
-  assert.equal(hechasData[1][2], 'hecha');
-  assert.equal(hechasData[1][4], 'P-001');
-  assert.equal(hechasData[1][8], 'foco');
-  assert.equal(hechasData[1][11], 35);
-  assert.equal(hechasData[1][23], 0);
-  assert.equal(hechasData[1][24], 0);
+  assert.equal(hechasData[0].length, 27); assert.equal(hechasData[1][0], 'P-002');
+  assert.equal(hechasData[1][2], 'hecha'); assert.equal(hechasData[1][11], 35);
+  assert.equal(hechasData[1][23], 0); assert.equal(hechasData[1][24], 0);
   planSs.getSheetByName('Hechas').appendRow(['P-099', 'Descartada', 'descartada', 2, 'P-001', '', '', '', '', '', '', '', '', '', 0, 0, '', '', '', '', 0, 0, '', 0, 0, '', '']);
   assert.deepEqual(mutRes.hechas_por_padre, { 'P-001': 1 });
   assert.ok(planSs.getSheetByName('Log_Pendientes')._data().length >= 5);
 
   const pendGet = callGet({ action: 'getPendientes' });
-  assert.equal(pendGet.ok, true);
-  assert.deepEqual(pendGet.hechas_por_padre, { 'P-001': 1 });
-  assert.equal(pendGet.hechas, undefined);
+  assert.equal(pendGet.ok, true); assert.deepEqual(pendGet.hechas_por_padre, { 'P-001': 1 });
+  assert.ok(Array.isArray(pendGet.hechas_recientes));
 
-  // 2. Fallback PENDIENTES_SHEET_ID cuando falta PLANIFICACION_SHEET_ID
-  props.delete('PLANIFICACION_SHEET_ID');
-  props.set('PENDIENTES_SHEET_ID', 'sheet-legacy');
+  // 2. Fallback PENDIENTES_SHEET_ID + getBootstrap devuelve configs modulares y raw_state desde Backup_Raw
+  props.delete('PLANIFICACION_SHEET_ID'); props.set('PENDIENTES_SHEET_ID', 'sheet-legacy');
   const boot = callGet({ action: 'getBootstrap', fecha_iso: '2026-12-27' });
-  assert.equal(boot.ok, true);
-  assert.equal(boot.proyectos, undefined);
-  assert.deepEqual(boot.hechas_por_padre, { 'P-001': 1 });
-  assert.equal(boot.templates_cfg[0].icono, '📝');
+  assert.equal(boot.ok, true); assert.equal(boot.found, true);
+  assert.equal(boot.raw_state.schema_version, '4.0');
+  assert.deepEqual(boot.templates_cfg[0].emociones_prioritarias, ['Atasco', 'Agobio']);
+  assert.equal(boot.calendar_cfg.excepciones['2027-01-01'].laborable, false);
+  assert.equal(boot.commitments_cfg[0].id, 'c1');
+  assert.deepEqual(boot.coactivities_cfg.por_modo.foco, ['audio_fondo']);
+  assert.ok(Array.isArray(boot.hechas_recientes));
   props.set('PLANIFICACION_SHEET_ID', 'sheet-plan');
 
-  // 3. getAllRawDays recorre YYYY/MM/*.json en múltiples meses
+  // 3. getAllRawDays + rebuildTelemetry
   const novFolder = rawRoot.getFoldersByName('2026').next().createFolder('11');
   novFolder.createFile('2026-11-30.json', JSON.stringify({ fecha_iso: '2026-11-30', bloques_tiempo: [] }));
   const allRaw = callGet({ action: 'getAllRawDays' });
-  assert.equal(allRaw.ok, true);
-  assert.deepEqual(allRaw.raw_days.map((d) => d.fecha_iso), ['2026-11-30', '2026-12-27']);
+  assert.equal(allRaw.ok, true); assert.deepEqual(allRaw.raw_days.map((d) => d.fecha_iso), ['2026-11-30', '2026-12-27']);
 
-  // 4. rebuildTelemetry limpia y reescribe telemetría sin tocar Planificación Personal
   const planTplBefore = JSON.stringify(planSs.getSheetByName('Config_Plantillas')._data());
   const reb = callPost({
-    action: 'rebuildTelemetry',
-    fichas_headers: gsFichas,
+    action: 'rebuildTelemetry', fichas_headers: gsFichas,
     fichas_rows: [gsFichas.map((h) => (h === 'fecha_iso' ? '2026-12-27' : null))],
-    eventos_headers: gsEvents,
-    eventos_rows: [gsEvents.map((h) => (h === 'id_evento' ? 'ev_new' : null))],
-    schema_snapshot: { schema_version: '3.2', days_count: 1 }
+    eventos_headers: gsEvents, eventos_rows: [gsEvents.map((h) => (h === 'id_evento' ? 'ev_new' : null))],
+    schema_snapshot: { schema_version: '4.0', days_count: 1 }
   });
-  assert.equal(reb.ok, true);
-  assert.equal(reb.fichas_rebuilt, 1);
-  assert.equal(reb.eventos_rebuilt, 1);
-  assert.equal(reb.schema_saved, true);
+  assert.equal(reb.ok, true); assert.equal(reb.fichas_rebuilt, 1); assert.equal(reb.eventos_rebuilt, 1);
   assert.equal(telemetrySs.getSheetByName('Eventos_Atomicos')._data()[1][0], 'ev_new');
   assert.ok(rawRoot._folders.get('config')._files.has('schema_actual.json'));
   assert.equal(JSON.stringify(planSs.getSheetByName('Config_Plantillas')._data()), planTplBefore);

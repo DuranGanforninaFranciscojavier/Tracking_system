@@ -1,6 +1,6 @@
 /**
- * Tracking System v3.9 (TS-22) · Capa 2: "Planificación Personal" (27 cols A:AA, sin Proyectos)
- * Pendientes/Hechas 1:1 (A:AA), Log_Pendientes (6), Config_Habitos (14), Config_Plantillas (6).
+ * Tracking System v4.0 (TS-23) · Capa 2: "Planificación Personal" (27 cols A:AA, sin Proyectos)
+ * Pendientes/Hechas 1:1 (A:AA), Log_Pendientes (6), Config_Habitos (23), Config_Plantillas (7).
  */
 const SHEET_HABITS_CFG = 'Config_Habitos';
 const SHEET_TEMPLATES_CFG = 'Config_Plantillas';
@@ -8,8 +8,8 @@ const SHEET_PENDIENTES = 'Pendientes';
 const SHEET_HECHAS = 'Hechas';
 const SHEET_PENDIENTES_LOG = 'Log_Pendientes';
 
-const HABITS_CFG_HEADERS = ['id', 'icono', 'nombre', 'tipo', 'grupo', 'estado_vida', 'cadencia', 'semanal_n', 'franja', 'categoria_default', 'micro_victoria', 'vinculable', 'meta_schema_json', 'updated_at_iso'];
-const TEMPLATES_CFG_HEADERS = ['id', 'icono', 'nombre', 'rol', 'estado_vida', 'updated_at_iso'];
+const HABITS_CFG_HEADERS = ['id', 'icono', 'nombre', 'rol', 'modo', 'estado_vida', 'valor_habito', 'nivel_maestria', 'cadencia', 'semanal_n', 'ref_jornada', 'repetible_dia', 'hora_lab', 'margen_lab_m', 'hora_nolab', 'margen_nolab_m', 'dur_min_m', 'dur_std_m', 'dur_max_m', 'vinculo_habito_id', 'plantilla_emocional_id', 'meta_schema_json', 'updated_at_iso'];
+const TEMPLATES_CFG_HEADERS = ['id', 'icono', 'nombre', 'rol', 'estado_vida', 'emociones_prioritarias', 'updated_at_iso'];
 const PENDIENTES_HEADERS = [
   'id', 'titulo', 'estado', 'importancia', 'padre_id', 'siguiente_paso_5m',
   'fecha_propuesta', 'fecha_limite', 'modo_vinculado', 'entorno', 'area', 'estimado_m',
@@ -138,16 +138,16 @@ function writePlanConfig_(name, headers, arr, fn) {
 function readHabitsCfg_() {
   return readPlanConfig_(SHEET_HABITS_CFG, HABITS_CFG_HEADERS, (o) => {
     let sc = {}; try { sc = o.meta_schema_json ? JSON.parse(o.meta_schema_json) : {}; } catch (e) { sc = {}; }
-    return { id: String(o.id), icono: String(o.icono || '🌱'), nombre: String(o.nombre || o.id), tipo: String(o.tipo || 'accion'), grupo: String(o.grupo || 'cuidado'), estado_vida: String(o.estado_vida || 'activo'), cadencia: String(o.cadencia || 'diario'), semanal_n: Number(o.semanal_n || 0), franja: String(o.franja || 'todo_el_dia'), categoria_default: String(o.categoria_default || ''), micro_victoria: normFlag_(o.micro_victoria) === 1, vinculable: !(o.vinculable === false || String(o.vinculable) === '0' || String(o.vinculable).toLowerCase() === 'false'), meta_schema: sc };
+    return { id: String(o.id), icono: String(o.icono || '🌱'), nombre: String(o.nombre || o.id), rol: String(o.rol || (o.tipo === 'restriccion' ? 'regla' : 'accion')), modo: String(o.modo !== undefined ? o.modo : (o.categoria_default || '')), estado_vida: String(o.estado_vida || 'activo'), valor_habito: Number(o.valor_habito || 0), nivel_maestria: Number(o.nivel_maestria || 0), cadencia: String(o.cadencia || 'diario'), semanal_n: Number(o.semanal_n || 0), ref_jornada: String(o.ref_jornada || 'hoy'), repetible_dia: normFlag_(o.repetible_dia), hora_lab: String(o.hora_lab || ''), margen_lab_m: Number(o.margen_lab_m || 0), hora_nolab: String(o.hora_nolab || ''), margen_nolab_m: Number(o.margen_nolab_m || 0), dur_min_m: Number(o.dur_min_m || 0), dur_std_m: Number(o.dur_std_m || 0), dur_max_m: Number(o.dur_max_m || 0), vinculo_habito_id: String(o.vinculo_habito_id || ''), plantilla_emocional_id: String(o.plantilla_emocional_id || ''), meta_schema: sc, updated_at_iso: String(o.updated_at_iso || '') };
   });
 }
 function writeHabitsCfg_(arr) {
-  const c = writePlanConfig_(SHEET_HABITS_CFG, HABITS_CFG_HEADERS, arr, (h, ts) => [String(h.id), String(h.icono || '🌱'), String(h.nombre || h.id), String(h.tipo || 'accion'), String(h.grupo || 'cuidado'), String(h.estado_vida || 'activo'), String(h.cadencia || 'diario'), Number(h.semanal_n || 0), String(h.franja || 'todo_el_dia'), String(h.categoria_default || ''), h.micro_victoria ? 1 : 0, h.vinculable === false ? 0 : 1, JSON.stringify(h.meta_schema || {}), ts]);
+  const c = writePlanConfig_(SHEET_HABITS_CFG, HABITS_CFG_HEADERS, arr, (h, ts) => [String(h.id), String(h.icono || '🌱'), String(h.nombre || h.id), String(h.rol || 'accion'), String(h.modo || ''), String(h.estado_vida || 'activo'), Number(h.valor_habito || 0), Number(h.nivel_maestria || 0), String(h.cadencia || 'diario'), Number(h.semanal_n || 0), String(h.ref_jornada || 'hoy'), h.repetible_dia ? 1 : 0, String(h.hora_lab || ''), Number(h.margen_lab_m || 0), String(h.hora_nolab || ''), Number(h.margen_nolab_m || 0), Number(h.dur_min_m || 0), Number(h.dur_std_m || 0), Number(h.dur_max_m || 0), String(h.vinculo_habito_id || ''), String(h.plantilla_emocional_id || ''), h.meta_schema && Object.keys(h.meta_schema).length ? JSON.stringify(h.meta_schema) : '', ts]);
   if (Array.isArray(arr)) writeRawConfig_('habitos.json', arr); return c;
 }
-function readTemplatesCfg_() { return readPlanConfig_(SHEET_TEMPLATES_CFG, TEMPLATES_CFG_HEADERS, (o) => ({ id: String(o.id), icono: String(o.icono || ''), nombre: String(o.nombre || o.id), rol: String(o.rol || 'libre'), estado_vida: String(o.estado_vida || 'activo') })); }
+function readTemplatesCfg_() { return readPlanConfig_(SHEET_TEMPLATES_CFG, TEMPLATES_CFG_HEADERS, (o) => ({ id: String(o.id), icono: String(o.icono || ''), nombre: String(o.nombre || o.id), rol: String(o.rol || 'libre'), estado_vida: String(o.estado_vida || 'activo'), emociones_prioritarias: String(o.emociones_prioritarias || '').split(',').map((s) => s.trim()).filter(Boolean), updated_at_iso: String(o.updated_at_iso || '') })); }
 function writeTemplatesCfg_(arr) {
-  const c = writePlanConfig_(SHEET_TEMPLATES_CFG, TEMPLATES_CFG_HEADERS, arr, (t, ts) => [String(t.id), String(t.icono || '✍️'), String(t.nombre || t.id), String(t.rol || 'libre'), String(t.estado_vida || 'activo'), ts]);
+  const c = writePlanConfig_(SHEET_TEMPLATES_CFG, TEMPLATES_CFG_HEADERS, arr, (t, ts) => [String(t.id), String(t.icono || '✍️'), String(t.nombre || t.id), String(t.rol || 'libre'), String(t.estado_vida || 'activo'), Array.isArray(t.emociones_prioritarias) ? t.emociones_prioritarias.join(',') : String(t.emociones_prioritarias || ''), ts]);
   if (Array.isArray(arr)) writeRawConfig_('plantillas.json', arr); return c;
 }
 function nextTaskId_(ids) { let mx = 0; ids.forEach((id) => { const m = /^P-(\d+)$/i.exec(String(id || '').trim()); if (m) mx = Math.max(mx, parseInt(m[1], 10)); }); return 'P-' + String(mx + 1).padStart(3, '0'); }

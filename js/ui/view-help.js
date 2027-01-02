@@ -40,7 +40,7 @@ const HELP_BY_VIEW = Object.freeze({
     title: 'Ayuda · Ajustes',
     items: Object.freeze([
       'Drive guarda la URL /exec y el token solo en localStorage (nunca en GitHub). Reconstruir BD desde Raw migra Backup_Raw y reescribe telemetría sin tocar Planificación Personal.',
-      'Hábitos y Plantillas evolucionan sin borrar histórico. El Inspector técnico muestra CSV (41 cols), Eventos y JSON.',
+      'Hábitos y Plantillas evolucionan sin borrar histórico. El Inspector técnico muestra CSV (43 cols), Eventos y JSON.',
       'Estilo aplica fuentes reales con caché offline y tamaño de fuente 16.5–19.5 px.'
     ])
   })

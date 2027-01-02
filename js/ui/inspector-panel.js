@@ -31,10 +31,10 @@ export function renderInspectorPanel(container) {
       ]),
       el('p', {
         className: 'subtext info-only',
-        textContent: 'Proyección de solo lectura: CSV (41 cols), Eventos_Atomicos y raw_state_json.'
+        textContent: 'Proyección de solo lectura: CSV (43 cols), Eventos_Atomicos (8 cols) y Raw v4.0.'
       }),
       el('div', { className: 'row-actions' }, [
-        [['csv', '📄 CSV (41 cols)'], ['json', '{ } Eventos'], ['raw', '🧬 Raw v3.1']].map(([id, lbl]) =>
+        [['csv', '📄 CSV (43 cols)'], ['json', '{ } Eventos'], ['raw', '🧬 Raw v4.0']].map(([id, lbl]) =>
           el('button', {
             type: 'button',
             className: `btn-xs${techTab === id ? ' is-active' : ' btn-ghost'}`,

@@ -12,6 +12,7 @@ import {
 import { scheduleAutoSync } from '../sync.js';
 import { reopenTask } from '../task-gate.js';
 import { buildSchedulePlan } from '../utils/scheduler.js';
+import { setHabitDayState } from '../utils/habits-day.js';
 import { buildTaskTree, formatShortTaskLabel } from '../utils/tasks.js';
 import { nowLogicalMins, shiftIsoDate } from '../utils/time.js';
 import { el, setChildren, showToast } from './dom.js';
@@ -200,7 +201,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
   function renderHabits() {
     const fechaIso = getActiveDateIso();
     const day = ensureDayRecord(fechaIso);
-    const habits = getActiveHabitsForDay(getHabitsCfg(), day.jornada_tipo);
+    const habits = getActiveHabitsForDay(getHabitsCfg(), day.jornada_tipo).filter((h) => h.rol !== 'marco');
     const metrics = computeDayMetrics(day, { habitsCfg: getHabitsCfg() });
 
     const rows = habits.map((h) => {
@@ -212,6 +213,8 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
         const nextReg = { ...curReg, habito_id: h.id, estado, metadatos: metaPatch ? { ...(curReg.metadatos || {}), ...metaPatch } : (curReg.metadatos || {}), updated_at_iso: new Date().toISOString() };
         syncHabitAutoBlock(fresh, h, nextReg);
         fresh.registros_habito = { ...fresh.registros_habito, [h.id]: nextReg };
+        const dState = h.rol === 'regla' ? (estado || 'pendiente') : (estado === 'cumplido' ? 'hecho' : (estado === 'fallado' ? 'omitido' : 'pendiente'));
+        fresh.habitos_dia = setHabitDayState(fresh.habitos_dia || {}, h, dState, { bloque_id: nextReg.bloque_id, datos: nextReg.metadatos });
         saveDayRecord(fresh, { enqueue: true });
         scheduleAutoSync();
         if (rerender) renderHabits();
@@ -260,7 +263,7 @@ export function renderTasksAndHabits(tasksHost, habitsHost, opts = {}) {
 
     setChildren(habitsHost, [el('section', { className: 'card' }, [
       el('div', { className: 'card-header' }, [
-        el('h2', { className: 'card-title' }, ['🌱 Hábitos ', el('span', { className: 'pill', textContent: `${metrics.habitos_cumplidos_n ?? 0}/${habits.length}` })]),
+        el('h2', { className: 'card-title' }, ['🌱 Hábitos ', el('span', { className: 'pill', textContent: `${(metrics.habitos_hechos_n ?? 0) + (metrics.reglas_cumplidas_n ?? 0)}/${habits.length}` })]),
         el('div', { className: 'row-actions' }, [
           el('span', { className: 'contract-meta', textContent: day.jornada_tipo }),
           el('button', {

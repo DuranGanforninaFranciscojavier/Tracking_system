@@ -3,8 +3,9 @@
  */
 import { COACTIVIDAD_TIPOS, EJE_2_COMPANIA, NO_PRIMARY_TASK_MODES, finalizeActiveSession } from '../schema.js';
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META, getSuggestedObjectTags } from '../catalogs/axes-tags.js';
+import { getAllowedCoactivities } from '../catalogs/config-files.js';
 import { getSpanMilestoneDef, isSpanMilestoneBlock } from '../catalogs/habits.js';
-import { ensureDayRecord, getActiveDateIso, getHabitsCfg, getHechasPorPadre, getTasksCache, getWorkSchedule, saveDayPatch, saveDayRecord, startActiveSession } from '../store.js';
+import { ensureDayRecord, getActiveDateIso, getAllowedCoactivitiesCfg, getHabitsCfg, getHechasPorPadre, getTasksCache, getWorkSchedule, saveDayPatch, saveDayRecord, startActiveSession } from '../store.js';
 import { scheduleAutoSync } from '../sync.js';
 import { formatFranjaLabel, resolveFranja } from '../utils/day-slots.js';
 import { finishSpanMilestoneOnDay } from '../utils/span-milestones.js';
@@ -187,7 +188,8 @@ export function renderLiveConsole(container, opts = {}) {
         }
       };
 
-      const coactSliders = (active.coactividad_dispersion || []).map((c) => {
+      const allowedCoacts = getAllowedCoactivities({ modo: active.eje_1_intencion }, getAllowedCoactivitiesCfg()).filter((ct) => COACTIVIDAD_TIPOS.includes(ct) && COACTIVIDAD_META[ct]);
+      const coactSliders = (active.coactividad_dispersion || []).filter((c) => COACTIVIDAD_META[c.tipo]).map((c) => {
         const cm = COACTIVIDAD_META[c.tipo];
         return createNonlinearPctSlider({
           label: cm.label, icon: cm.icon, pctValue: c.pct_0_100, durationM: Math.max(5, nowLogicalMins() - active.start_m),
@@ -230,7 +232,7 @@ export function renderLiveConsole(container, opts = {}) {
         ]),
         el('div', { className: 'layer-section' }, [
           el('span', { className: 'micro-label', textContent: 'Paralelo' }),
-          el('div', { className: 'chip-row' }, COACTIVIDAD_TIPOS.map((ct) => {
+          el('div', { className: 'chip-row' }, allowedCoacts.map((ct) => {
             const exists = (active.coactividad_dispersion || []).some((x) => x.tipo === ct);
             return el('button', { type: 'button', className: `chip${exists ? ' is-selected' : ''}`, textContent: `${COACTIVIDAD_META[ct].icon} ${COACTIVIDAD_META[ct].label}`, onClick: () => { saveSession({ ...active, coactividad_dispersion: exists ? active.coactividad_dispersion.filter((x) => x.tipo !== ct) : [...(active.coactividad_dispersion || []), { tipo: ct, pct_0_100: 25 }] }); render(); } });
           })),

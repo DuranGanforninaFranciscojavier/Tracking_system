@@ -10,7 +10,7 @@ import {
   buildAtomicEvents,
   projectDayToSheetRow
 } from './projections.js';
-import { getHabitsCfg } from './store.js';
+import { getHabitsCfg, getWorkCalendarCfg } from './store.js';
 import { fetchAllRawDays, isSyncConfigured, postRebuildTelemetry } from './sync.js';
 import { shiftIsoDate } from './utils/time.js';
 
@@ -18,10 +18,11 @@ import { shiftIsoDate } from './utils/time.js';
  * Migra secuencialmente días raw, deduplica por fecha_iso (prevalece updated_at_iso más reciente),
  * proyecta con prevDayRecord para cálculo de sueño y construye el payload para rebuildTelemetry.
  * @param {object[]} rawDays
- * @param {{ habitsCfg?: object[] }} [options]
+ * @param {{ habitsCfg?: object[], workCalendar?: object }} [options]
  */
 export function buildTelemetryRebuildPayload(rawDays, options = {}) {
   const habitsCfg = Array.isArray(options.habitsCfg) ? options.habitsCfg : [];
+  const workCalendar = options.workCalendar || null;
   const byDate = new Map();
 
   for (const raw of (Array.isArray(rawDays) ? rawDays : [])) {
@@ -40,7 +41,7 @@ export function buildTelemetryRebuildPayload(rawDays, options = {}) {
 
   for (const day of migratedDays) {
     const prevDayRecord = byDate.get(shiftIsoDate(day.fecha_iso, -1)) || null;
-    const row = projectDayToSheetRow(day, { habitsCfg, prevDayRecord, includeRawJson: true });
+    const row = projectDayToSheetRow(day, { habitsCfg, prevDayRecord, workCalendar });
     fichasRows.push(FICHAS_DIARIAS_HEADERS.map((h) => (row[h] === undefined ? null : row[h])));
     for (const ev of buildAtomicEvents(day)) {
       eventosRows.push(EVENT_HEADERS.map((h) => (ev[h] === undefined ? null : ev[h])));
@@ -81,7 +82,8 @@ export async function rebuildTelemetryFromRaw({ onProgress } = {}) {
 
   onProgress?.(`Migrando ${rawDays.length} fichas a v${SCHEMA_VERSION}…`);
   const { migratedDays, payload } = buildTelemetryRebuildPayload(rawDays, {
-    habitsCfg: getHabitsCfg()
+    habitsCfg: getHabitsCfg(),
+    workCalendar: getWorkCalendarCfg()
   });
 
   onProgress?.(`Proyectando ${migratedDays.length} fichas y ${payload.eventos_rows.length} eventos…`);

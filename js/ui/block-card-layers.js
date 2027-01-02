@@ -3,10 +3,11 @@
  */
 import { COACTIVIDAD_TIPOS, EJE_1_INTENCION, EJE_2_COMPANIA, NO_PRIMARY_TASK_MODES, clearPrimaryTaskIfRelaxMode, createEmotionalRecord } from '../schema.js';
 import { COACTIVIDAD_META, EJE_1_META, EJE_2_META, getSuggestedObjectTags } from '../catalogs/axes-tags.js';
+import { getAllowedCoactivities } from '../catalogs/config-files.js';
 import { isHabitLinkable, isSpanMilestoneBlock } from '../catalogs/habits.js';
 import { filterTasksForBlockMode, formatShortTaskLabel, resolveTaskShortLabel } from '../utils/tasks.js';
 import { computeBlockFocusPurity } from '../utils/oracle-clock.js';
-import { getHechasPorPadre } from '../store.js';
+import { getAllowedCoactivitiesCfg, getHechasPorPadre } from '../store.js';
 import { createCompactMultiSelect } from './compact-picker.js';
 import { el, setChildren } from './dom.js';
 import { createFloatSlider } from './float-slider.js';
@@ -187,9 +188,10 @@ export function buildBlockLayers(draftBlock, opts) {
     detailSub.setSummary(parts.join(' · ') || '—');
   }
 
+  const allowedCoacts = getAllowedCoactivities({ modo: draftBlock.eje_1_intencion, habito_id: draftBlock.habito_id }, getAllowedCoactivitiesCfg()).filter((ct) => COACTIVIDAD_TIPOS.includes(ct) && COACTIVIDAD_META[ct]);
   const coactPicker = createCompactMultiSelect({
     label: '', selectedIds: (draftBlock.coactividad_dispersion || []).map((c) => c.tipo),
-    options: COACTIVIDAD_TIPOS.map((ct) => ({ id: ct, label: `${COACTIVIDAD_META[ct].icon} ${COACTIVIDAD_META[ct].label}` })),
+    options: allowedCoacts.map((ct) => ({ id: ct, label: `${COACTIVIDAD_META[ct].icon} ${COACTIVIDAD_META[ct].label}` })),
     onToggle: (ct) => {
       const active = draftBlock.coactividad_dispersion || [];
       draftBlock.coactividad_dispersion = active.some((x) => x.tipo === ct) ? active.filter((x) => x.tipo !== ct) : [...active, { tipo: ct, pct_0_100: 25 }];
@@ -220,7 +222,7 @@ export function buildBlockLayers(draftBlock, opts) {
     purityBadge.textContent = `Pureza ${Math.round(pur.pureza_pct)}%`;
   };
   const updateParallelSummary = () => {
-    const parts = (draftBlock.coactividad_dispersion || []).map((c) => `${COACTIVIDAD_META[c.tipo].icon} ${Math.round(c.pct_0_100)}%`);
+    const parts = (draftBlock.coactividad_dispersion || []).filter((c) => COACTIVIDAD_META[c.tipo]).map((c) => `${COACTIVIDAD_META[c.tipo].icon} ${Math.round(c.pct_0_100)}%`);
     if (Number(draftBlock.distraccion_m || 0) > 0) parts.push(`-${Math.round(draftBlock.distraccion_m)}m`);
     updatePurityBadge();
     parallelSub.setSummary(parts.join(' · ') || '—');
@@ -228,7 +230,7 @@ export function buildBlockLayers(draftBlock, opts) {
   const renderCoact = () => {
     nlControls.length = 0;
     const curDur = Math.max(5, draftBlock.fin_m - draftBlock.inicio_m);
-    const active = draftBlock.coactividad_dispersion || [];
+    const active = (draftBlock.coactividad_dispersion || []).filter((c) => COACTIVIDAD_META[c.tipo]);
     coactPicker.refresh(active.map((c) => c.tipo));
     setChildren(coactSlidersHost, active.map((c) => {
       const cm = COACTIVIDAD_META[c.tipo];

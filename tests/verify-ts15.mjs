@@ -123,8 +123,8 @@ export function runTs15Tests() {
   assert.equal(comerBlk.fin_m, 900);
   assert.equal(afterDesc.checkins.active_session.eje_1_intencion, 'descanso');
 
-  // 4. Proyección 42 cols compatible (comer_sin_movil, cenar_sin_movil, ducha_momento)
-  assert.equal(FICHAS_DIARIAS_HEADERS.length, 42);
+  // 4. Proyección 43 cols v4.0 (derivadores de comidas/ducha + contadores agnósticos)
+  assert.equal(FICHAS_DIARIAS_HEADERS.length, 43);
   const pDay = createEmptyDayRecord('2026-12-22');
   upsertManualSpanMilestoneBlock(pDay, 'ducha', 820, 835);   // 13:40–13:55 (antes de comer)
   upsertManualSpanMilestoneBlock(pDay, 'comer', 870, 900);   // 14:30–15:00
@@ -138,11 +138,12 @@ export function runTs15Tests() {
   assert.equal(deriveMealNoPhoneState(pDay, 'cenar'), 'cumplido');
 
   const row = projectDayToSheetRow(pDay, { habitsCfg: DEFAULT_HABITS_CATALOG });
-  assert.equal(row.ducha_momento, 'antes_comer');
-  assert.equal(row.comer_sin_movil, 'fallado');
-  assert.equal(row.cenar_sin_movil, 'cumplido');
+  assert.equal(row.habitos_hechos_n, 3, 'Ducha + comer + cenar = 3 hábitos-acción hechos');
+  assert.equal(row.reglas_cumplidas_n, 1, 'cenar_sin_movil = 1 regla cumplida');
+  assert.equal(row.reglas_falladas_n, 1, 'comer_sin_movil = 1 regla fallada');
   const metrics = computeDayMetrics(pDay, { habitsCfg: DEFAULT_HABITS_CATALOG });
-  assert.equal(metrics.micro_victorias_n, 2, 'Ducha antes_comer + cenar_sin_movil = 2');
+  assert.equal(metrics.habitos_hechos_n, 3);
+  assert.equal(metrics.reglas_cumplidas_n, 1);
 
   // Override manual en ducha_momento prevalece sobre derivación automática
   pDay.registros_habito.ducha.metadatos.momento = 'tarde_noche';

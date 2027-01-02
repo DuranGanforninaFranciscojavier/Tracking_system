@@ -120,8 +120,8 @@ export function initHeaderBar({ onDateChange, onJornadaChange, onNavigate }) {
 
     const prevDay = getDayRecord(shiftIsoDate(state.activeDateIso, -1));
     const metrics = computeDayMetrics(state.currentDay, { habitsCfg: state.habitsCfg, prevDayRecord: prevDay });
-    const mv = metrics.micro_victorias_n ?? 0;
-    victoriasPill.textContent = `⭐ ${mv}`;
+    const mv = (metrics.habitos_hechos_n ?? 0) + (metrics.reglas_cumplidas_n ?? 0);
+    victoriasPill.textContent = `✓ ${mv}`;
     victoriasPill.className = mv > 0 ? 'pill pill-ok' : 'pill';
 
     const pendingTotal = state.syncQueue.length + state.tasksQueue.length;

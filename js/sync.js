@@ -6,15 +6,21 @@
 import {
   dequeueDaySync,
   enqueueDaySync,
+  getAllowedCoactivitiesCfg,
   getDayRecord,
   getHabitsCfg,
+  getRecurringCommitmentsCfg,
   getSyncQueue,
   getTasksQueue,
   getTemplatesCfg,
+  getWorkCalendarCfg,
   remapTaskIdsAcrossDays,
+  saveAllowedCoactivitiesCfg,
   saveDayRecord,
   saveHabitsCfg,
+  saveRecurringCommitmentsCfg,
   saveTemplatesCfg,
+  saveWorkCalendarCfg,
   setHechasPorPadre,
   setRecentHechasCache,
   setTaskSyncTrigger,
@@ -117,7 +123,7 @@ export async function pushDayRecord(recordOrFechaIso) {
     await postJson({
       action: 'upsertDay',
       fecha_iso: record.fecha_iso,
-      daily_row: projectDayToSheetRow(record, { habitsCfg, prevDayRecord }),
+      daily_row: projectDayToSheetRow(record, { habitsCfg, prevDayRecord, workCalendar: getWorkCalendarCfg() }),
       atomic_events: buildAtomicEvents(record),
       raw_state: record
     });
@@ -153,6 +159,9 @@ export async function pullBootstrap(fechaIso) {
   }
   if (Array.isArray(data.habits_cfg) && data.habits_cfg.length) saveHabitsCfg(data.habits_cfg);
   if (Array.isArray(data.templates_cfg) && data.templates_cfg.length) saveTemplatesCfg(data.templates_cfg);
+  if (data.calendar_cfg && typeof data.calendar_cfg === 'object') saveWorkCalendarCfg(data.calendar_cfg);
+  if (Array.isArray(data.commitments_cfg)) saveRecurringCommitmentsCfg(data.commitments_cfg);
+  if (data.coactivities_cfg && typeof data.coactivities_cfg === 'object') saveAllowedCoactivitiesCfg(data.coactivities_cfg);
   const filtered = Array.isArray(data.pendientes) ? filterIncomingPendientes(data.pendientes) : [];
   if (Array.isArray(data.pendientes)) setTasksCache(filtered);
   if (data.hechas_por_padre && typeof data.hechas_por_padre === 'object') setHechasPorPadre(data.hechas_por_padre);
@@ -176,6 +185,24 @@ export async function pushHabitsConfig() {
 export async function pushTemplatesConfig() {
   if (!isSyncConfigured()) return { ok: false };
   try { await postJson({ action: 'saveTemplatesCfg', templates_cfg: getTemplatesCfg() }); return { ok: true }; }
+  catch (err) { return { ok: false, error: err.message }; }
+}
+
+export async function pushCalendarConfig() {
+  if (!isSyncConfigured()) return { ok: false };
+  try { await postJson({ action: 'saveCalendarCfg', calendar_cfg: getWorkCalendarCfg() }); return { ok: true }; }
+  catch (err) { return { ok: false, error: err.message }; }
+}
+
+export async function pushCommitmentsConfig() {
+  if (!isSyncConfigured()) return { ok: false };
+  try { await postJson({ action: 'saveCommitmentsCfg', commitments_cfg: getRecurringCommitmentsCfg() }); return { ok: true }; }
+  catch (err) { return { ok: false, error: err.message }; }
+}
+
+export async function pushCoactivitiesConfig() {
+  if (!isSyncConfigured()) return { ok: false };
+  try { await postJson({ action: 'saveCoactivitiesCfg', coactivities_cfg: getAllowedCoactivitiesCfg() }); return { ok: true }; }
   catch (err) { return { ok: false, error: err.message }; }
 }
 

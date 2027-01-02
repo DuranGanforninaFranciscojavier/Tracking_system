@@ -3,7 +3,9 @@
  */
 import { COACTIVIDAD_TIPOS, EJE_2_COMPANIA, createEmotionalRecord } from '../schema.js';
 import { COACTIVIDAD_META, EJE_2_META } from '../catalogs/axes-tags.js';
+import { getAllowedCoactivities } from '../catalogs/config-files.js';
 import { getSpanMilestoneDef } from '../catalogs/habits.js';
+import { getAllowedCoactivitiesCfg } from '../store.js';
 import { hasScreenCoactivity } from '../utils/span-milestones.js';
 import { createCompactMultiSelect } from './compact-picker.js';
 import { el, setChildren } from './dom.js';
@@ -144,10 +146,11 @@ export function buildSpanBlockLayers(draftBlock, opts) {
 
   let parallelSub = null;
   if (spanDef.admite_coactividad) {
+    const allowedCoacts = getAllowedCoactivities({ habito_id: spanDef.id, modo: 'cuidado' }, getAllowedCoactivitiesCfg()).filter((ct) => COACTIVIDAD_TIPOS.includes(ct) && COACTIVIDAD_META[ct]);
     const coactSlidersHost = el('div', { className: 'field' });
     const coactPicker = createCompactMultiSelect({
       label: '', selectedIds: (draftBlock.coactividad_dispersion || []).map((c) => c.tipo),
-      options: COACTIVIDAD_TIPOS.map((ct) => ({ id: ct, label: `${COACTIVIDAD_META[ct].icon} ${COACTIVIDAD_META[ct].label}` })),
+      options: allowedCoacts.map((ct) => ({ id: ct, label: `${COACTIVIDAD_META[ct].icon} ${COACTIVIDAD_META[ct].label}` })),
       onToggle: (ct) => {
         const active = draftBlock.coactividad_dispersion || [];
         draftBlock.coactividad_dispersion = active.some((x) => x.tipo === ct) ? active.filter((x) => x.tipo !== ct) : [...active, { tipo: ct, pct_0_100: 25 }];
@@ -155,11 +158,11 @@ export function buildSpanBlockLayers(draftBlock, opts) {
       }
     });
     parallelSub = makeSubsec('Paralelo', [coactPicker.element, coactSlidersHost], false);
-    const updateParallelSummary = () => parallelSub.setSummary((draftBlock.coactividad_dispersion || []).map((c) => `${COACTIVIDAD_META[c.tipo].icon} ${Math.round(c.pct_0_100)}%`).join(' · ') || '—');
+    const updateParallelSummary = () => parallelSub.setSummary((draftBlock.coactividad_dispersion || []).filter((c) => COACTIVIDAD_META[c.tipo]).map((c) => `${COACTIVIDAD_META[c.tipo].icon} ${Math.round(c.pct_0_100)}%`).join(' · ') || '—');
     const renderCoact = () => {
       nlControls.length = 0;
       const curDur = Math.max(5, draftBlock.fin_m - draftBlock.inicio_m);
-      const active = draftBlock.coactividad_dispersion || [];
+      const active = (draftBlock.coactividad_dispersion || []).filter((c) => COACTIVIDAD_META[c.tipo]);
       coactPicker.refresh(active.map((c) => c.tipo));
       setChildren(coactSlidersHost, active.map((c) => {
         const cm = COACTIVIDAD_META[c.tipo];

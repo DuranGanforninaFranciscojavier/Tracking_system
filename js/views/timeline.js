@@ -123,8 +123,8 @@ export function renderView(container) {
       : '05:00 → 05:00+1';
 
     setChildren(gapBadge, [
-      m.sin_dato_tarde_m === null ? 'Hueco —' : `Hueco ${m.sin_dato_tarde_m}m`,
-      el('span', { className: 'info-only-inline', textContent: ' (16:00–21:30)' })
+      m.sin_dato_libre_m === null ? 'Libre s/d —' : `Libre s/d ${m.sin_dato_libre_m}m`,
+      el('span', { className: 'info-only-inline', textContent: ' (despierto no laboral)' })
     ]);
 
     const pills = [];
