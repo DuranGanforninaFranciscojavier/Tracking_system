@@ -35,6 +35,7 @@ import { runTs20Tests } from './verify-ts20.mjs';
 import { runTs21Tests } from './verify-ts21.mjs';
 import { runTs22Tests } from './verify-ts22.mjs';
 import { runTs23Tests } from './verify-ts23.mjs';
+import { runTs24Tests } from './verify-ts24.mjs';
 
 // 1. time.js
 assert.equal(computeLogicalDayIso(new Date(2026, 11, 27, 2, 30)), '2026-12-26');
@@ -200,10 +201,11 @@ const bands = groupByImportanceBands(tree.nodes);
 assert.equal(bands[0].fixed, true); assert.equal(bands[1].defaultOpen, true); assert.equal(bands[2].defaultOpen, false);
 assert.deepEqual(filterTasksForBlockMode(sampleTasks, 'foco').map((n) => n.id), ['P-004']);
 
-// 9. Suites Apps Script y TS-14..TS-23
+// 9. Suites Apps Script y TS-14..TS-24
 runAppsScriptTests(FICHAS_DIARIAS_HEADERS, EVENT_HEADERS);
 runTs14Tests(); runTs15Tests(); runTs16Tests(); runTs17Tests(); runTs18Tests();
 runTs19Tests(); runTs20Tests(); runTs21Tests(); runTs22Tests(); runTs23Tests();
+runTs24Tests();
 
 // 10. Fronteras arquitectónicas: 0 DOM en núcleo y <= 300 L en todo .js/.css/.gs/.mjs
 const nonDomFiles = [
@@ -212,6 +214,7 @@ const nonDomFiles = [
   'js/utils/oracle-layer3.js', 'js/utils/scheduler.js',
   'js/utils/habits-day.js', 'js/utils/episodes.js', 'js/utils/block-container.js',
   'js/utils/leisure-provider.js', 'js/utils/block-policies.js', 'js/utils/oracle-layer4-inputs.js', 'js/utils/oracle-layer4.js',
+  'js/utils/live-block-state.js', 'js/utils/live-block-deviations.js', 'js/utils/live-block-close.js',
   'js/catalogs/axes-tags.js', 'js/catalogs/config-files.js', 'js/catalogs/habits.js', 'js/catalogs/templates.js', 'js/catalogs/task-views.js',
   'js/schema.js', 'js/projections.js', 'js/migrate.js', 'js/store-io.js', 'js/store.js', 'js/task-gate.js', 'js/sync.js', 'js/rebuild.js'
 ];
@@ -246,4 +249,4 @@ assert.equal((await pullDayRecord('2026-12-26')).fecha_iso, '2026-12-26');
 const rbRes = await rebuildTelemetryFromRaw();
 assert.equal(rbRes.ok, true); assert.equal(rbRes.days, 1); assert.equal(lastPostBody.action, 'rebuildTelemetry');
 
-console.log('OK — Tests v4.0 (TS-13..TS-23), 23/7/43/8 cols, motores puros Capa 4/Políticas/Opción B y <= 300 L superados.');
+console.log('OK — Tests v4.0 (TS-13..TS-24), 23/7/43/8 cols, Bloque Vivo, motores puros Capa 4/Políticas/Opción B y <= 300 L superados.');

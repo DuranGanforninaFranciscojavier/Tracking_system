@@ -98,12 +98,16 @@ export function remapTaskIdsInStorage(idMap) {
       if (b.objeto_ref_tipo === 'tarea' && b.objeto_ref_id) b.objeto_ref_id = remap(b.objeto_ref_id);
       (b.vinculos || []).forEach((v) => { if (v?.tipo === 'tarea') v.ref_id = remap(v.ref_id); });
       if (Array.isArray(b.micro_cierres_ids)) b.micro_cierres_ids = b.micro_cierres_ids.map(remap);
+      if (Array.isArray(b.tareas_bloque)) b.tareas_bloque.forEach((tb) => { if (tb?.tarea_id) tb.tarea_id = remap(tb.tarea_id); });
     });
     const act = raw.checkins?.active_session;
     if (act) {
       if (act.objeto_ref_tipo === 'tarea' && act.objeto_ref_id) act.objeto_ref_id = remap(act.objeto_ref_id);
       (act.vinculos || []).forEach((v) => { if (v?.tipo === 'tarea') v.ref_id = remap(v.ref_id); });
+      if (Array.isArray(act.tareas_bloque)) act.tareas_bloque.forEach((tb) => { if (tb?.tarea_id) tb.tarea_id = remap(tb.tarea_id); });
+      if (act.active_task_id) act.active_task_id = remap(act.active_task_id);
     }
+    (raw.registros_emocionales || []).forEach((er) => { if (er?.tarea_id) er.tarea_id = remap(er.tarea_id); });
     if (changed) { writeJson(key, raw); updated++; }
   }
 

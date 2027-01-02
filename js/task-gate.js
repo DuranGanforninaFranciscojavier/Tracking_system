@@ -186,7 +186,16 @@ export function consolidateBlockTasks(bloqueId, entries = [], opts = {}) {
   const mutEntries = [], toClose = [];
   for (const ent of list) {
     const delta = Math.max(0, Math.round(Number(ent.tiempo_m) || 0)), idx = cur.findIndex((t) => t.id === ent.tarea_id);
-    if (idx < 0) { mutEntries.push({ tarea_id: ent.tarea_id, estado: ent.estado === 'hecha' ? 'hecha' : 'avanzada', tiempo_m: delta }); continue; }
+    if (idx < 0) {
+      if (delta > 0) {
+        const rec = getRecentHechasCache();
+        if (rec.some((h) => h.id === ent.tarea_id)) {
+          setRecentHechasCache(rec.map((h) => (h.id === ent.tarea_id ? normalizeTaskNode({ ...h, minutos_acumulados: (h.minutos_acumulados || 0) + delta }) : h)));
+        }
+      }
+      mutEntries.push({ tarea_id: ent.tarea_id, estado: ent.estado === 'hecha' ? 'hecha' : 'avanzada', tiempo_m: delta });
+      continue;
+    }
     const t = cur[idx], nextAcum = t.minutos_acumulados + delta, frozen = freezeInitialEstimate(t);
     if (ent.estado === 'hecha') {
       const ready = normalizeTaskNode({ ...t, minutos_acumulados: nextAcum, estimado_inicial_m: frozen ?? t.estimado_inicial_m });

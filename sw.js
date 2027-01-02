@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tracking-system-v4-0-0-next';
+const CACHE_NAME = 'tracking-system-v4-0-1-next';
 const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',
@@ -12,6 +12,7 @@ const ASSETS = [
   './css/views.css',
   './css/views-extra.css',
   './css/tasks.css',
+  './css/live-block.css',
   './js/main.js',
   './js/schema.js',
   './js/projections.js',
@@ -39,6 +40,9 @@ const ASSETS = [
   './js/utils/block-container.js',
   './js/utils/leisure-provider.js',
   './js/utils/block-policies.js',
+  './js/utils/live-block-state.js',
+  './js/utils/live-block-deviations.js',
+  './js/utils/live-block-close.js',
   './js/utils/scheduler.js',
   './js/catalogs/axes-tags.js',
   './js/catalogs/config-files.js',
@@ -56,6 +60,12 @@ const ASSETS = [
   './js/ui/sleep-panel.js',
   './js/ui/checkin-timer.js',
   './js/ui/checkins-panel.js',
+  './js/ui/thermal-pulse.js',
+  './js/ui/task-item.js',
+  './js/ui/block-deviations.js',
+  './js/ui/block-close-modal.js',
+  './js/ui/live-block-context.js',
+  './js/ui/live-block-card.js',
   './js/ui/live-console.js',
   './js/ui/action-block-list.js',
   './js/ui/task-row.js',

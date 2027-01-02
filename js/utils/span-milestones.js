@@ -133,6 +133,8 @@ export function startSpanMilestoneOnDay(day, milestoneId, rawStartM = null, nowM
     eje_1_intencion: def.categoria_default || 'cuidado',
     eje_2_compania: 'solo',
     start_m: startM,
+    habito_id: milestoneId,
+    default_dur_m: 30,
     objeto_ref_tipo: 'habito',
     objeto_ref_id: milestoneId,
     vinculos: [{ tipo: 'habito', ref_id: milestoneId }]

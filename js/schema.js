@@ -6,6 +6,7 @@ import { roundFloat2 } from './utils/curves.js';
 import { LOGICAL_DAY_CUTOFF_M, LOGICAL_DAY_END_M, computeLogicalDayIso, isWeekendIso, nowLogicalMins } from './utils/time.js';
 import { MAX_EMOTIONS_PER_RECORD, MAX_FACTORS_PER_RECORD, getTemplateById } from './catalogs/templates.js';
 import { convertLegacyDispersionToSegment, normalizeBlockSegments, normalizeBlockTasks } from './utils/block-container.js';
+import { normalizeLiveSessionExtras } from './utils/live-block-state.js';
 
 export const SCHEMA_VERSION = '4.0';
 export const VIEW_IDS = Object.freeze(['live', 'timeline', 'emocional', 'ficha', 'ajustes']);
@@ -162,7 +163,7 @@ export function createActiveSession(partial = {}) {
   const linkInfo = normalizeLinks(p);
   const rawCoacts = p.coactividad_dispersion ?? p.coactividades ?? [];
   const coacts = normalizeCoactivities(convertLegacyDispersionToSegment(rawCoacts, 60).cleanCoacts);
-  return clearPrimaryTaskIfRelaxMode({
+  const baseSession = clearPrimaryTaskIfRelaxMode({
     eje_1_intencion: eje1, eje_2_compania: eje2,
     modo: eje1, compania: eje2,
     start_m: Math.max(LOGICAL_DAY_CUTOFF_M, Math.min(LOGICAL_DAY_END_M - 5, startM)),
@@ -176,6 +177,7 @@ export function createActiveSession(partial = {}) {
     distraccion_m: Math.max(0, Math.round(Number(p.distraccion_m || 0) || 0)),
     imprevisto_externo_m: Math.max(0, Math.round(Number(p.imprevisto_externo_m || 0) || 0))
   });
+  return normalizeLiveSessionExtras(p, baseSession, generateId);
 }
 
 export function finalizeActiveSession(session, endLogicalM = nowLogicalMins()) {
